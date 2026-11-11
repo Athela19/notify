@@ -1,0 +1,73 @@
+name: notif-wa
+
+x-app: &app
+  image: notif-wa-backend:local
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment: &env
+    APP_ENV: ${APP_ENV:-production}
+    APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+    DATABASE_URL: ${DATABASE_URL:?DATABASE_URL belum diset. Salin .env.example menjadi .env lalu isi kredensial database.}
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+    SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+
+    COOKIE_SECURE: ${COOKIE_SECURE:-}
+    COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+    ACCESS_TTL: ${ACCESS_TTL:-15m}
+    REFRESH_TTL: ${REFRESH_TTL:-720h}
+
+    OTP_PEPPER: "${OTP_PEPPER:?OTP_PEPPER wajib diisi. Buat dengan openssl rand -base64 32}"
+    OTP_TTL: ${OTP_TTL:-10m}
+    OTP_MAX_ATTEMPTS: ${OTP_MAX_ATTEMPTS:-5}
+
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_TLS: ${SMTP_TLS:-starttls}
+    SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_FROM: ${SMTP_FROM:-}
+
+services:
+  api:
+    <<: *app
+    build:
+      context: ./backend
+    command: ["/app/api"]
+    ports:
+      - "${API_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  worker:
+    <<: *app
+    command: ["/app/worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  engine:
+    <<: *app
+    command: ["/app/engine"]
+
+  dispatcher:
+    <<: *app
+    command: ["/app/dispatcher"]
+
+  web:
+    image: notif-wa-web:local
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api/v1}
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    depends_on:
+      api:
+        condition: service_healthy

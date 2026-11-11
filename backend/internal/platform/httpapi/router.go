@@ -1,0 +1,50 @@
+package httpapi
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Deps struct {
+	Log     *slog.Logger
+	DB      *pgxpool.Pool
+	Origins []string
+	Auth    http.Handler
+}
+
+func New(d Deps) http.Handler {
+	mux := http.NewServeMux()
+
+	if d.Auth != nil {
+		mux.Handle("/api/v1/auth/", d.Auth)
+	}
+
+	for _, path := range []string{"/health/live", "/api/v1/health/live"} {
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			WriteData(w, http.StatusOK, map[string]string{"status": "ok"}, nil)
+		})
+	}
+
+	for _, path := range []string{"/health/ready", "/api/v1/health/ready"} {
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
+			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			defer cancel()
+			if err := d.DB.Ping(ctx); err != nil {
+				d.Log.Error("readiness failed", "request_id", RequestIDFrom(r.Context()), "method", r.Method, "path", r.URL.Path, "ip", ClientIP(r), "error", err)
+				WriteError(w, r, http.StatusServiceUnavailable, "NOT_READY", "Layanan belum siap. Coba lagi nanti.")
+				return
+			}
+			WriteData(w, http.StatusOK, map[string]string{"status": "ready"}, nil)
+		})
+	}
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		WriteError(w, r, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan.")
+	})
+
+	return Chain(mux, RequestID, Recover(d.Log), Logger(d.Log), CORS(d.Origins))
+}

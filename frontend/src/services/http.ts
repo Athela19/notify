@@ -1,0 +1,111 @@
+const base = import.meta.env.VITE_API_URL ?? '/api/v1'
+
+type FieldDetail = { field?: string; message?: string }
+
+type ErrorEnvelope = {
+  error?: {
+    code?: string
+    message?: string
+    details?: FieldDetail[]
+  }
+}
+
+type SuccessEnvelope<T> = {
+  data: T
+}
+
+export class ApiError extends Error {
+  code: string
+  status: number
+  fields: Record<string, string>
+
+  constructor(message: string, code: string, status: number, fields: Record<string, string> = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.code = code
+    this.status = status
+    this.fields = fields
+  }
+}
+
+type Options = {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+  body?: unknown
+  retry?: boolean
+}
+
+let refreshing: Promise<boolean> | null = null
+
+function csrfToken(): string {
+  const match = document.cookie.match(/(?:^|;\s*)wanot_csrf=([^;]*)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+async function refreshSession(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = fetch(`${base}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshing = null
+      })
+  }
+  return refreshing
+}
+
+function toApiError(status: number, payload: unknown): ApiError {
+  const envelope = payload as ErrorEnvelope | null
+  const fields: Record<string, string> = {}
+  for (const detail of envelope?.error?.details ?? []) {
+    if (detail.field && detail.message) {
+      fields[detail.field] = detail.message
+    }
+  }
+  return new ApiError(
+    envelope?.error?.message ?? `Permintaan gagal (${status}).`,
+    envelope?.error?.code ?? 'UNKNOWN',
+    status,
+    fields,
+  )
+}
+
+export async function apiRequest<T>(path: string, options: Options = {}): Promise<T> {
+  const method = options.method ?? 'GET'
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
+  if (method !== 'GET') {
+    const token = csrfToken()
+    if (token) {
+      headers['X-CSRF-Token'] = token
+    }
+  }
+
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers,
+    credentials: 'include',
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  })
+
+  if (res.status === 401 && options.retry !== false && !path.startsWith('/auth/refresh')) {
+    if (await refreshSession()) {
+      return apiRequest<T>(path, { ...options, retry: false })
+    }
+  }
+
+  if (res.status === 204) {
+    return undefined as T
+  }
+
+  const payload = await res.json().catch(() => null)
+  if (!res.ok) {
+    throw toApiError(res.status, payload)
+  }
+  return (payload as SuccessEnvelope<T>).data
+}

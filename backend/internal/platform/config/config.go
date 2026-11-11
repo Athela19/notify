@@ -1,0 +1,134 @@
+package config
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Config struct {
+	Env             string
+	HTTPAddr        string
+	AppBaseURL      string
+	DatabaseURL     string
+	CORSOrigins     []string
+	LogLevel        slog.Level
+	ShutdownTimeout time.Duration
+
+	CookieSecure bool
+	CookieDomain string
+	AccessTTL    time.Duration
+	RefreshTTL   time.Duration
+
+	OTPPepper      string
+	OTPTTL         time.Duration
+	OTPMaxAttempts int
+
+	SMTP SMTPConfig
+}
+
+type SMTPConfig struct {
+	Host     string
+	Port     int
+	TLS      string
+	Username string
+	Password string
+	From     string
+}
+
+func (s SMTPConfig) Configured() bool {
+	return s.Host != "" && s.From != ""
+}
+
+func Load() (Config, error) {
+	cfg := Config{
+		Env:             env("APP_ENV", "development"),
+		HTTPAddr:        env("HTTP_ADDR", ":8080"),
+		AppBaseURL:      env("APP_BASE_URL", "http://localhost:5173"),
+		DatabaseURL:     os.Getenv("DATABASE_URL"),
+		CORSOrigins:     split(env("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000")),
+		LogLevel:        level(env("LOG_LEVEL", "info")),
+		ShutdownTimeout: duration("SHUTDOWN_TIMEOUT", "10s"),
+		CookieSecure:    boolean("COOKIE_SECURE", env("APP_ENV", "development") == "production"),
+		CookieDomain:    env("COOKIE_DOMAIN", ""),
+		AccessTTL:       duration("ACCESS_TTL", "15m"),
+		RefreshTTL:      duration("REFRESH_TTL", "720h"),
+		OTPPepper:       os.Getenv("OTP_PEPPER"),
+		OTPTTL:          duration("OTP_TTL", "10m"),
+		OTPMaxAttempts:  integer("OTP_MAX_ATTEMPTS", 5),
+		SMTP: SMTPConfig{
+			Host:     env("SMTP_HOST", ""),
+			Port:     integer("SMTP_PORT", 587),
+			TLS:      strings.ToLower(env("SMTP_TLS", "starttls")),
+			Username: env("SMTP_USERNAME", ""),
+			Password: os.Getenv("SMTP_PASSWORD"),
+			From:     env("SMTP_FROM", ""),
+		},
+	}
+	if cfg.DatabaseURL == "" {
+		return Config{}, fmt.Errorf("DATABASE_URL wajib diisi")
+	}
+	return cfg, nil
+}
+
+func env(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func split(v string) []string {
+	parts := strings.Split(v, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func level(v string) slog.Level {
+	switch strings.ToLower(v) {
+	case "debug":
+		return slog.LevelDebug
+	case "warn":
+		return slog.LevelWarn
+	case "error":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
+
+func duration(key, fallback string) time.Duration {
+	d, err := time.ParseDuration(strings.TrimSpace(os.Getenv(key)))
+	if err != nil || d <= 0 {
+		d, _ = time.ParseDuration(fallback)
+	}
+	return d
+}
+
+func integer(key string, fallback int) int {
+	n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(key)))
+	if err != nil || n <= 0 {
+		return fallback
+	}
+	return n
+}
+
+func boolean(key string, fallback bool) bool {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return fallback
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return fallback
+	}
+	return b
+}

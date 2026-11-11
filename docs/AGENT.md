@@ -1,0 +1,170 @@
+# AGENT.md — Panduan Operasional Agent
+
+Panduan kerja untuk AI agent/engineer yang mengeksekusi task di repositori ini.
+
+## 1. Dokumen Wajib Dibaca
+
+| Urutan | Dokumen | Tujuan |
+|---|---|---|
+| 1 | [CLAUDE](./CLAUDE.md) | Aturan coding yang mengikat |
+| 2 | [PRD](./PRD.md) | Kenapa fitur ini ada dan flow-nya |
+| 3 | [TRD](./TRD.md) | Bagaimana dibangun: arsitektur, API, logic |
+| 4 | [ERD](./ERD.md) | Struktur data dan relasi |
+| 5 | [feat](./feat/) | Status dan catatan implementasi per fitur |
+
+Jika dokumen bertentangan, urutan prioritas: `CLAUDE` → `TRD` → `PRD` → `ERD`. Laporkan konflik, jangan memilih sendiri.
+
+## 2. Struktur Repositori
+
+```
+notif-wa/
+├── backend/
+│   ├── cmd/
+│   │   ├── api/             # HTTP API (satu-satunya proses yang aktif penuh)
+│   │   ├── migrate/         # runner migrasi SQL
+│   │   ├── worker/          # placeholder queue worker
+│   │   ├── engine/          # placeholder WhatsApp engine
+│   │   └── dispatcher/      # placeholder webhook dispatcher
+│   ├── internal/
+│   │   ├── auth/            # service, handler, sesi, OTP, mailer, rate limit
+│   │   └── platform/        # app, config, db, httpapi, logger
+│   └── migrations/          # SQL di-embed lewat migrations/embed.go
+├── frontend/
+│   └── src/                 # pages, components, hooks, services, types
+├── docs/
+│   ├── PRD.md  TRD.md  ERD.md  DESIGN.md  CLAUDE.md  AGENT.md
+│   └── feat/                # catatan + spesifikasi per fitur
+├── docker-compose.yml
+└── README.md
+```
+
+Modul yang sudah diimplementasikan: `auth` dan `platform`. Modul `tenant`, `device`, `messaging`, `conversation`, `queue`, `webhook`, `apikey`, `admin`, `audit`, dan `whatsapp` masih berupa spesifikasi. Dependensi antar modul kelak lewat interface/service, bukan query langsung ke tabel modul lain.
+
+## 3. Prasyarat
+
+- Go sesuai `backend/go.mod` (1.26)
+- Node.js 22 LTS (minimal 20.19) + npm
+- PostgreSQL 15+ eksternal (lokal, Neon, atau server lain)
+- Docker + Docker Compose (opsional)
+- `golangci-lint` (opsional)
+
+Database tidak dijalankan oleh Compose. Compose hanya menjalankan aplikasi dan menghubungkannya ke database eksternal.
+
+## 4. Perintah Standar
+
+`cmd/migrate` dan `cmd/api` membaca environment, bukan file `.env`. Muat `.env` ke shell lebih dulu atau set variabel yang diperlukan.
+
+```bash
+# backend
+cd backend
+go mod download
+go run ./cmd/api             # API server
+go run ./cmd/worker          # placeholder worker
+go run ./cmd/engine          # placeholder engine
+go run ./cmd/dispatcher      # placeholder dispatcher
+go test ./...
+go vet ./...
+
+# migrasi (DATABASE_URL harus tersedia di environment)
+go run ./cmd/migrate up
+go run ./cmd/migrate status
+
+# frontend
+cd frontend
+npm install
+npm run dev
+npm run build
+```
+
+Contoh memuat `.env` di PowerShell:
+
+```powershell
+Get-Content ..\.env |
+  Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*=' } |
+  ForEach-Object {
+    $name, $value = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($name, $value.Trim().Trim("'").Trim('"'), 'Process')
+  }
+```
+
+Docker Compose (dari root, `DATABASE_URL` dan `OTP_PEPPER` wajib ada di `.env`):
+
+```bash
+docker compose up -d --build
+API_PORT=18080 WEB_PORT=13000 docker compose up -d --build
+docker compose down
+```
+
+## 5. Environment
+
+| Variable | Default | Keterangan |
+|---|---|---|
+| `APP_ENV` | `development` | `production` mengaktifkan cookie Secure secara default |
+| `HTTP_ADDR` | `:8080` | Alamat listen API |
+| `APP_BASE_URL` | `http://localhost:5173` | Base URL dashboard; ikut diizinkan CORS |
+| `DATABASE_URL` | — | Wajib, DSN PostgreSQL |
+| `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Origin dipisah koma |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `SHUTDOWN_TIMEOUT` | `10s` | Batas graceful shutdown |
+| `COOKIE_SECURE` | mengikuti `APP_ENV` | Set `false` untuk HTTP lokal |
+| `COOKIE_DOMAIN` | kosong | Isi bila memakai subdomain |
+| `ACCESS_TTL` | `15m` | Umur access token |
+| `REFRESH_TTL` | `720h` | Umur refresh token |
+| `OTP_PEPPER` | — | Wajib, kunci HMAC OTP |
+| `OTP_TTL` | `10m` | Masa berlaku OTP |
+| `OTP_MAX_ATTEMPTS` | `5` | Percobaan OTP maksimum |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` | kosong, `587`, `starttls` | SMTP; `SMTP_TLS=tls` untuk port 465 |
+| `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | kosong | Kredensial dan alamat pengirim |
+| `VITE_API_URL` | `/api/v1` | Base URL API frontend |
+
+`WA_STORE_DSN` dan `SESSION_SECRET` belum dipakai karena modul WhatsApp dan session secret belum diimplementasikan. Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, session WhatsApp, QR payload, atau isi pesan ke log.
+
+## 6. Alur Kerja Agent
+
+1. Baca task dan tentukan fitur terkait di `docs/feat/`.
+2. Baca requirement di file fitur + bagian TRD/ERD yang relevan.
+3. Jika ada ambiguitas (skema, kontrak, perilaku error), **tanya dulu**.
+4. Buat perubahan sekecil mungkin yang memenuhi requirement.
+5. Verifikasi:
+   - `go vet ./...` dan `go test ./...` untuk backend.
+   - `npm run build` untuk frontend (sudah mencakup `tsc --noEmit`).
+   - Test manual jalur utama bila menyentuh device, queue, atau webhook.
+6. Pastikan tidak ada regresi dan tidak ada kebocoran data lintas-tenant. Periksa juga bahwa kegagalan 5xx memakai pesan generik dan penyebab teknisnya tercatat di log.
+7. Catat hasil ke `docs/feat/<fitur>.md`: apa yang berubah, keputusan, endpoint, cara verifikasi.
+8. Laporkan file yang diubah dan hal yang belum selesai.
+
+## 7. Aturan Keras
+
+- Jangan mengubah skema/migrasi database tanpa izin eksplisit.
+- Jangan menambah dependency baru tanpa alasan jelas; utamakan standard library.
+- Jangan mengimpor `whatsmeow` di luar modul `whatsapp`.
+- Jangan menonaktifkan test atau lint agar build lolos.
+- Semua pesan respons yang tampil ke pengguna memakai Bahasa Indonesia yang ramah dan actionable, baik sukses maupun gagal.
+- Jangan membocorkan error internal (stack trace, hostname, DSN, detail SMTP/DB) ke client. Kegagalan 5xx/operasional dibalas dengan `Ada gangguan server, silakan hubungi admin.` dan penyebab lengkap dicatat di log. Error 4xx tetap spesifik dan actionable.
+- Jangan mencatat password, token, OTP, secret, API key, session WhatsApp, QR payload, atau isi pesan di log.
+- Jangan meninggalkan kode mati, debug print, atau `TODO` tanpa catatan di `feat/`.
+- Jangan melakukan aksi destruktif (force push, reset, hapus data) tanpa konfirmasi.
+
+## 8. Fase Kerja
+
+| Fase | Fokus | Exit Criteria | Status |
+|---|---|---|---|
+| 1 | Foundation | Register, verifikasi email OTP, login, refresh/logout, profil, reset password, dashboard shell | Sebagian selesai: auth selesai; dashboard masih placeholder |
+| 2 | WhatsApp Integration | Pairing, session persistence, reconnect, WebSocket, pulih setelah restart | Belum |
+| 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, inbox | Belum |
+| 4 | Developer Integration | API Key, OpenAPI docs, Webhook + signature + retry, idempotency, rate limit | Belum |
+| 5 | Stabilization | Security review, tenant-isolation test, load test, backup/restore, monitoring | Belum |
+| 6 | Pilot Terbatas | Beta tertutup, metrik PRD §2.3 dipantau | Belum |
+| 7 | Future | Media, broadcast, scheduler, kontak, analytics, multi-user tenant, billing | Belum |
+
+**Spike sebelum Fase 2:** prototipe 1–3 hari untuk memvalidasi pairing, reconnect, pengiriman, receipt, dan perilaku identitas LID dengan `whatsmeow` + PostgreSQL.
+
+## 9. Format Laporan Selesai
+
+```
+Fitur      : <nama fitur / ID>
+File       : <daftar file yang diubah>
+Verifikasi : <perintah test/lint + hasil>
+Catatan    : <keputusan, batasan, follow-up>
+feat/      : <file catatan yang diperbarui>
+```

@@ -35,24 +35,24 @@ export default function ResetPassword() {
 
   if (reset.isSuccess) {
     return (
-      <AuthLayout
-        title="Password berhasil diubah"
-        description="Gunakan password baru Anda untuk masuk ke Wanot."
-      >
-        <Link
-          to="/login?reset=1"
-          className="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-500 px-5 text-sm font-semibold text-white transition duration-hover hover:bg-brand-600"
-        >
-          Masuk sekarang
-        </Link>
+      <AuthLayout title="Password diubah">
+        <div className="space-y-4">
+          <p className="text-sm leading-[22px] text-neutral-500">{reset.data.message}</p>
+          <Link
+            to="/login"
+            state={{ notice: reset.data.message }}
+            className="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-500 px-5 text-sm font-semibold text-white transition duration-hover hover:bg-brand-600"
+          >
+            Masuk sekarang
+          </Link>
+        </div>
       </AuthLayout>
     )
   }
 
   return (
     <AuthLayout
-      title="Atur password baru"
-      description="Masukkan kode reset yang dikirim ke email Anda."
+      title="Atur password"
       footer={
         <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
           Kembali ke halaman masuk
@@ -69,6 +69,7 @@ export default function ResetPassword() {
           type="email"
           name="email"
           autoComplete="email"
+          placeholder="nama@email.com"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fields.email}
@@ -95,7 +96,7 @@ export default function ResetPassword() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={fields.new_password ?? fields.password}
-          hint="Minimal 10 karakter, kombinasi huruf dan angka."
+          reveal
           required
         />
         <Input
@@ -106,10 +107,21 @@ export default function ResetPassword() {
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}
           error={mismatch}
+          reveal
           required
         />
 
-        <Button type="submit" size="lg" className="w-full" loading={reset.isPending}>
+        <p className="text-sm leading-[22px] text-neutral-500">
+          Masukkan kode reset yang dikirim ke email Anda, lalu buat password baru.
+        </p>
+
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          loading={reset.isPending}
+          disabled={!email.trim() || code.length !== 6 || !password || !confirm}
+        >
           Simpan password
         </Button>
       </form>

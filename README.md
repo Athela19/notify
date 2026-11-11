@@ -213,7 +213,7 @@ npm run build
 |---|---|---|
 | `APP_ENV` | `development` | `production` membuat cookie Secure secara default |
 | `HTTP_ADDR` | `:8080` | Alamat listen API |
-| `APP_BASE_URL` | `http://localhost:5173` | Origin aplikasi; ikut diizinkan CORS |
+| `APP_BASE_URL` | `http://localhost:5173` | Origin aplikasi; ikut diizinkan CORS; basis URL logo email |
 | `DATABASE_URL` | — | Wajib |
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Dipisah koma |
 | `COOKIE_SECURE` | mengikuti `APP_ENV` | Set `false` untuk HTTP lokal |
@@ -224,7 +224,11 @@ npm run build
 | `OTP_TTL` | `10m` | Masa berlaku OTP |
 | `OTP_MAX_ATTEMPTS` | `5` | Percobaan OTP maksimum |
 | `SMTP_*` | kosong | Konfigurasi pengiriman OTP |
+| `GOOGLE_CLIENT_ID` | kosong | Client ID OAuth Google (opsional) |
+| `GOOGLE_CLIENT_SECRET` | kosong | Client Secret OAuth Google (opsional) |
+| `GOOGLE_REDIRECT_URL` | `{APP_BASE_URL}/api/v1/auth/google/callback` | Redirect URI di Google Cloud Console |
 | `VITE_API_URL` | `/api/v1` | Base URL API untuk frontend |
+| `VITE_APP_NAME` | `wanot` | Nama aplikasi di UI dan subject email OTP |
 
 ## Dokumen
 

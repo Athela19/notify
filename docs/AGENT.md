@@ -101,7 +101,7 @@ docker compose down
 |---|---|---|
 | `APP_ENV` | `development` | `production` mengaktifkan cookie Secure secara default |
 | `HTTP_ADDR` | `:8080` | Alamat listen API |
-| `APP_BASE_URL` | `http://localhost:5173` | Base URL dashboard; ikut diizinkan CORS |
+| `APP_BASE_URL` | `http://localhost:5173` | Base URL dashboard; ikut diizinkan CORS; basis URL logo email (`/logo.png`) |
 | `DATABASE_URL` | — | Wajib, DSN PostgreSQL |
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Origin dipisah koma |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
@@ -115,7 +115,11 @@ docker compose down
 | `OTP_MAX_ATTEMPTS` | `5` | Percobaan OTP maksimum |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` | kosong, `587`, `starttls` | SMTP; `SMTP_TLS=tls` untuk port 465 |
 | `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | kosong | Kredensial dan alamat pengirim |
+| `GOOGLE_CLIENT_ID` | kosong | Client ID OAuth Google (opsional) |
+| `GOOGLE_CLIENT_SECRET` | kosong | Client Secret OAuth Google (opsional) |
+| `GOOGLE_REDIRECT_URL` | `{APP_BASE_URL}/api/v1/auth/google/callback` | Authorized redirect URI di Google Cloud Console |
 | `VITE_API_URL` | `/api/v1` | Base URL API frontend |
+| `VITE_APP_NAME` | `wanot` | Nama aplikasi di UI dan subject email OTP |
 
 `WA_STORE_DSN` dan `SESSION_SECRET` belum dipakai karena modul WhatsApp dan session secret belum diimplementasikan. Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, session WhatsApp, QR payload, atau isi pesan ke log.
 

@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
+import { useId, useState } from 'react'
 import type { InputHTMLAttributes } from 'react'
 import { cn } from '../../lib/cn.ts'
 
@@ -7,35 +8,66 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   error?: string
   hint?: string
   id?: string
+  reveal?: boolean
 }
 
-export default function Input({ label, error, hint, id, className, ...rest }: Props) {
+export default function Input({
+  label,
+  error,
+  hint,
+  id,
+  className,
+  reveal = false,
+  type,
+  ...rest
+}: Props) {
   const autoId = useId()
   const inputId = id ?? autoId
   const messageId = `${inputId}-message`
   const message = error ?? hint
+  const [visible, setVisible] = useState(false)
+  const revealable = reveal && type === 'password'
 
   return (
     <div className="space-y-1.5">
       <label htmlFor={inputId} className="block text-sm font-medium text-neutral-700">
         {label}
       </label>
-      <input
-        id={inputId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={message ? messageId : undefined}
-        className={cn(
-          'h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 transition duration-hover',
-          'placeholder:text-neutral-400',
-          'focus:outline-none focus:ring-2 focus:ring-offset-0',
-          error
-            ? 'border-danger focus:border-danger focus:ring-red-100'
-            : 'border-neutral-200 focus:border-brand-500 focus:ring-brand-100',
-          'disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500',
-          className,
+      <div className="relative">
+        <input
+          id={inputId}
+          type={revealable ? (visible ? 'text' : 'password') : type}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={message ? messageId : undefined}
+          className={cn(
+            'h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 transition duration-hover',
+            'placeholder:text-neutral-400',
+            'focus:outline-none focus:ring-2 focus:ring-offset-0',
+            error
+              ? 'border-danger focus:border-danger focus:ring-red-100'
+              : 'border-neutral-200 focus:border-brand-500 focus:ring-brand-100',
+            'disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500',
+            revealable && 'pr-10',
+            className,
+          )}
+          {...rest}
+        />
+        {revealable && (
+          <button
+            type="button"
+            onClick={() => setVisible((value) => !value)}
+            aria-label={visible ? 'Sembunyikan password' : 'Tampilkan password'}
+            aria-pressed={visible}
+            className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-neutral-400 transition duration-hover hover:text-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            {visible ? (
+              <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Eye className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
         )}
-        {...rest}
-      />
+      </div>
       {message && (
         <p id={messageId} className={cn('text-[13px]', error ? 'text-danger' : 'text-neutral-500')}>
           {message}

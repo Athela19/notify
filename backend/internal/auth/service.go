@@ -22,6 +22,17 @@ type Options struct {
 	OTPMaxAttempts int
 	AccessTTL      time.Duration
 	RefreshTTL     time.Duration
+	Google         GoogleConfig
+}
+
+type GoogleConfig struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURL  string
+}
+
+func (g GoogleConfig) Configured() bool {
+	return g.ClientID != "" && g.ClientSecret != "" && g.RedirectURL != ""
 }
 
 type Service struct {
@@ -127,6 +138,27 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, meta Meta) (Us
 		return User{}, err
 	}
 	if taken {
+		existing, findErr := findAccountByEmail(ctx, tx, email)
+		if findErr != nil && !errors.Is(findErr, pgx.ErrNoRows) {
+			return User{}, findErr
+		}
+		if findErr == nil && existing.User.EmailVerifiedAt == nil && VerifyPassword(existing.PasswordHash, in.Password) {
+			if err := statusError(existing); err != nil {
+				return User{}, err
+			}
+			code, err := s.issueOTP(ctx, tx, existing.User.ID, PurposeVerifyEmail, "")
+			if err != nil {
+				return User{}, err
+			}
+			if err := s.sendOTP(ctx, email, code, PurposeVerifyEmail); err != nil {
+				return User{}, emailError("register", err)
+			}
+			s.audit(ctx, tx, existing.Tenant.ID, existing.User.ID, "auth.register", "user", existing.User.ID, meta, "unverified re-register")
+			if err := tx.Commit(ctx); err != nil {
+				return User{}, err
+			}
+			return existing.User, nil
+		}
 		return User{}, ErrEmailUsed
 	}
 
@@ -134,7 +166,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, meta Meta) (Us
 	if err != nil {
 		return User{}, err
 	}
-	userID, err := createUser(ctx, tx, tenantID, name, email, hash)
+	userID, err := createUser(ctx, tx, tenantID, name, email, hash, false)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return User{}, ErrEmailUsed
@@ -146,14 +178,13 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, meta Meta) (Us
 	if err != nil {
 		return User{}, err
 	}
+	if err := s.sendOTP(ctx, email, code, PurposeVerifyEmail); err != nil {
+		return User{}, emailError("register", err)
+	}
 	s.audit(ctx, tx, tenantID, userID, "auth.register", "user", userID, meta, "")
 
 	if err := tx.Commit(ctx); err != nil {
 		return User{}, err
-	}
-
-	if err := s.sendOTP(ctx, email, code, PurposeVerifyEmail); err != nil {
-		return User{}, emailError("register", err)
 	}
 
 	acc, err := findAccountByID(ctx, s.pool, userID)
@@ -282,12 +313,11 @@ func (s *Service) ResendVerification(ctx context.Context, rawEmail string, meta 
 	if err != nil {
 		return err
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return err
-	}
-
 	if err := s.sendOTP(ctx, target, code, purpose); err != nil {
 		return emailError("resend_verification", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
 	}
 	return nil
 }
@@ -596,14 +626,13 @@ func (s *Service) ForgotPassword(ctx context.Context, rawEmail string, meta Meta
 	if err != nil {
 		return err
 	}
+	if err := s.sendOTP(ctx, email, code, PurposeResetPassword); err != nil {
+		return emailError("forgot_password", err)
+	}
 	s.audit(ctx, tx, acc.Tenant.ID, acc.User.ID, "auth.password_reset_requested", "user", acc.User.ID, meta, "")
 
 	if err := tx.Commit(ctx); err != nil {
 		return err
-	}
-
-	if err := s.sendOTP(ctx, email, code, PurposeResetPassword); err != nil {
-		return emailError("forgot_password", err)
 	}
 	return nil
 }
@@ -736,7 +765,9 @@ func (s *Service) sendOTP(ctx context.Context, to, code string, purpose Purpose)
 	case PurposeResetPassword:
 		kind = mailer.KindResetPassword
 	}
-	return s.mail.SendOTP(ctx, to, code, kind, s.opts.OTPTTL)
+	sendCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	return s.mail.SendOTP(sendCtx, to, code, kind, s.opts.OTPTTL)
 }
 
 func (s *Service) checkLimit(key string, limit int, window time.Duration) error {

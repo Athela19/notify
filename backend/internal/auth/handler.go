@@ -1,13 +1,16 @@
 package auth
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"notifwa/internal/platform/httpapi"
@@ -132,6 +135,72 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	}, nil)
 }
 
+func (h *Handler) googleStart(w http.ResponseWriter, r *http.Request) {
+	if !h.svc.opts.Google.Configured() {
+		h.redirectApp(w, r, "/login?error=sso_not_configured")
+		return
+	}
+
+	state, err := newToken()
+	if err != nil {
+		h.log.Error("google oauth state failed", "error", err)
+		h.redirectApp(w, r, "/login?error=sso_failed")
+		return
+	}
+
+	h.cookie(w, oauthStateCookie, state, "/api/v1/auth/google", 10*time.Minute, true)
+	http.Redirect(w, r, h.svc.GoogleAuthURL(state), http.StatusFound)
+}
+
+func (h *Handler) googleCallback(w http.ResponseWriter, r *http.Request) {
+	state, want := r.URL.Query().Get("state"), cookie(r, oauthStateCookie)
+	h.cookie(w, oauthStateCookie, "", "/api/v1/auth/google", -time.Second, true)
+
+	if errParam := strings.TrimSpace(r.URL.Query().Get("error")); errParam != "" {
+		code := "sso_failed"
+		if errParam == "access_denied" {
+			code = "sso_denied"
+		}
+		h.redirectApp(w, r, "/login?error="+code)
+		return
+	}
+	if state == "" || want == "" || !constantTimeEqual(state, want) {
+		h.redirectApp(w, r, "/login?error=sso_failed")
+		return
+	}
+
+	res, err := h.svc.LoginWithGoogle(r.Context(), r.URL.Query().Get("code"), h.meta(r))
+	if err != nil {
+		h.logFailure(r, http.StatusUnauthorized, "SSO_FAILED", err, nil)
+		h.redirectApp(w, r, "/login?error="+ssoQueryError(err))
+		return
+	}
+
+	h.setCookies(w, res.Tokens)
+	h.redirectApp(w, r, "/")
+}
+
+func ssoQueryError(err error) string {
+	switch {
+	case errors.Is(err, ErrSSONotConfigured):
+		return "sso_not_configured"
+	case errors.Is(err, ErrSSOEmail):
+		return "sso_email"
+	case errors.Is(err, ErrAccountSuspended):
+		return "account_suspended"
+	default:
+		return "sso_failed"
+	}
+}
+
+func (h *Handler) redirectApp(w http.ResponseWriter, r *http.Request, path string) {
+	base := strings.TrimRight(h.cfg.AppBaseURL, "/")
+	if base == "" {
+		base = "http://localhost:3000"
+	}
+	http.Redirect(w, r, base+path, http.StatusFound)
+}
+
 func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
 	token := cookie(r, RefreshCookie)
 	res, err := h.svc.Refresh(r.Context(), token, h.meta(r))
@@ -154,6 +223,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	refresh := cookie(r, RefreshCookie)
 	if err := h.svc.Logout(r.Context(), access, refresh, h.meta(r)); err != nil {
 		h.log.Warn("logout failed", "request_id", httpapi.RequestIDFrom(r.Context()), "method", r.Method, "path", r.URL.Path, "ip", httpapi.ClientIP(r), "error", err)
+		h.auditFailure(r, http.StatusInternalServerError, "LOGOUT_FAILED")
 	}
 
 	h.clearCookies(w)
@@ -184,9 +254,18 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	message := "Profil berhasil diperbarui."
+	switch {
+	case emailChange:
+		message = "Kode verifikasi telah dikirim ke email baru."
+	case body.NewPassword != "":
+		message = "Password berhasil diperbarui."
+	}
+
 	httpapi.WriteData(w, http.StatusOK, map[string]any{
 		"user":                 user,
 		"email_change_pending": emailChange,
+		"message":              message,
 	}, nil)
 }
 
@@ -221,7 +300,7 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteData(w, http.StatusOK, map[string]string{
-		"message": "Password berhasil diubah. Silakan masuk kembali.",
+		"message": "Silakan masuk kembali dengan password baru Anda.",
 	}, nil)
 }
 
@@ -267,7 +346,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		} else {
 			switch {
 			case errors.Is(err, ErrEmailUsed):
-				status, code, message = http.StatusUnprocessableEntity, "EMAIL_ALREADY_USED", "Email sudah terdaftar."
+				status, code, message = http.StatusUnprocessableEntity, "EMAIL_ALREADY_USED", "Email sudah terdaftar. Jika akun belum diverifikasi, masuk lalu kirim ulang kode verifikasi."
 			case errors.Is(err, ErrInvalidCredentials):
 				status, code, message = http.StatusUnauthorized, "INVALID_CREDENTIALS", "Email atau password salah."
 			case errors.Is(err, ErrEmailNotVerified):
@@ -315,6 +394,52 @@ func (h *Handler) logFailure(r *http.Request, status int, code string, err error
 		attrs = append(attrs, "details", details)
 	}
 	h.log.Log(r.Context(), level, "auth request failed", attrs...)
+	h.auditFailure(r, status, code)
+}
+
+var failureActions = map[string]string{
+	"POST /api/v1/auth/register":            "auth.register.failed",
+	"POST /api/v1/auth/verify-email":        "auth.verify_email.failed",
+	"POST /api/v1/auth/resend-verification": "auth.resend_verification.failed",
+	"POST /api/v1/auth/login":               "auth.login.failed",
+	"GET /api/v1/auth/google/callback":      "auth.google_callback.failed",
+	"POST /api/v1/auth/refresh":             "auth.refresh.failed",
+	"POST /api/v1/auth/logout":              "auth.logout.failed",
+	"POST /api/v1/auth/forgot-password":     "auth.forgot_password.failed",
+	"POST /api/v1/auth/reset-password":      "auth.reset_password.failed",
+	"GET /api/v1/auth/me":                   "auth.profile.failed",
+	"PATCH /api/v1/auth/me":                 "auth.profile_update.failed",
+}
+
+func failureAction(r *http.Request) string {
+	if action, ok := failureActions[r.Method+" "+r.URL.Path]; ok {
+		return action
+	}
+	return "auth.request.failed"
+}
+
+func (h *Handler) auditFailure(r *http.Request, status int, code string) {
+	if h.svc == nil || h.svc.pool == nil {
+		return
+	}
+
+	actorType, actorID, tenantID := "system", "", ""
+	if user, ok := UserFrom(r.Context()); ok {
+		actorType, actorID = "user", user.ID
+	}
+	if tenant, ok := TenantFrom(r.Context()); ok {
+		tenantID = tenant.ID
+	}
+
+	action := failureAction(r)
+	reason := fmt.Sprintf("HTTP %d %s", status, code)
+
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Second)
+	defer cancel()
+
+	if err := insertAudit(ctx, h.svc.pool, tenantID, actorType, actorID, action, "http_request", "", httpapi.ClientIP(r), httpapi.RequestIDFrom(r.Context()), reason); err != nil {
+		h.log.Warn("audit failure insert failed", "action", action, "request_id", httpapi.RequestIDFrom(r.Context()), "error", err)
+	}
 }
 
 func (h *Handler) setCookies(w http.ResponseWriter, t Tokens) {

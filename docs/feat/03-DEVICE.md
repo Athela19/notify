@@ -108,3 +108,21 @@ Error terkait: `DEVICE_LIMIT_REACHED`, `NOT_FOUND`, `VALIDATION_ERROR`, `ACCOUNT
 - Belum ada modul backend, tabel `devices`, atau endpoint device.
 - Menu `/devices` menampilkan `Placeholder` di `frontend/src/pages/Placeholder.tsx`.
 - `cmd/engine` baru berupa placeholder heartbeat; belum ada integrasi `whatsmeow`, QR, atau WebSocket.
+
+---
+
+## Rencana Implementasi Tahap 1
+
+Rencana final ada di [`docs/plan/03-device-management.md`](../plan/03-device-management.md).
+
+Ringkasan keputusan:
+
+- CRUD device (`list`, `create`, `detail`, `delete`) dengan status `pending`; engine, QR, dan WebSocket belum termasuk.
+- Migrasi `0002_devices.sql` hanya membuat tabel `devices`; `system_settings` dan limit device ditunda.
+- Tidak ada limit, kuota, subscription, atau endpoint `/usage` pada tahap ini.
+- ID publik memakai UUID polos; delete bersifat soft delete; nama 1–64 karakter.
+- Audit action `device.create` dan `device.delete`.
+- Guard sesi/CSRF/Origin/no-store diekstrak dari modul `auth`.
+- Akun belum verifikasi melihat modal alert saat menekan Tambah Device.
+
+Deviasi dari FR-DEV-001 (limit) dan ERD §3.6 (indeks nomor parsial) dicatat saat implementasi.

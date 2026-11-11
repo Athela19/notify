@@ -1,4 +1,4 @@
-const base = import.meta.env.VITE_API_URL ?? '/api/v1'
+export const API_BASE = (import.meta.env.VITE_API_URL ?? '/api/v1').replace(/\/$/, '')
 
 type FieldDetail = { field?: string; message?: string }
 
@@ -43,7 +43,7 @@ function csrfToken(): string {
 
 async function refreshSession(): Promise<boolean> {
   if (!refreshing) {
-    refreshing = fetch(`${base}/auth/refresh`, {
+    refreshing = fetch(`${API_BASE}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
       headers: { Accept: 'application/json' },
@@ -86,7 +86,7 @@ export async function apiRequest<T>(path: string, options: Options = {}): Promis
     }
   }
 
-  const res = await fetch(`${base}${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers,
     credentials: 'include',

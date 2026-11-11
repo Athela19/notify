@@ -13,6 +13,8 @@ func NewHandler(svc *Service, cfg HTTPConfig, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/verify-email", h.verifyEmail)
 	mux.HandleFunc("POST /api/v1/auth/resend-verification", h.resendVerification)
 	mux.HandleFunc("POST /api/v1/auth/login", h.login)
+	mux.HandleFunc("GET /api/v1/auth/google", h.googleStart)
+	mux.HandleFunc("GET /api/v1/auth/google/callback", h.googleCallback)
 	mux.HandleFunc("POST /api/v1/auth/refresh", h.refresh)
 	mux.HandleFunc("POST /api/v1/auth/logout", h.csrf(h.logout))
 	mux.HandleFunc("POST /api/v1/auth/forgot-password", h.forgotPassword)

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../../components/AuthLayout.tsx'
+import GoogleSignInButton from '../../components/GoogleSignInButton.tsx'
 import Alert from '../../components/ui/Alert.tsx'
 import Button from '../../components/ui/Button.tsx'
 import Input from '../../components/ui/Input.tsx'
@@ -17,8 +18,8 @@ export default function Register() {
 
   const register = useMutation({
     mutationFn: () => authApi.register(name, email, password),
-    onSuccess: () => {
-      navigate(`/verify-email?email=${encodeURIComponent(email)}`, { replace: true })
+    onSuccess: (data) => {
+      navigate(`/verify-email?email=${encodeURIComponent(data.user.email)}`, { replace: true })
     },
   })
 
@@ -31,8 +32,7 @@ export default function Register() {
 
   return (
     <AuthLayout
-      title="Buat akun Wanot"
-      description="Mulai kelola notifikasi WhatsApp untuk tim Anda."
+      title="Daftar"
       footer={
         <>
           Sudah punya akun?{' '}
@@ -42,7 +42,7 @@ export default function Register() {
         </>
       }
     >
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <form onSubmit={submit} className="mb-4 space-y-4" noValidate>
         {register.isError && !Object.keys(fields).length && (
           <Alert tone="error">{errorMessage(register.error)}</Alert>
         )}
@@ -62,11 +62,10 @@ export default function Register() {
           type="email"
           name="email"
           autoComplete="email"
-          placeholder="nama@perusahaan.com"
+          placeholder="nama@email.com"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fields.email}
-          hint="Kode verifikasi akan dikirim ke email ini."
           required
         />
         <Input
@@ -78,14 +77,21 @@ export default function Register() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={fields.password}
-          hint="Minimal 10 karakter, kombinasi huruf dan angka."
+          reveal
           required
         />
-
-        <Button type="submit" size="lg" className="w-full" loading={register.isPending}>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          loading={register.isPending}
+          disabled={!name.trim() || !email.trim() || !password}
+        >
           Buat akun
         </Button>
       </form>
+
+      <GoogleSignInButton label="Daftar dengan Google" />
     </AuthLayout>
   )
 }

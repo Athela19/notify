@@ -47,5 +47,6 @@ Aturan:
 
 - Tabel `audit_logs` dibuat di `backend/migrations/0001_auth.sql` dengan indeks `(tenant_id, created_at DESC)` dan `(action, created_at DESC)`.
 - Aksi autentikasi dicatat lewat `Service.audit`: `auth.register`, `auth.login`, `auth.logout`, `auth.verify_email`, `auth.email_change_requested`, `auth.email_changed`, `auth.profile_update`, `auth.password_change`, `auth.password_reset_requested`, `auth.password_reset`, `auth.refresh_reuse`.
+- Setiap kegagalan request autentikasi dicatat lewat `Handler.auditFailure` dengan action `<aksi>.failed` (mis. `auth.login.failed`, `auth.register.failed`) dan `resource_type = http_request`. Entri memuat aktor (`user` bila sesi tersedia, selain itu `system`), tenant bila tersedia, IP, request ID, serta alasan `HTTP <status> <kode>`. Penyebab teknis lengkap tetap dicatat di log terstruktur, bukan di audit log.
 - Entri memuat actor user, tenant, resource, IP, request ID, dan reason opsional. Secret/token/OTP tidak dicatat.
 - Belum ada endpoint baca audit, filter admin, job retensi, atau pencatatan aksi device/API key/Webhook/admin.

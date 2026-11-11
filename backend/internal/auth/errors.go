@@ -15,6 +15,9 @@ var (
 	ErrUnauthorized       = errors.New("unauthorized")
 	ErrNotFound           = errors.New("not found")
 	ErrEmailUnavailable   = errors.New("email service unavailable")
+	ErrSSONotConfigured   = errors.New("google sso not configured")
+	ErrSSOFailed          = errors.New("google sso failed")
+	ErrSSOEmail           = errors.New("google email unavailable")
 )
 
 type FieldError struct {

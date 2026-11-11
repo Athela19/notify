@@ -59,6 +59,8 @@ Akun/tenant dapat berstatus `active`, `suspended`, `unverified`. Tenant `suspend
 |---|---|---|
 | POST | `/auth/register` | publik |
 | POST | `/auth/login` | publik |
+| GET | `/auth/google` | publik (redirect OAuth) |
+| GET | `/auth/google/callback` | publik (callback Google) |
 | POST | `/auth/refresh` | publik (refresh cookie) |
 | POST | `/auth/logout` | sesi |
 | GET | `/auth/me` | sesi |
@@ -84,7 +86,8 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 ### Backend
 
 - Migrasi: `backend/migrations/0001_auth.sql` (tenants, users, auth_sessions, auth_tokens, audit_logs) dijalankan lewat `cmd/migrate up`. Sudah diterapkan ke database Neon.
-- Modul: `backend/internal/auth` (`service.go`, `handler.go`, `middleware.go`, `routes.go`, `repo.go`, `password.go`, `otp.go`, `policy.go`, `ratelimit.go`).
+- Modul: `backend/internal/auth` (`service.go`, `handler.go`, `middleware.go`, `routes.go`, `repo.go`, `password.go`, `otp.go`, `policy.go`, `ratelimit.go`, `google.go`).
+- Google SSO (opsional): `GET /auth/google` → Google → `GET /auth/google/callback`. Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` (default `{APP_BASE_URL}/api/v1/auth/google/callback`). State di cookie `wanot_oauth_state`. Akun baru lewat `createUser(..., verified=true)` dengan password acak; akun lama dengan email sama di-login (auto-verifikasi bila `unverified`). Error redirect ke `/login?error=...`. Audit: `auth.google_register`, `auth.google_login`.
 - Token akses **opaque** (32 byte acak, disimpan SHA-256), bukan JWT. Cookie:
   - `wanot_at` — 15 menit, `Path=/`, HttpOnly.
   - `wanot_rt` — 30 hari, `Path=/api/v1/auth`, HttpOnly, rotasi setiap refresh.
@@ -94,16 +97,32 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 - OTP 6 digit, HMAC-SHA256 dengan `OTP_PEPPER`, berlaku 10 menit, maksimal 5 percobaan, cooldown kirim ulang 60 detik. Percobaan melebihi batas membalas `429 OTP_TOO_MANY_ATTEMPTS`. OTP tidak pernah dicatat di log.
 - Rate limit in-memory: register 10/jam per IP, login 5 gagal/15 menit per IP+email, verifikasi OTP 30/15 menit per IP, resend 5/jam per IP, email change 5/jam per user, forgot 10/jam per IP dan 3/jam per email, reset 20/15 menit per IP.
 - Perubahan email: `PATCH /auth/me` menyimpan `pending_email`, mengirim OTP ke email baru, dan email lama tetap aktif sampai `POST /auth/verify-email` berhasil. Verifikasi email baru mencabut semua sesi lalu auto-login.
+- Response `PATCH /auth/me` memuat `user`, `email_change_pending`, dan `message` yang sesuai dengan perubahan (profil, password, atau email). Frontend menampilkan `message` tersebut tanpa menggantinya dengan teks lokal.
 - Reset password mencabut semua sesi. Permintaan reset selalu membalas `202` agar tidak membocorkan keberadaan email.
-- SMTP memakai `net/smtp` (STARTTLS port 587 atau implicit TLS port 465). Jika `SMTP_*` kosong atau pengiriman gagal, endpoint OTP membalas `503 EMAIL_UNAVAILABLE` dengan pesan generik `Ada gangguan server, silakan hubungi admin.` dan API tetap berjalan. Penyebab asli (mis. koneksi/auth SMTP) dicatat di log bersama request ID dan operasi, tanpa OTP atau kredensial.
+- SMTP memakai `net/smtp` (STARTTLS port 587 atau implicit TLS port 465) dengan timeout pengiriman 15 detik. Format `SMTP_FROM` yang disarankan adalah `Nama <email>`; bila hanya berisi nama tampilan, mailer memakai `SMTP_USERNAME` sebagai alamat pengirim.
+- Template email OTP (HTML + plain text): header hanya logo gambar `{APP_BASE_URL}/logo.png` (tanpa tautan), heading + deskripsi rata kiri, kotak OTP abu-abu di tengah, teks masa berlaku + disclaimer rata kiri, tanpa tombol CTA dan tanpa garis pemisah. Footer alasan penerimaan di luar card dan rata tengah. Subject memakai `VITE_APP_NAME`. Konten menyesuaikan jenis: registrasi, ubah email, atau reset password.
+- Registrasi mengirim OTP sebelum transaksi di-commit. Jika pengiriman email gagal, tenant/user/token di-rollback sehingga tidak ada akun `unverified` yang tertinggal saat response `503 EMAIL_UNAVAILABLE`. Percobaan register ulang dengan email dan password yang sama pada akun `unverified` akan mengirim ulang OTP, bukan ditolak `EMAIL_ALREADY_USED`.
+- Jika `SMTP_*` kosong atau pengiriman gagal, endpoint OTP membalas `503 EMAIL_UNAVAILABLE` dengan pesan generik `Ada gangguan server, silakan hubungi admin.` dan API tetap berjalan. Penyebab asli (mis. koneksi/auth SMTP) dicatat di log bersama request ID dan operasi, tanpa OTP atau kredensial.
 - Kegagalan request dicatat terpusat oleh `Handler.fail`: 5xx level `error`, 401/403/429 level `warn`, 4xx lain level `info`. Detail validasi masuk field `details`.
 - Semua aksi penting ditulis ke `audit_logs` (`auth.register`, `auth.login`, `auth.logout`, `auth.email_changed`, `auth.password_reset`, `auth.refresh_reuse`, dll).
+- Setiap kegagalan request autentikasi juga ditulis ke `audit_logs` dengan action `auth.<operasi>.failed`, actor `user` bila sesi tersedia atau `system` untuk request publik, serta reason `HTTP <status> <kode>`. Contoh: kegagalan SMTP saat register menghasilkan `auth.register.failed` dengan reason `HTTP 503 EMAIL_UNAVAILABLE`. Detail teknis lengkap tetap hanya ada di log terstruktur.
 
 ### Frontend
 
 - Token desain Wanot di `tailwind.config.js` + `src/index.css`; font Inter/JetBrains Mono; ikon Lucide.
 - Komponen UI: `Button`, `Input`, `Card`, `Alert`, `Badge`, `AuthLayout`, `Layout` (sidebar 248px, collapsed 72px, drawer mobile), `RequireAuth`.
 - Halaman: `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, `/settings`.
+- `AuthLayout` hanya menampilkan judul halaman di header card (Masuk, Daftar, dll). Tidak ada logo, subheader, atau elemen di luar modal. Footer tautan (mis. "Kembali ke halaman masuk") berada di dalam card. Penjelasan singkat diletakkan di atas tombol aksi.
+- Login/Register menyediakan tombol Google SSO (`GoogleSignInButton`) yang mengarah ke `/api/v1/auth/google`.
+- Nama aplikasi tetap dari env build-time `VITE_APP_NAME` (fallback `wanot`) melalui `src/lib/env.ts` untuk logo sidebar dan teks lain di luar auth modal.
+- `Input` mendukung prop `reveal` untuk tombol lihat/sembunyikan password. Dipakai di login, register, reset password, dan form password Settings.
+- Placeholder email diseragamkan menjadi `nama@email.com`.
+- Tidak ada teks hint di bawah input autentikasi. Instruksi singkat hanya di atas tombol, atau lewat pesan error dari backend.
+- Tombol submit dinonaktifkan sampai seluruh field wajib terisi: login (email + password), register (nama + email + password), verifikasi (kode 6 digit + email dari query), lupa password (email), reset password (email + OTP + password + konfirmasi), serta form profil/email/password di Settings.
+- Setelah register berhasil, pengguna diarahkan ke `/verify-email` memakai email dari response backend. Halaman verifikasi hanya menampilkan input kode OTP; email dibaca dari query dan disebutkan langsung pada deskripsi, misalnya `Masukkan 6 digit kode yang kami kirim ke email nama@email.com`. Jika login memakai akun yang belum terverifikasi (`EMAIL_NOT_VERIFIED`), pengguna juga diarahkan ke halaman verifikasi dengan konteks login dan tujuan awal (`state.next`).
+- Pesan sukses/notifikasi diambil dari field `message` response backend, bukan teks yang dibuat ulang di frontend: kirim ulang verifikasi, lupa password, reset password, serta update profil/password. Pesan reset password diteruskan ke halaman login lewat state router.
+- Setelah login/verifikasi berhasil, cache `me` dihapus agar data sesi diambil ulang dari `GET /auth/me`. Perubahan profil memicu refetch `me`, bukan menimpa cache dengan objek buatan frontend.
+- Lupa password memakai alur yang sama: kirim kode OTP ke email, lalu atur password baru di `/reset-password`.
 - `services/http.ts` menangani refresh single-flight, retry 401 sekali, dan header CSRF otomatis.
 - Settings mencakup ubah nama, ubah email (dengan OTP), ubah password, dan info workspace.
 

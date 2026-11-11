@@ -3,12 +3,22 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AuthLayout from '../../components/AuthLayout.tsx'
+import GoogleSignInButton from '../../components/GoogleSignInButton.tsx'
 import Alert from '../../components/ui/Alert.tsx'
 import Button from '../../components/ui/Button.tsx'
 import Input from '../../components/ui/Input.tsx'
 import { authKeys } from '../../hooks/useMe.ts'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
 import { authApi } from '../../services/auth.ts'
+import { ApiError } from '../../services/http.ts'
+
+const ssoErrors: Record<string, string> = {
+  sso_not_configured: 'Login Google belum dikonfigurasi. Hubungi admin.',
+  sso_denied: 'Login Google dibatalkan. Silakan coba lagi.',
+  sso_failed: 'Login Google gagal. Silakan coba lagi.',
+  sso_email: 'Email Google tidak tersedia atau belum terverifikasi.',
+  account_suspended: 'Akun tidak aktif. Hubungi dukungan.',
+}
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -18,18 +28,28 @@ export default function Login() {
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
-  const resetDone = params.get('reset') === '1'
+  const state = location.state as { from?: string; notice?: string } | null
+  const from = state?.from ?? '/'
+  const notice = state?.notice
+  const ssoError = ssoErrors[params.get('error') ?? '']
 
   const login = useMutation({
     mutationFn: () => authApi.login(email, password),
-    onSuccess: (data) => {
-      queryClient.setQueryData(authKeys.me, { user: data.user, tenant: data.tenant })
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: authKeys.me })
       navigate(from, { replace: true })
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') {
+        navigate(`/verify-email?email=${encodeURIComponent(email)}`, {
+          state: { next: from, reason: 'login' },
+        })
+      }
     },
   })
 
   const fields = fieldErrors(login.error)
+  const unverified = login.error instanceof ApiError && login.error.code === 'EMAIL_NOT_VERIFIED'
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -38,8 +58,7 @@ export default function Login() {
 
   return (
     <AuthLayout
-      title="Masuk ke Wanot"
-      description="Kelola perangkat dan kirim notifikasi WhatsApp dari satu dashboard."
+      title="Masuk"
       footer={
         <>
           Belum punya akun?{' '}
@@ -49,11 +68,10 @@ export default function Login() {
         </>
       }
     >
-      <form onSubmit={submit} className="space-y-4" noValidate>
-        {resetDone && (
-          <Alert tone="success">Password berhasil diubah. Silakan masuk dengan password baru.</Alert>
-        )}
-        {login.isError && !Object.keys(fields).length && (
+      <form onSubmit={submit} className="mb-4 space-y-4" noValidate>
+        {notice && <Alert tone="success">{notice}</Alert>}
+        {ssoError && <Alert tone="error">{ssoError}</Alert>}
+        {login.isError && !unverified && !Object.keys(fields).length && (
           <Alert tone="error">{errorMessage(login.error)}</Alert>
         )}
 
@@ -62,7 +80,7 @@ export default function Login() {
           type="email"
           name="email"
           autoComplete="email"
-          placeholder="nama@perusahaan.com"
+          placeholder="nama@email.com"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fields.email}
@@ -78,6 +96,7 @@ export default function Login() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             error={fields.password}
+            reveal
             required
           />
           <div className="text-right">
@@ -90,10 +109,18 @@ export default function Login() {
           </div>
         </div>
 
-        <Button type="submit" size="lg" className="w-full" loading={login.isPending}>
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          loading={login.isPending}
+          disabled={!email.trim() || !password}
+        >
           Masuk
         </Button>
       </form>
+
+      <GoogleSignInButton />
     </AuthLayout>
   )
 }

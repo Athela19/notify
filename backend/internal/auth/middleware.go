@@ -24,6 +24,7 @@ type HTTPConfig struct {
 	AccessTTL    time.Duration
 	RefreshTTL   time.Duration
 	Origins      []string
+	AppBaseURL   string
 }
 
 type ctxKey int

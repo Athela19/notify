@@ -28,12 +28,14 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	defer pool.Close()
 
 	mail := mailer.New(mailer.Options{
-		Host:     cfg.SMTP.Host,
-		Port:     cfg.SMTP.Port,
-		TLS:      cfg.SMTP.TLS,
-		Username: cfg.SMTP.Username,
-		Password: cfg.SMTP.Password,
-		From:     cfg.SMTP.From,
+		Host:       cfg.SMTP.Host,
+		Port:       cfg.SMTP.Port,
+		TLS:        cfg.SMTP.TLS,
+		Username:   cfg.SMTP.Username,
+		Password:   cfg.SMTP.Password,
+		From:       cfg.SMTP.From,
+		AppName:    cfg.AppName,
+		AppBaseURL: cfg.AppBaseURL,
 	})
 	if !cfg.SMTP.Configured() {
 		log.Warn("SMTP belum dikonfigurasi; pengiriman OTP akan gagal")
@@ -45,9 +47,17 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		OTPMaxAttempts: cfg.OTPMaxAttempts,
 		AccessTTL:      cfg.AccessTTL,
 		RefreshTTL:     cfg.RefreshTTL,
+		Google: auth.GoogleConfig{
+			ClientID:     cfg.Google.ClientID,
+			ClientSecret: cfg.Google.ClientSecret,
+			RedirectURL:  cfg.Google.RedirectURL,
+		},
 	}, log)
 	if err != nil {
 		return err
+	}
+	if !cfg.Google.Configured() {
+		log.Warn("Google SSO belum dikonfigurasi; tombol login Google akan gagal sampai Client ID/Secret diisi")
 	}
 
 	origins := append([]string{}, cfg.CORSOrigins...)
@@ -61,6 +71,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		AccessTTL:    cfg.AccessTTL,
 		RefreshTTL:   cfg.RefreshTTL,
 		Origins:      origins,
+		AppBaseURL:   cfg.AppBaseURL,
 	}, log)
 
 	srv := &http.Server{

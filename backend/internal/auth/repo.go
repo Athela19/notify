@@ -94,12 +94,16 @@ func createTenant(ctx context.Context, db DBTX, name string) (string, error) {
 	return id, err
 }
 
-func createUser(ctx context.Context, db DBTX, tenantID, name, email, hash string) (string, error) {
+func createUser(ctx context.Context, db DBTX, tenantID, name, email, hash string, verified bool) (string, error) {
 	var id string
 	err := db.QueryRow(ctx, `
-		INSERT INTO users (tenant_id, name, email, password_hash, status)
-		VALUES ($1::uuid, $2, lower($3), $4, 'unverified')
-		RETURNING id::text`, tenantID, name, email, hash).Scan(&id)
+		INSERT INTO users (tenant_id, name, email, password_hash, status, email_verified_at)
+		VALUES (
+			$1::uuid, $2, lower($3), $4,
+			CASE WHEN $5 THEN 'active' ELSE 'unverified' END,
+			CASE WHEN $5 THEN now() ELSE NULL END
+		)
+		RETURNING id::text`, tenantID, name, email, hash, verified).Scan(&id)
 	return id, err
 }
 

@@ -17,6 +17,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useMe } from '../hooks/useMe.ts'
 import { cn } from '../lib/cn.ts'
+import { APP_NAME } from '../lib/env.ts'
 import { authApi } from '../services/auth.ts'
 import Logo from './Logo.tsx'
 
@@ -210,9 +211,9 @@ export default function Layout() {
 
   const user = data?.user
   const tenant = data?.tenant
-  const name = user?.name ?? 'Pengguna Wanot'
+  const name = user?.name ?? `Pengguna ${APP_NAME}`
   const email = user?.email ?? ''
-  const title = pageTitles[location.pathname] ?? 'Wanot'
+  const title = pageTitles[location.pathname] ?? APP_NAME
 
   return (
     <div className="min-h-full bg-neutral-50">
@@ -300,7 +301,7 @@ export default function Layout() {
           </button>
 
           <div className="ml-1 min-w-0 flex-1">
-            <p className="text-xs text-neutral-400">Wanot</p>
+            <p className="text-xs text-neutral-400">{APP_NAME}</p>
             <p className="truncate text-sm font-semibold text-neutral-800">{title}</p>
           </div>
 

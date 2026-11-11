@@ -1377,12 +1377,12 @@ Status saat ini: design system dasar sudah diterapkan pada halaman autentikasi d
 | Komponen | Lokasi | Catatan |
 |---|---|---|
 | Button | `src/components/ui/Button.tsx` | Varian primary, secondary, outline, ghost, danger; loading state |
-| Input | `src/components/ui/Input.tsx` | Label, hint, error, ARIA |
+| Input | `src/components/ui/Input.tsx` | Label, hint, error, ARIA, toggle lihat/sembunyikan password |
 | Card | `src/components/ui/Card.tsx` | Surface dasar |
 | Alert | `src/components/ui/Alert.tsx` | Success, error, info |
 | Badge | `src/components/ui/Badge.tsx` | Status dan tone |
-| Logo | `src/components/Logo.tsx` | Wordmark lowercase `wanot` |
-| AuthLayout | `src/components/AuthLayout.tsx` | Layout halaman auth |
+| Logo | `src/components/Logo.tsx` | Wordmark dari env `VITE_APP_NAME` (fallback `wanot`) |
+| AuthLayout | `src/components/AuthLayout.tsx` | Card auth di tengah layar, logo + nama aplikasi dari env |
 | Layout | `src/components/Layout.tsx` | Sidebar 248px, collapsed 72px, drawer mobile, header, logout |
 | RequireAuth | `src/components/RequireAuth.tsx` | Route guard berbasis sesi |
 | PageLoader | `src/components/PageLoader.tsx` | Loading layar penuh |

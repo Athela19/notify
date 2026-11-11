@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.tsx'
 import './index.css'
+import { APP_NAME } from './lib/env.ts'
+
+document.title = `${APP_NAME} — WhatsApp Notification Gateway`
 
 const queryClient = new QueryClient({
   defaultOptions: {

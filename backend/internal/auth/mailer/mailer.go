@@ -21,12 +21,14 @@ type Mailer interface {
 }
 
 type Options struct {
-	Host     string
-	Port     int
-	TLS      string
-	Username string
-	Password string
-	From     string
+	Host       string
+	Port       int
+	TLS        string
+	Username   string
+	Password   string
+	From       string
+	AppName    string
+	AppBaseURL string
 }
 
 func (o Options) configured() bool {

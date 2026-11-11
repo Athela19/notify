@@ -27,24 +27,19 @@ export default function ForgotPassword() {
   if (forgot.isSuccess) {
     return (
       <AuthLayout
-        title="Periksa email Anda"
-        description="Jika email terdaftar, kami telah mengirim kode reset password."
+        title="Periksa email"
         footer={
           <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
             Kembali ke halaman masuk
           </Link>
         }
       >
-        <div className="space-y-5">
-          <Alert tone="success">
-            Kode berlaku 10 menit. Periksa juga folder spam jika email belum terlihat.
-          </Alert>
+        <div className="space-y-4">
+          <p className="text-sm leading-[22px] text-neutral-500">{forgot.data.message}</p>
           <Button
             size="lg"
             className="w-full"
-            onClick={() =>
-              navigate(`/reset-password?email=${encodeURIComponent(email)}`)
-            }
+            onClick={() => navigate(`/reset-password?email=${encodeURIComponent(email)}`)}
           >
             Atur password baru
           </Button>
@@ -55,8 +50,7 @@ export default function ForgotPassword() {
 
   return (
     <AuthLayout
-      title="Lupa password?"
-      description="Masukkan email akun Anda dan kami akan mengirim kode reset password."
+      title="Lupa password"
       footer={
         <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
           Kembali ke halaman masuk
@@ -73,14 +67,24 @@ export default function ForgotPassword() {
           type="email"
           name="email"
           autoComplete="email"
-          placeholder="nama@perusahaan.com"
+          placeholder="nama@email.com"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fields.email}
           required
         />
 
-        <Button type="submit" size="lg" className="w-full" loading={forgot.isPending}>
+        <p className="text-sm leading-[22px] text-neutral-500">
+          Masukkan email akun Anda dan kami akan mengirim kode reset password.
+        </p>
+
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          loading={forgot.isPending}
+          disabled={!email.trim()}
+        >
           Kirim kode reset
         </Button>
       </form>

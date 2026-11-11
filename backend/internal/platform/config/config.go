@@ -12,6 +12,7 @@ import (
 type Config struct {
 	Env             string
 	HTTPAddr        string
+	AppName         string
 	AppBaseURL      string
 	DatabaseURL     string
 	CORSOrigins     []string
@@ -27,7 +28,8 @@ type Config struct {
 	OTPTTL         time.Duration
 	OTPMaxAttempts int
 
-	SMTP SMTPConfig
+	SMTP   SMTPConfig
+	Google GoogleConfig
 }
 
 type SMTPConfig struct {
@@ -43,10 +45,21 @@ func (s SMTPConfig) Configured() bool {
 	return s.Host != "" && s.From != ""
 }
 
+type GoogleConfig struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURL  string
+}
+
+func (g GoogleConfig) Configured() bool {
+	return g.ClientID != "" && g.ClientSecret != "" && g.RedirectURL != ""
+}
+
 func Load() (Config, error) {
 	cfg := Config{
 		Env:             env("APP_ENV", "development"),
 		HTTPAddr:        env("HTTP_ADDR", ":8080"),
+		AppName:         env("VITE_APP_NAME", "wanot"),
 		AppBaseURL:      env("APP_BASE_URL", "http://localhost:5173"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		CORSOrigins:     split(env("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000")),
@@ -67,9 +80,17 @@ func Load() (Config, error) {
 			Password: os.Getenv("SMTP_PASSWORD"),
 			From:     env("SMTP_FROM", ""),
 		},
+		Google: GoogleConfig{
+			ClientID:     env("GOOGLE_CLIENT_ID", ""),
+			ClientSecret: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
+			RedirectURL:  env("GOOGLE_REDIRECT_URL", ""),
+		},
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL wajib diisi")
+	}
+	if cfg.Google.RedirectURL == "" && cfg.AppBaseURL != "" {
+		cfg.Google.RedirectURL = strings.TrimRight(cfg.AppBaseURL, "/") + "/api/v1/auth/google/callback"
 	}
 	return cfg, nil
 }

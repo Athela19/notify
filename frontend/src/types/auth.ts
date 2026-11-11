@@ -36,4 +36,5 @@ export type UpdateProfileInput = {
 export type UpdateProfileResponse = {
   user: User
   email_change_pending: boolean
+  message: string
 }

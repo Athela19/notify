@@ -34,13 +34,9 @@ export default function Settings() {
   )
 }
 
-function useApplyUser() {
+function useRefreshUser() {
   const queryClient = useQueryClient()
-  return (user: User) => {
-    queryClient.setQueryData<SessionData>(authKeys.me, (current) =>
-      current ? { ...current, user } : current,
-    )
-  }
+  return () => queryClient.invalidateQueries({ queryKey: authKeys.me })
 }
 
 function SectionHeader({ title, description }: { title: string; description: string }) {
@@ -54,7 +50,7 @@ function SectionHeader({ title, description }: { title: string; description: str
 
 function ProfileSection({ user }: { user: User }) {
   const [name, setName] = useState(user.name)
-  const applyUser = useApplyUser()
+  const refreshUser = useRefreshUser()
 
   useEffect(() => {
     setName(user.name)
@@ -62,7 +58,7 @@ function ProfileSection({ user }: { user: User }) {
 
   const save = useMutation({
     mutationFn: () => authApi.updateProfile({ name }),
-    onSuccess: (data) => applyUser(data.user),
+    onSuccess: () => refreshUser(),
   })
   const fields = fieldErrors(save.error)
 
@@ -75,7 +71,7 @@ function ProfileSection({ user }: { user: User }) {
     <Card>
       <SectionHeader title="Profil" description="Nama ini tampil pada dashboard dan email notifikasi." />
       <form onSubmit={submit} className="space-y-4" noValidate>
-        {save.isSuccess && <Alert tone="success">Profil berhasil diperbarui.</Alert>}
+        {save.isSuccess && <Alert tone="success">{save.data.message}</Alert>}
         {save.isError && !Object.keys(fields).length && (
           <Alert tone="error">{errorMessage(save.error)}</Alert>
         )}
@@ -94,7 +90,7 @@ function ProfileSection({ user }: { user: User }) {
         </div>
 
         <div className="flex justify-end">
-          <Button type="submit" loading={save.isPending}>
+          <Button type="submit" loading={save.isPending} disabled={!name.trim()}>
             Simpan profil
           </Button>
         </div>
@@ -107,15 +103,15 @@ function EmailSection({ user }: { user: User }) {
   const [newEmail, setNewEmail] = useState('')
   const [password, setPassword] = useState('')
   const navigate = useNavigate()
-  const applyUser = useApplyUser()
+  const refreshUser = useRefreshUser()
 
   const change = useMutation({
     mutationFn: () =>
       authApi.updateProfile({ new_email: newEmail, current_password: password }),
     onSuccess: (data) => {
-      applyUser(data.user)
+      refreshUser()
       if (data.email_change_pending) {
-        navigate(`/verify-email?email=${encodeURIComponent(newEmail)}`, {
+        navigate(`/verify-email?email=${encodeURIComponent(data.user.pending_email ?? newEmail)}`, {
           state: { next: '/settings' },
         })
       }
@@ -159,7 +155,7 @@ function EmailSection({ user }: { user: User }) {
             type="email"
             name="new_email"
             autoComplete="email"
-            placeholder="email.baru@perusahaan.com"
+            placeholder="nama@email.com"
             value={newEmail}
             onChange={(event) => setNewEmail(event.target.value)}
             error={fields.new_email}
@@ -173,13 +169,18 @@ function EmailSection({ user }: { user: User }) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             error={fields.current_password}
-            hint="Diperlukan untuk mengubah email."
+            reveal
             required
           />
         </div>
 
         <div className="flex justify-end">
-          <Button type="submit" variant="outline" loading={change.isPending}>
+          <Button
+            type="submit"
+            variant="outline"
+            loading={change.isPending}
+            disabled={!newEmail.trim() || !password}
+          >
             Kirim kode verifikasi
           </Button>
         </div>
@@ -222,7 +223,7 @@ function PasswordSection() {
         description="Setelah password diubah, semua sesi lain otomatis dikeluarkan."
       />
       <form onSubmit={submit} className="space-y-4" noValidate>
-        {change.isSuccess && <Alert tone="success">Password berhasil diperbarui.</Alert>}
+        {change.isSuccess && <Alert tone="success">{change.data.message}</Alert>}
         {change.isError && !Object.keys(fields).length && (
           <Alert tone="error">{errorMessage(change.error)}</Alert>
         )}
@@ -235,6 +236,7 @@ function PasswordSection() {
           value={current}
           onChange={(event) => setCurrent(event.target.value)}
           error={fields.current_password}
+          reveal
           required
         />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -246,7 +248,7 @@ function PasswordSection() {
             value={next}
             onChange={(event) => setNext(event.target.value)}
             error={fields.new_password}
-            hint="Minimal 10 karakter, kombinasi huruf dan angka."
+            reveal
             required
           />
           <Input
@@ -257,12 +259,18 @@ function PasswordSection() {
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
             error={mismatch}
+            reveal
             required
           />
         </div>
 
         <div className="flex justify-end">
-          <Button type="submit" variant="outline" loading={change.isPending}>
+          <Button
+            type="submit"
+            variant="outline"
+            loading={change.isPending}
+            disabled={!current || !next || !confirm}
+          >
             Simpan password
           </Button>
         </div>

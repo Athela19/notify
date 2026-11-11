@@ -33,6 +33,13 @@ x-app: &app
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-}
+    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+
+    WA_STORE_DSN: ${WA_STORE_DSN:-}
+    ENGINE_INSTANCE_ID: ${ENGINE_INSTANCE_ID:-}
+    ENGINE_LEASE_TTL: ${ENGINE_LEASE_TTL:-60s}
+    ENGINE_SMOKE_DEVICE_IDS: ${ENGINE_SMOKE_DEVICE_IDS:-}
+    PAIRING_TIMEOUT: ${PAIRING_TIMEOUT:-5m}
 
 services:
   api:
@@ -41,7 +48,7 @@ services:
       context: ./backend
     command: ["/app/api"]
     ports:
-      - "${API_PORT:-8080}:8080"
+      - "127.0.0.1:${API_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health/live"]
       interval: 15s
@@ -59,6 +66,9 @@ services:
   engine:
     <<: *app
     command: ["/app/engine"]
+    depends_on:
+      api:
+        condition: service_healthy
 
   dispatcher:
     <<: *app

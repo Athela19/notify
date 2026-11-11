@@ -12,7 +12,7 @@
 
 **Dokumen terkait:** [PRD](./PRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md)
 
-> **Status implementasi:** yang berjalan saat ini adalah API autentikasi, health check, dan UI auth/dashboard shell. Binary `worker`, `engine`, dan `dispatcher` masih placeholder; integrasi WhatsApp, queue, Webhook, API Key, dan modul bisnis lain belum diimplementasikan. Bagian dokumen ini yang bersifat kontrak masa depan tetap menjadi acuan saat modul tersebut dikerjakan.
+> **Status implementasi:** API autentikasi, health check, Device CRUD (`/devices`), dan UI auth/dashboard/devices sudah berjalan. Binary `worker`, `engine`, dan `dispatcher` masih placeholder; pairing WhatsApp, queue, Webhook, API Key, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
 
 ---
 

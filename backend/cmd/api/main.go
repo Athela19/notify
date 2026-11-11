@@ -10,10 +10,12 @@ import (
 
 	"notifwa/internal/auth"
 	"notifwa/internal/auth/mailer"
+	"notifwa/internal/device"
 	"notifwa/internal/platform/app"
 	"notifwa/internal/platform/config"
 	"notifwa/internal/platform/db"
 	"notifwa/internal/platform/httpapi"
+	"notifwa/internal/platform/realtime"
 )
 
 func main() {
@@ -60,27 +62,43 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		log.Warn("Google SSO belum dikonfigurasi; tombol login Google akan gagal sampai Client ID/Secret diisi")
 	}
 
+	if err := httpapi.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		return err
+	}
+
 	origins := append([]string{}, cfg.CORSOrigins...)
 	if u, err := url.Parse(cfg.AppBaseURL); err == nil && u.Scheme != "" && u.Host != "" {
 		origins = append(origins, u.Scheme+"://"+u.Host)
 	}
 
-	authHandler := auth.NewHandler(svc, auth.HTTPConfig{
+	authCfg := auth.HTTPConfig{
 		CookieSecure: cfg.CookieSecure,
 		CookieDomain: cfg.CookieDomain,
 		AccessTTL:    cfg.AccessTTL,
 		RefreshTTL:   cfg.RefreshTTL,
 		Origins:      origins,
 		AppBaseURL:   cfg.AppBaseURL,
-	}, log)
+	}
+	authHandler := auth.NewHandler(svc, authCfg, log)
+	guard := auth.NewGuard(svc, log, origins)
+	if err := realtime.Ensure(ctx, pool); err != nil {
+		return err
+	}
+	hub := realtime.NewHub(pool, log)
+	go func() {
+		if err := hub.Run(ctx); err != nil {
+			log.Error("realtime hub stopped", "error", err)
+		}
+	}()
+	deviceHandler := device.NewHTTP(device.New(pool, log), guard, hub, origins, log)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.New(httpapi.Deps{Log: log, DB: pool, Origins: origins, Auth: authHandler}),
+		Handler:           httpapi.New(httpapi.Deps{Log: log, DB: pool, Origins: origins, Auth: authHandler, Devices: deviceHandler}),
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       60 * time.Second,
+		ReadTimeout:       0,
+		WriteTimeout:      0,
+		IdleTimeout:  60 * time.Second,
 	}
 
 	errCh := make(chan error, 1)

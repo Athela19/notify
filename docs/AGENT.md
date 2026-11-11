@@ -38,7 +38,7 @@ notif-wa/
 └── README.md
 ```
 
-Modul yang sudah diimplementasikan: `auth` dan `platform`. Modul `tenant`, `device`, `messaging`, `conversation`, `queue`, `webhook`, `apikey`, `admin`, `audit`, dan `whatsapp` masih berupa spesifikasi. Dependensi antar modul kelak lewat interface/service, bukan query langsung ke tabel modul lain.
+Modul yang sudah diimplementasikan: `auth`, `platform`, `device` (CRUD metadata), dan `whatsapp` (store + lease + engine prepare client). Modul `tenant`, `messaging`, `conversation`, `queue`, `webhook`, `apikey`, `admin`, dan `audit` masih berupa spesifikasi. Hanya `whatsapp` yang boleh mengimpor `whatsmeow`.
 
 ## 3. Prasyarat
 
@@ -104,6 +104,12 @@ docker compose down
 | `APP_BASE_URL` | `http://localhost:5173` | Base URL dashboard; ikut diizinkan CORS; basis URL logo email (`/logo.png`) |
 | `DATABASE_URL` | — | Wajib, DSN PostgreSQL |
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Origin dipisah koma |
+| `TRUSTED_PROXIES` | kosong | CIDR/IP yang boleh set `X-Forwarded-For`; kosong = abaikan header (anti-spoof) |
+| `WA_STORE_DSN` | ikut `DATABASE_URL` | DSN Postgres store `whatsmeow` (skema `wa_store`); kosong = `DATABASE_URL` |
+| `ENGINE_INSTANCE_ID` | hostname-pid | Identitas instance engine untuk lease device |
+| `ENGINE_LEASE_TTL` | `60s` | Umur lease sebelum bisa diklaim ulang |
+| `ENGINE_SMOKE_DEVICE_IDS` | kosong | UUID device untuk smoke claim (tanpa `connect` API); ditolak jika `APP_ENV=production` |
+| `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing QR sebelum kembali `pending` |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `SHUTDOWN_TIMEOUT` | `10s` | Batas graceful shutdown |
 | `COOKIE_SECURE` | mengikuti `APP_ENV` | Set `false` untuk HTTP lokal |
@@ -121,7 +127,7 @@ docker compose down
 | `VITE_API_URL` | `/api/v1` | Base URL API frontend |
 | `VITE_APP_NAME` | `wanot` | Nama aplikasi (UI, `aria-label` logo, subject email OTP) |
 
-`WA_STORE_DSN` dan `SESSION_SECRET` belum dipakai karena modul WhatsApp dan session secret belum diimplementasikan. Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, session WhatsApp, QR payload, atau isi pesan ke log.
+Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, session WhatsApp, QR payload, atau isi pesan ke log.
 
 ## 6. Alur Kerja Agent
 
@@ -153,8 +159,8 @@ docker compose down
 
 | Fase | Fokus | Exit Criteria | Status |
 |---|---|---|---|
-| 1 | Foundation | Register, verifikasi email OTP, login, refresh/logout, profil, reset password, dashboard shell | Sebagian selesai: auth selesai; dashboard masih placeholder |
-| 2 | WhatsApp Integration | Pairing, session persistence, reconnect, WebSocket, pulih setelah restart | Belum |
+| 1 | Foundation | Register, verifikasi email OTP, login, refresh/logout, profil, reset password, dashboard shell | Sebagian selesai: auth + device CRUD; overview masih placeholder statistik |
+| 2 | WhatsApp Integration | Pairing, session persistence, reconnect, WebSocket, pulih setelah restart | Sebagian: store + lease + pairing QR/WS; disconnect/logout/restore belum |
 | 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, inbox | Belum |
 | 4 | Developer Integration | API Key, OpenAPI docs, Webhook + signature + retry, idempotency, rate limit | Belum |
 | 5 | Stabilization | Security review, tenant-isolation test, load test, backup/restore, monitoring | Belum |

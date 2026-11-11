@@ -87,7 +87,8 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 
 - Migrasi: `backend/migrations/0001_auth.sql` (tenants, users, auth_sessions, auth_tokens, audit_logs) dijalankan lewat `cmd/migrate up`. Sudah diterapkan ke database Neon.
 - Modul: `backend/internal/auth` (`service.go`, `handler.go`, `middleware.go`, `routes.go`, `repo.go`, `password.go`, `otp.go`, `policy.go`, `ratelimit.go`, `google.go`).
-- Google SSO (opsional): `GET /auth/google` → Google → `GET /auth/google/callback`. Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` (default `{APP_BASE_URL}/api/v1/auth/google/callback`). State di cookie `wanot_oauth_state`. Akun baru lewat `createUser(..., verified=true)` dengan password acak; akun lama dengan email sama di-login (auto-verifikasi bila `unverified`). Error redirect ke `/login?error=...`. Audit: `auth.google_register`, `auth.google_login`.
+- Google SSO (opsional): `GET /auth/google` → Google → `GET /auth/google/callback`. Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` (default `{APP_BASE_URL}/api/v1/auth/google/callback`). State di cookie `wanot_oauth_state`. Akun baru lewat `createUser(..., verified=true)` dengan password acak; akun lama dengan email sama di-login. Bila akun masih `unverified` saat Google claim: email diverifikasi, **password dirotasi ke nilai acak**, semua sesi dicabut, audit `auth.google_claim` (cegah squatting password). Error redirect ke `/login?error=...`. Audit: `auth.google_register`, `auth.google_login`, `auth.google_claim`.
+- `auth.Guard`: mutasi tanpa `Origin` yang diizinkan ditolak; kegagalan CSRF/sesi/Origin ditulis ke `audit_logs`. `TRUSTED_PROXIES` membatasi kepercayaan `X-Forwarded-For`.
 - Token akses **opaque** (32 byte acak, disimpan SHA-256), bukan JWT. Cookie:
   - `wanot_at` — 15 menit, `Path=/`, HttpOnly.
   - `wanot_rt` — 30 hari, `Path=/api/v1/auth`, HttpOnly, rotasi setiap refresh.

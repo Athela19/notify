@@ -15,8 +15,6 @@ func newLimiter() *limiter {
 	return &limiter{hits: map[string][]time.Time{}, maxKeys: 20_000}
 }
 
-// hit mencatat percobaan bila masih di bawah limit. Mengembalikan sisa kuota
-// dan waktu tunggu ketika limit tercapai.
 func (l *limiter) hit(key string, limit int, window time.Duration) (bool, int, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

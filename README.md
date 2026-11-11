@@ -2,7 +2,7 @@
 
 WhatsApp Notification & Messaging Gateway berbasis SaaS: hubungkan akun WhatsApp, kirim dan terima pesan, lalu integrasikan lewat REST API dan Webhook.
 
-> Status: **Authentication selesai**. Modul dashboard, device, messaging, API key, webhook, queue, admin, dan audit lanjutan masih berupa spesifikasi di [`docs/feat/`](./docs/feat/). Integrasi WhatsApp memakai protokol WhatsApp Web tidak resmi, bukan produk Meta.
+> Status: **Authentication selesai**; **Device CRUD** selesai; **Engine store/lease** (`whatsmeow` di modul `whatsapp`) siap. Pairing QR, messaging, API key, webhook, queue, admin masih plan/spesifikasi di [`docs/feat/`](./docs/feat/) dan [`docs/plan/`](./docs/plan/). Integrasi WhatsApp memakai protokol WhatsApp Web tidak resmi, bukan produk Meta.
 
 ## Fitur Saat Ini
 
@@ -14,7 +14,9 @@ WhatsApp Notification & Messaging Gateway berbasis SaaS: hubungkan akun WhatsApp
 - Cookie HttpOnly + proteksi CSRF double-submit + validasi Origin.
 - Rate limit in-memory untuk register, login, OTP, dan reset password.
 - Audit log untuk aksi autentikasi.
-- UI dashboard Wanot: halaman auth, settings, overview, sidebar responsif, dan placeholder modul berikutnya.
+- UI dashboard Wanot: halaman auth, settings, overview, devices (CRUD), sidebar responsif, dan placeholder modul berikutnya.
+- Device management: daftar / tambah / hapus (menu aksi titik tiga), soft delete, tanpa limit; pairing QR menyusul.
+- Engine WhatsApp: store Postgres (`wa_store`), lease device, prepare client `whatsmeow` (belum Connect/QR).
 
 ## Stack
 
@@ -173,6 +175,17 @@ Semua path berada di bawah `/api/v1`.
 | PATCH | `/auth/me` | sesi + CSRF |
 | POST | `/auth/forgot-password` | publik |
 | POST | `/auth/reset-password` | publik |
+
+## Endpoint Devices
+
+Prefix: `/api/v1`. Semua memakai sesi dashboard + `Cache-Control: no-store`. Mutasi wajib CSRF + Origin.
+
+| Method | Endpoint | Akses |
+|---|---|---|
+| GET | `/devices` | sesi |
+| POST | `/devices` | sesi + CSRF (email terverifikasi) |
+| GET | `/devices/:id` | sesi |
+| DELETE | `/devices/:id` | sesi + CSRF |
 
 Cookie:
 

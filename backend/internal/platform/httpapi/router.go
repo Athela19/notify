@@ -14,6 +14,7 @@ type Deps struct {
 	DB      *pgxpool.Pool
 	Origins []string
 	Auth    http.Handler
+	Devices http.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -21,6 +22,10 @@ func New(d Deps) http.Handler {
 
 	if d.Auth != nil {
 		mux.Handle("/api/v1/auth/", d.Auth)
+	}
+	if d.Devices != nil {
+		mux.Handle("/api/v1/devices", d.Devices)
+		mux.Handle("/api/v1/devices/", d.Devices)
 	}
 
 	for _, path := range []string{"/health/live", "/api/v1/health/live"} {

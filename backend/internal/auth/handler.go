@@ -442,6 +442,14 @@ func (h *Handler) auditFailure(r *http.Request, status int, code string) {
 	}
 }
 
+func (h *Handler) meta(r *http.Request) Meta {
+	return Meta{
+		IP:        httpapi.ClientIP(r),
+		UserAgent: truncate(r.UserAgent(), 512),
+		RequestID: httpapi.RequestIDFrom(r.Context()),
+	}
+}
+
 func (h *Handler) setCookies(w http.ResponseWriter, t Tokens) {
 	h.cookie(w, AccessCookie, t.Access, "/", h.cfg.AccessTTL, true)
 	h.cookie(w, RefreshCookie, t.Refresh, "/api/v1/auth", h.cfg.RefreshTTL, true)

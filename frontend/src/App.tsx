@@ -6,6 +6,7 @@ import Login from './pages/auth/Login.tsx'
 import Register from './pages/auth/Register.tsx'
 import ResetPassword from './pages/auth/ResetPassword.tsx'
 import VerifyEmail from './pages/auth/VerifyEmail.tsx'
+import Devices from './pages/Devices.tsx'
 import Overview from './pages/Overview.tsx'
 import Placeholder from './pages/Placeholder.tsx'
 import Settings from './pages/Settings.tsx'
@@ -22,10 +23,7 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<Layout />}>
           <Route index element={<Overview />} />
-          <Route
-            path="devices"
-            element={<Placeholder title="Devices" description="Kelola device dan pairing QR." />}
-          />
+          <Route path="devices" element={<Devices />} />
           <Route
             path="inbox"
             element={<Placeholder title="Inbox" description="Percakapan WhatsApp dua arah." />}

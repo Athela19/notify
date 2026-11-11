@@ -4,7 +4,7 @@
 |---|---|
 | Modul | DEV |
 | Prioritas | P0 |
-| Status | Belum diimplementasikan — halaman placeholder |
+| Status | Sebagian — CRUD + pairing QR; disconnect/logout/restore belum |
 | Dokumen acuan | [PRD](../PRD.md) · [TRD §3.1–3.3](../TRD.md) · [ERD §3.6](../ERD.md) |
 
 ## Tujuan
@@ -44,37 +44,9 @@ any (non-deleted) ◄──► suspended (oleh admin)
 
 Perubahan status hanya dari event Engine atau aksi eksplisit pengguna/admin, dicatat di audit log dan memicu Webhook terkait.
 
-### FR-DEV-004 Reconnect Otomatis
+### FR-DEV-004–007
 
-- Memakai session tersimpan; tidak minta scan ulang bila session valid.
-- Exponential backoff + jitter: 5s → 15s → 45s → … maksimum 10 menit.
-- Batas percobaan beruntun dapat dikonfigurasi; setelah terlampaui status `error` dan tenant dinotifikasi.
-- Sinyal `logged_out` menghentikan reconnect dan menetapkan `logged_out`.
-- Saat server start, device `connected`/`disconnected` dengan session valid dipulihkan bertahap (staggered).
-
-### FR-DEV-005 Disconnect vs Logout
-
-- **Disconnect** — memutus koneksi, mempertahankan session; dapat reconnect tanpa QR.
-- **Logout** — mencabut session WhatsApp, menghapus kredensial session, wajib konfirmasi pengguna, perlu pairing ulang.
-
-### FR-DEV-006 Delete Device
-
-- Menghentikan koneksi aktif.
-- Membatalkan job outbound yang belum diproses (`cancelled`, alasan `DEVICE_DELETED`).
-- Menghapus kredensial session secara permanen.
-- Soft-delete metadata device agar audit trail dan referensi pesan historis tetap utuh.
-- Menjeda Webhook delivery yang berkaitan hanya jika diperlukan; event historis tetap terkirim.
-
-### FR-DEV-007 Device Ownership
-
-Setiap operasi memeriksa kepemilikan tenant. Akses device tenant lain → `404` (bukan `403`) untuk mencegah enumerasi.
-
-## Kebutuhan UI
-
-- Daftar device: nama, nomor, status, last connected.
-- Aksi: Connect, Disconnect, Reconnect, Logout, Delete, View Details.
-- Modal QR: countdown, penyegaran otomatis, status real-time, peringatan risiko.
-- Logout dan delete memerlukan konfirmasi.
+Reconnect otomatis penuh, disconnect/logout API, delete session store, dan limit device — belum diimplementasikan (follow-up).
 
 ## Kontrak API
 
@@ -83,46 +55,84 @@ Setiap operasi memeriksa kepemilikan tenant. Akses device tenant lain → `404` 
 | GET | `/devices` | Daftar device |
 | POST | `/devices` | Buat device |
 | GET | `/devices/:id` | Detail device |
-| POST | `/devices/:id/connect` | Mulai koneksi / pairing |
-| POST | `/devices/:id/disconnect` | Putus sementara |
-| POST | `/devices/:id/reconnect` | Hubungkan ulang |
-| POST | `/devices/:id/logout` | Logout WhatsApp |
-| DELETE | `/devices/:id` | Hapus device |
+| POST | `/devices/:id/connect` | Mulai koneksi / pairing → `202` |
+| DELETE | `/devices/:id` | Soft-delete (+ clear lease) |
 | GET | `/devices/:id/ws` | WebSocket QR & status |
 
-Error terkait: `DEVICE_LIMIT_REACHED`, `NOT_FOUND`, `VALIDATION_ERROR`, `ACCOUNT_SUSPENDED`.
+Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_ALREADY_CONNECTED`, `DEVICE_INVALID_STATE`, `PAIRING_TIMEOUT` (WS), `PHONE_ALREADY_LINKED` (WS).
+
+### Event WS
+
+```json
+{ "type": "qr", "payload": "<string-qr>", "expires_at": "…" }
+{ "type": "status", "status": "qr_pending", "occurred_at": "…" }
+{ "type": "status", "status": "connected", "occurred_at": "…" }
+{ "type": "error", "code": "PAIRING_TIMEOUT", "message": "…" }
+```
 
 ## Acceptance Criteria
 
-- [ ] Membuat device dengan batas ditegakkan.
-- [ ] QR tampil, diperbarui otomatis, dan pairing berhasil.
-- [ ] Status koneksi mengikuti event engine.
-- [ ] Session pulih setelah restart tanpa scan ulang.
+- [x] Membuat / daftar / detail / hapus device (tanpa limit; FR-DEV-001 ditunda).
+- [x] Akses device tenant lain → `404` (diuji).
+- [x] Connect + QR via WS; pairing sukses mengisi `phone_number` / `connected`.
+- [x] Timeout pairing → `pending` + event error.
+- [x] Isolasi tenant connect/WS + Origin invalid ditolak (integration test).
+- [x] Email unverified tidak bisa connect.
+- [ ] Session pulih setelah restart tanpa scan ulang (follow-up).
 - [ ] Disconnect mempertahankan session; Logout menghapusnya.
 - [ ] Delete membatalkan job tertunda dan menghapus kredensial session.
-- [ ] Akses device tenant lain → `404` (diuji).
-- [ ] QR dan session tidak muncul di log.
+- [x] QR dan session tidak muncul di log (redaction + `qr issued` tanpa payload).
 
 ## Catatan Implementasi
 
-- Belum ada modul backend, tabel `devices`, atau endpoint device.
-- Menu `/devices` menampilkan `Placeholder` di `frontend/src/pages/Placeholder.tsx`.
-- `cmd/engine` baru berupa placeholder heartbeat; belum ada integrasi `whatsmeow`, QR, atau WebSocket.
+### Selesai (Plan 01 — Device CRUD)
 
----
+- Migrasi `0002_devices.sql`, modul `internal/device`, UI daftar/tambah/hapus.
 
-## Rencana Implementasi Tahap 1
+### Selesai (Plan 02 — Engine & Session Store)
 
-Rencana final ada di [`docs/plan/03-device-management.md`](../plan/03-device-management.md).
+- Modul `internal/whatsapp` (whatsmeow), lease, skema `wa_store`, `cmd/engine`.
 
-Ringkasan keputusan:
+### Selesai (Plan 03 — Pairing QR)
 
-- CRUD device (`list`, `create`, `detail`, `delete`) dengan status `pending`; engine, QR, dan WebSocket belum termasuk.
-- Migrasi `0002_devices.sql` hanya membuat tabel `devices`; `system_settings` dan limit device ditunda.
-- Tidak ada limit, kuota, subscription, atau endpoint `/usage` pada tahap ini.
-- ID publik memakai UUID polos; delete bersifat soft delete; nama 1–64 karakter.
-- Audit action `device.create` dan `device.delete`.
-- Guard sesi/CSRF/Origin/no-store diekstrak dari modul `auth`.
-- Akun belum verifikasi melihat modal alert saat menekan Tambah Device.
+- `POST /api/v1/devices/:id/connect` → status `connecting` (idempotent bila sudah `connecting`/`qr_pending`; `422` bila `connected`).
+- `GET /api/v1/devices/:id/ws` — cookie sesi + Origin host patterns (`coder/websocket`); event via Postgres `LISTEN/NOTIFY` channel `wanot_device`.
+- Engine: claim `connecting` → `GetQRChannel` + `Connect` → `qr_pending` + notify QR → scan → link JID + `connected` + phone E.164 tanpa `+`.
+- Timeout total: `PAIRING_TIMEOUT` (default `5m`) → `pending` + `PAIRING_TIMEOUT`.
+- Unique phone → status `error` + WS `PHONE_ALREADY_LINKED`.
+- UI: `PairingDialog` + `useDeviceSocket`; QR dirender lokal dengan dependency `qrcode` (pin di `package.json`) agar payload tidak dikirim ke layanan pihak ketiga.
+- nginx: lokasi khusus upgrade WS untuk `/api/v1/devices/*/ws`.
+- API server `ReadTimeout`/`WriteTimeout` = 0 agar WS tidak diputus.
 
-Deviasi dari FR-DEV-001 (limit) dan ERD §3.6 (indeks nomor parsial) dicatat saat implementasi.
+### Keputusan
+
+- Connect ulang saat pairing aktif = **idempotent 202** (bukan 409).
+- Connect dari `connected` = **422 DEVICE_ALREADY_CONNECTED** (belum ada logout).
+- Bridge API↔Engine = tabel `device_bus_events` (poll ~300ms; tahan pooler/PgBouncer) + hub in-memory replay last event ke WS.
+- WS memakai `CloseRead` agar control frame/pong tetap diproses.
+- Claim lease tidak reclaim lease aktif milik instance yang sama (hanya NULL/expired).
+- Webhook `device.connected` ditunda; audit `device.connect` / `device.connected` ditulis.
+
+### Deviasi
+
+- **FR-DEV-001 / PRD §3.3:** tidak ada batas jumlah device.
+- Soft-delete belum menghapus kredensial whatsmeow store (follow-up plan).
+
+### Verifikasi
+
+```bash
+cd backend
+go vet ./...
+go test ./internal/device ./internal/whatsapp ./internal/platform/... -count=1
+# Manual: jalankan api + engine, Connect di UI, scan HP.
+
+cd ../frontend
+npm run build
+```
+
+### Env tambahan
+
+| Variable | Default | Keterangan |
+|---|---|---|
+| `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing |
+| `ENGINE_SMOKE_DEVICE_IDS` | kosong | Dev/test only; ditolak di production |

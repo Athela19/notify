@@ -105,6 +105,21 @@ func (s *Service) LoginWithGoogle(ctx context.Context, code string, meta Meta) (
 			if err := markEmailVerified(ctx, tx, acc.User.ID, email); err != nil {
 				return Result{}, err
 			}
+			raw, err := newToken()
+			if err != nil {
+				return Result{}, err
+			}
+			hash, err := HashPassword(raw)
+			if err != nil {
+				return Result{}, err
+			}
+			if err := updateUserPassword(ctx, tx, acc.User.ID, hash); err != nil {
+				return Result{}, err
+			}
+			if err := revokeAllSessions(ctx, tx, acc.User.ID); err != nil {
+				return Result{}, err
+			}
+			s.audit(ctx, tx, acc.Tenant.ID, acc.User.ID, "auth.google_claim", "user", acc.User.ID, meta, "unverified account claimed via google; password rotated")
 			acc, err = findAccountByID(ctx, tx, acc.User.ID)
 			if err != nil {
 				return Result{}, err

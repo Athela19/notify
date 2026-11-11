@@ -1,0 +1,183 @@
+package device
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+
+	"notifwa/internal/auth"
+	"notifwa/internal/platform/httpapi"
+	"notifwa/internal/platform/realtime"
+)
+
+type Handler struct {
+	svc         *Service
+	hub         *realtime.Hub
+	originHosts []string
+	log         *slog.Logger
+}
+
+func NewHandler(svc *Service, hub *realtime.Hub, origins []string, log *slog.Logger) *Handler {
+	return &Handler{svc: svc, hub: hub, originHosts: originHosts(origins), log: log}
+}
+
+type createRequest struct {
+	Name string `json:"name"`
+}
+
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	devices, err := h.svc.List(r.Context(), user, tenant.ID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"devices": devices}, ListMeta{NextCursor: nil})
+}
+
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	var body createRequest
+	if !h.decode(w, r, &body) {
+		return
+	}
+	d, err := h.svc.Create(r.Context(), user, tenant, CreateInput{Name: body.Name}, h.meta(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusCreated, map[string]any{"device": d}, nil)
+}
+
+func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	d, err := h.svc.Get(r.Context(), user, tenant.ID, r.PathValue("id"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"device": d}, nil)
+}
+
+func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.Delete(r.Context(), user, tenant, r.PathValue("id"), h.meta(r)); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) connect(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	d, err := h.svc.Connect(r.Context(), user, tenant, r.PathValue("id"), h.meta(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"device": d}, nil)
+}
+
+func (h *Handler) actor(w http.ResponseWriter, r *http.Request) (auth.User, auth.Tenant, bool) {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		h.fail(w, r, auth.ErrUnauthorized)
+		return auth.User{}, auth.Tenant{}, false
+	}
+	tenant, ok := auth.TenantFrom(r.Context())
+	if !ok {
+		h.fail(w, r, auth.ErrUnauthorized)
+		return auth.User{}, auth.Tenant{}, false
+	}
+	return user, tenant, true
+}
+
+func (h *Handler) decode(w http.ResponseWriter, r *http.Request, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		h.logFailure(r, http.StatusBadRequest, "INVALID_BODY", err)
+		httpapi.WriteError(w, r, http.StatusBadRequest, "INVALID_BODY", "Body permintaan tidak valid.")
+		return false
+	}
+	if err := dec.Decode(&struct{}{}); err != io.EOF {
+		h.logFailure(r, http.StatusBadRequest, "INVALID_BODY", err)
+		httpapi.WriteError(w, r, http.StatusBadRequest, "INVALID_BODY", "Body permintaan tidak valid.")
+		return false
+	}
+	return true
+}
+
+func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
+	status, code, message := http.StatusInternalServerError, "INTERNAL_ERROR", httpapi.GenericFailure
+	var details []any
+
+	var validation ValidationError
+	switch {
+	case errors.As(err, &validation):
+		status, code, message = http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Periksa kembali data Anda."
+		details = make([]any, 0, len(validation.Fields))
+		for _, f := range validation.Fields {
+			details = append(details, f)
+		}
+	case errors.Is(err, ErrEmailNotVerified):
+		status, code, message = http.StatusForbidden, "EMAIL_NOT_VERIFIED", "Email belum diverifikasi. Verifikasi email terlebih dahulu."
+	case errors.Is(err, ErrAlreadyConnected):
+		status, code, message = http.StatusUnprocessableEntity, "DEVICE_ALREADY_CONNECTED", "Device sudah terhubung. Putuskan dulu bila ingin pairing ulang."
+	case errors.Is(err, ErrInvalidState):
+		status, code, message = http.StatusUnprocessableEntity, "DEVICE_INVALID_STATE", "Status device tidak memungkinkan Connect saat ini."
+	case errors.Is(err, errRealtimeUnavailable):
+		status, code, message = http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "Layanan realtime belum siap. Coba lagi sebentar."
+	case errors.Is(err, ErrNotFound):
+		status, code, message = http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan."
+	case errors.Is(err, auth.ErrUnauthorized):
+		status, code, message = http.StatusUnauthorized, "UNAUTHORIZED", "Sesi tidak valid. Silakan masuk kembali."
+	}
+
+	h.logFailure(r, status, code, err)
+	httpapi.WriteError(w, r, status, code, message, details...)
+}
+
+func (h *Handler) logFailure(r *http.Request, status int, code string, err error) {
+	level := slog.LevelInfo
+	switch {
+	case status >= http.StatusInternalServerError:
+		level = slog.LevelError
+	case status == http.StatusUnauthorized || status == http.StatusForbidden:
+		level = slog.LevelWarn
+	}
+	h.log.Log(r.Context(), level, "device request failed",
+		"request_id", httpapi.RequestIDFrom(r.Context()),
+		"method", r.Method,
+		"path", r.URL.Path,
+		"ip", httpapi.ClientIP(r),
+		"status", status,
+		"code", code,
+		"error", err,
+	)
+}
+
+func (h *Handler) meta(r *http.Request) Meta {
+	return Meta{
+		IP:        httpapi.ClientIP(r),
+		RequestID: httpapi.RequestIDFrom(r.Context()),
+	}
+}

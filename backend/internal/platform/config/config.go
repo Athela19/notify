@@ -16,6 +16,7 @@ type Config struct {
 	AppBaseURL      string
 	DatabaseURL     string
 	CORSOrigins     []string
+	TrustedProxies  []string
 	LogLevel        slog.Level
 	ShutdownTimeout time.Duration
 
@@ -30,6 +31,12 @@ type Config struct {
 
 	SMTP   SMTPConfig
 	Google GoogleConfig
+
+	WAStoreDSN         string
+	EngineInstanceID   string
+	EngineLeaseTTL     time.Duration
+	EngineSmokeDevices []string
+	PairingTimeout     time.Duration
 }
 
 type SMTPConfig struct {
@@ -63,6 +70,7 @@ func Load() (Config, error) {
 		AppBaseURL:      env("APP_BASE_URL", "http://localhost:5173"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		CORSOrigins:     split(env("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000")),
+		TrustedProxies:  split(env("TRUSTED_PROXIES", "")),
 		LogLevel:        level(env("LOG_LEVEL", "info")),
 		ShutdownTimeout: duration("SHUTDOWN_TIMEOUT", "10s"),
 		CookieSecure:    boolean("COOKIE_SECURE", env("APP_ENV", "development") == "production"),
@@ -85,9 +93,17 @@ func Load() (Config, error) {
 			ClientSecret: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
 			RedirectURL:  env("GOOGLE_REDIRECT_URL", ""),
 		},
+		WAStoreDSN:         env("WA_STORE_DSN", ""),
+		EngineInstanceID:   env("ENGINE_INSTANCE_ID", ""),
+		EngineLeaseTTL:     duration("ENGINE_LEASE_TTL", "60s"),
+		EngineSmokeDevices: split(env("ENGINE_SMOKE_DEVICE_IDS", "")),
+		PairingTimeout:     duration("PAIRING_TIMEOUT", "5m"),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL wajib diisi")
+	}
+	if strings.EqualFold(cfg.Env, "production") && len(cfg.EngineSmokeDevices) > 0 {
+		return Config{}, fmt.Errorf("ENGINE_SMOKE_DEVICE_IDS tidak diizinkan saat APP_ENV=production")
 	}
 	if cfg.Google.RedirectURL == "" && cfg.AppBaseURL != "" {
 		cfg.Google.RedirectURL = strings.TrimRight(cfg.AppBaseURL, "/") + "/api/v1/auth/google/callback"

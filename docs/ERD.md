@@ -8,7 +8,7 @@
 
 Dokumen ini mendefinisikan entitas, kolom kunci, relasi, dan indeks. Skema final dituangkan sebagai migrasi SQL terversi; setiap perubahan skema wajib disetujui (lihat [CLAUDE](./CLAUDE.md) aturan 4).
 
-> **Status implementasi:** migrasi `backend/migrations/0001_auth.sql` baru membuat `tenants`, `users`, `auth_sessions`, `auth_tokens`, dan `audit_logs`. Tabel §3.3 dan §3.6–3.20 masih spesifikasi dan belum ada di database.
+> **Status implementasi:** migrasi `0001_auth.sql` membuat `tenants`, `users`, `auth_sessions`, `auth_tokens`, dan `audit_logs`. Migrasi `0002_devices.sql` membuat `devices` (§3.6) dengan indeks unik nomor parsial `WHERE phone_number IS NOT NULL AND deleted_at IS NULL` (deviasi dari UNIQUE tanpa soft-delete filter). Tabel §3.3 dan §3.7–3.20 masih spesifikasi.
 
 ---
 

@@ -1381,9 +1381,11 @@ Status saat ini: design system dasar sudah diterapkan pada halaman autentikasi d
 | Card | `src/components/ui/Card.tsx` | Surface dasar |
 | Alert | `src/components/ui/Alert.tsx` | Success, error, info |
 | Badge | `src/components/ui/Badge.tsx` | Status dan tone |
-| Logo | `src/components/Logo.tsx` | Wordmark dari env `VITE_APP_NAME` (fallback `wanot`) |
-| AuthLayout | `src/components/AuthLayout.tsx` | Card auth di tengah layar, logo + nama aplikasi dari env |
-| Layout | `src/components/Layout.tsx` | Sidebar 248px, collapsed 72px, drawer mobile, header, logout |
+| Logo | `src/components/Logo.tsx` | Gambar `/logo.png`; `aria-label` dari `VITE_APP_NAME` |
+| Sidebar | `src/components/Sidebar.tsx` | Menu penuh (Utama, Developer, Settings); tanpa profil user |
+| UserMenu | `src/components/UserMenu.tsx` | Navbar: foto, nama, role; dropdown Pengaturan profil + Keluar |
+| AuthLayout | `src/components/AuthLayout.tsx` | Card auth di tengah; judul halaman saja |
+| Layout | `src/components/Layout.tsx` | Sidebar fixed `md+` 248px (tidak collapsible), drawer `<md`, header + UserMenu |
 | RequireAuth | `src/components/RequireAuth.tsx` | Route guard berbasis sesi |
 | PageLoader | `src/components/PageLoader.tsx` | Loading layar penuh |
 

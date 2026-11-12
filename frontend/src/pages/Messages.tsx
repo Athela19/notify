@@ -1,9 +1,15 @@
-import { ChevronDown, Loader2, MessageSquare, Search } from 'lucide-react'
+import { Loader2, MessageSquare, Plus, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import ComposeMessageDialog from '../components/messages/ComposeMessageDialog.tsx'
+import SelectRecipientDialog, {
+  type NewRecipient,
+} from '../components/messages/SelectRecipientDialog.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
 import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
+import Input from '../components/ui/Input.tsx'
+import Select from '../components/ui/Select.tsx'
 import PageLoader from '../components/PageLoader.tsx'
 import { useDevices } from '../hooks/useDevices.ts'
 import {
@@ -15,11 +21,6 @@ import {
 import { cn } from '../lib/cn.ts'
 import { errorMessage } from '../lib/errors.ts'
 import { formatDateTime } from '../lib/format.ts'
-
-const selectClass = cn(
-  'h-10 w-full cursor-pointer appearance-none rounded-md border border-neutral-200 bg-white py-2 pl-3 pr-9 text-sm text-neutral-900 transition duration-hover',
-  'hover:border-neutral-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100',
-)
 
 function previewText(raw?: string | null, type?: string, note?: string): string {
   if (raw?.trim()) {
@@ -51,6 +52,8 @@ export default function Messages() {
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
+  const [pickOpen, setPickOpen] = useState(false)
+  const [composeRecipient, setComposeRecipient] = useState<NewRecipient | null>(null)
   const [feedback, setFeedback] = useState<{ title: string; message: string; tone: 'success' | 'error' } | null>(
     null,
   )
@@ -110,46 +113,46 @@ export default function Messages() {
 
         <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center lg:max-w-3xl lg:justify-end">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <label className="relative block min-w-0 flex-1">
-              <span className="sr-only">Cari percakapan</span>
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <input
+            <div className="min-w-0 flex-1 self-center">
+              <Input
+                label="Cari percakapan"
+                hideLabel
                 type="search"
                 value={qInput}
-                onChange={(e) => setQInput(e.target.value)}
+                onChange={(event) => setQInput(event.target.value)}
                 placeholder="Cari nomor atau nama…"
-                className="h-10 w-full rounded-md border border-neutral-200 bg-white py-2 pl-9 pr-3 text-sm text-neutral-900 placeholder:text-neutral-400 transition duration-hover focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+                leading={<Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
               />
-            </label>
-
-            <label className="relative block w-full shrink-0 sm:w-48">
-              <span className="sr-only">Filter device</span>
-              <select
+            </div>
+            <div className="w-full shrink-0 self-center sm:w-48">
+              <Select
+                label="Filter device"
+                hideLabel
                 value={deviceId}
-                onChange={(e) => {
-                  setDeviceId(e.target.value)
+                onValueChange={(next) => {
+                  setDeviceId(next)
                   setSelected(null)
                 }}
-                className={cn(selectClass, 'text-center')}
-              >
-                <option value="">Semua device</option>
-                {(devices.data?.devices ?? []).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-                strokeWidth={1.75}
-                aria-hidden="true"
+                options={[
+                  { value: '', label: 'Semua device' },
+                  ...(devices.data?.devices ?? []).map((device) => ({
+                    value: device.id,
+                    label: device.name,
+                  })),
+                ]}
               />
-            </label>
+            </div>
           </div>
+          <Button
+            onClick={() => {
+              setComposeRecipient(null)
+              setPickOpen(true)
+            }}
+            className="h-10 shrink-0 self-center"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Pesan baru
+          </Button>
         </div>
       </header>
 
@@ -158,7 +161,7 @@ export default function Messages() {
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden rounded-lg border border-neutral-200 bg-white">
           <aside className="flex w-full max-w-sm flex-col border-r border-neutral-200">
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
               {conversations.length === 0 && (
                 <div className="p-8 text-center">
                   <MessageSquare
@@ -236,7 +239,7 @@ export default function Messages() {
                   </div>
                 )}
 
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-white px-4 py-4">
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-white px-4 py-4 [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
                   {thread.isLoading && (
                     <div className="flex h-full min-h-[160px] items-center justify-center">
                       <Loader2 className="h-6 w-6 animate-spin text-brand-500" aria-hidden="true" />
@@ -275,21 +278,29 @@ export default function Messages() {
                   })}
                 </div>
 
-                <footer className="flex gap-3 border-t border-neutral-200 p-3">
-                  <input
-                    value={draft}
-                    onChange={(e) => setDraft(e.target.value)}
-                    disabled={!connected || reply.isPending}
-                    placeholder={connected ? 'Tulis balasan…' : 'Device tidak terhubung'}
-                    className="h-10 flex-1 rounded-md border border-neutral-200 px-3 text-sm text-neutral-900 placeholder:text-neutral-400 transition duration-hover focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:bg-neutral-50"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault()
-                        onReply()
-                      }
-                    }}
-                  />
-                  <Button onClick={onReply} disabled={!connected || !draft.trim()} loading={reply.isPending}>
+                <footer className="flex items-center gap-3 border-t border-neutral-200 p-3">
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      label="Balasan"
+                      hideLabel
+                      value={draft}
+                      onChange={(event) => setDraft(event.target.value)}
+                      disabled={!connected || reply.isPending}
+                      placeholder={connected ? 'Tulis balasan…' : 'Device tidak terhubung'}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.shiftKey) {
+                          event.preventDefault()
+                          onReply()
+                        }
+                      }}
+                    />
+                  </div>
+                  <Button
+                    className="shrink-0"
+                    onClick={onReply}
+                    disabled={!connected || !draft.trim()}
+                    loading={reply.isPending}
+                  >
                     Kirim
                   </Button>
                 </footer>
@@ -298,6 +309,45 @@ export default function Messages() {
           </section>
         </div>
       )}
+
+      <SelectRecipientDialog
+        open={pickOpen}
+        devices={devices.data?.devices ?? []}
+        initialDeviceId={deviceId}
+        onClose={() => setPickOpen(false)}
+        onOpenChat={(conversation) => {
+          setDeviceId(conversation.device_id)
+          setQInput('')
+          setQ('')
+          setSelected(conversation.id)
+          setPickOpen(false)
+        }}
+        onComposeNew={(recipient) => {
+          setPickOpen(false)
+          setComposeRecipient(recipient)
+        }}
+      />
+
+      <ComposeMessageDialog
+        open={!!composeRecipient}
+        devices={devices.data?.devices ?? []}
+        recipient={composeRecipient}
+        onClose={() => setComposeRecipient(null)}
+        onBack={() => {
+          setComposeRecipient(null)
+          setPickOpen(true)
+        }}
+        onSent={(conversationId, nextDeviceId) => {
+          setDeviceId(nextDeviceId)
+          setQInput('')
+          setQ('')
+          setSelected(conversationId)
+          setComposeRecipient(null)
+        }}
+        onError={(message) =>
+          setFeedback({ title: 'Gagal mengirim', message, tone: 'error' })
+        }
+      />
 
       {feedback && (
         <FeedbackDialog

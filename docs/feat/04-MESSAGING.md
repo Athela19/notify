@@ -83,7 +83,7 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Modul `internal/broadcast`: create/list/detail/recipients/cancel.
 - Modul `internal/queue` + `cmd/worker`: claim `SKIP LOCKED`, serial per device, pacing, reaper, publish command `send`.
 - Engine: `SendMessage` teks/media, inbound `events.Message`, receipt `delivered`/`read`.
-- UI: `/messages` chat; `/broadcast` list + wizard (textarea/CSV/file) + detail progress; `/inbox` → `/messages`.
+- UI: `/messages` chat memakai `components/ui` (Input, Select, Button, Badge, Dialog). Tombol **Pesan baru** memakai dua modal terpisah: (1) **Pilih nomor** — daftar chat existing vs nomor baru; (2) **Tulis pesan** — compose untuk nomor baru. Dropdown Select filter tidak memakai `scrollbar-gutter` agar opsi tidak bergeser ke kiri. `/broadcast` list + wizard (textarea/CSV/file) + detail progress; `/inbox` → `/messages`.
 - Kirim file: multipart `file` → simpan `MEDIA_DIR` (default `data/media`) → engine upload whatsmeow.
 - Realtime: React Query refetch (WS pesan ditunda).
 - Engine reconnect: event Disconnected non-terminal; claim multi-device per tick; mark dead setelah 10 gagal.

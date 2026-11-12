@@ -128,7 +128,7 @@ export default function Select({
             id={listId}
             role="listbox"
             aria-label={label}
-            className="ui-scroll max-h-60 overflow-y-auto"
+            className="max-h-60 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]"
           >
             {options.map((option) => {
               const active = option.value === value

@@ -48,7 +48,7 @@ export default function Header({ name, role, onOpenNav, onLogout }: Props) {
         <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
       </button>
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-        <div ref={notifRef} className="relative">
+        <div ref={notifRef} className={cn('relative', notifOpen && 'z-50')}>
           <button
             type="button"
             aria-haspopup="menu"
@@ -69,7 +69,7 @@ export default function Header({ name, role, onOpenNav, onLogout }: Props) {
             <div
               id={notifId}
               role="menu"
-              className="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-dropdown"
+              className="absolute right-0 z-[60] mt-2 w-72 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-dropdown"
             >
               <div className="border-b border-neutral-200 px-4 py-3">
                 <p className="text-sm font-semibold text-neutral-900">Notifikasi</p>

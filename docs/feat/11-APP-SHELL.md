@@ -39,7 +39,7 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 ### Restyle halaman lain ke DESIGN
 
 - [ ] Overview
-- [ ] Messages
+- [x] Messages — toolbar `Input`/`Select`/`Button`; modal pilih nomor terpisah dari modal tulis pesan
 - [ ] Broadcast
 - [ ] Settings
 - [ ] Auth pages (login/register/dll.)

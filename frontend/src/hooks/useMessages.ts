@@ -44,11 +44,12 @@ export function useResendMessage() {
   })
 }
 
-export function useConversations(params: ConversationListParams) {
+export function useConversations(params: ConversationListParams, enabled = true) {
   return useQuery({
     queryKey: ['conversations', params],
     queryFn: () => conversationsApi.list(params),
-    refetchInterval: 4000,
+    enabled,
+    refetchInterval: enabled ? 4000 : false,
   })
 }
 

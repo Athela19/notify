@@ -2,11 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { broadcastsApi, type BroadcastListParams } from '../services/broadcasts.ts'
 import type { CreateBroadcastInput } from '../types/broadcast.ts'
 
-export function useBroadcasts(params: BroadcastListParams) {
+type ListOpts = {
+  refetchInterval?: number | false
+}
+
+export function useBroadcasts(params: BroadcastListParams, opts: ListOpts = {}) {
   return useQuery({
     queryKey: ['broadcasts', params],
     queryFn: () => broadcastsApi.list(params),
-    refetchInterval: 4000,
+    refetchInterval: opts.refetchInterval ?? 4000,
   })
 }
 
@@ -22,12 +26,12 @@ export function useBroadcast(id: string | null) {
   })
 }
 
-export function useBroadcastRecipients(id: string | null) {
+export function useBroadcastRecipients(id: string | null, active = false) {
   return useQuery({
     queryKey: ['broadcast-recipients', id],
     queryFn: () => broadcastsApi.recipients(id!, { per_page: 100 }),
     enabled: !!id,
-    refetchInterval: 3000,
+    refetchInterval: active ? 3000 : false,
   })
 }
 

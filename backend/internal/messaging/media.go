@@ -1,6 +1,7 @@
 package messaging
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -11,6 +12,8 @@ import (
 )
 
 const maxMediaBytes = 16 << 20
+
+var ErrMediaStorage = errors.New("media storage unavailable")
 
 func mediaRoot() string {
 	if v := strings.TrimSpace(os.Getenv("MEDIA_DIR")); v != "" {
@@ -34,25 +37,25 @@ func SaveUpload(tenantID string, fh *multipart.FileHeader) (path, mime, name str
 
 	dir := filepath.Join(mediaRoot(), tenantID)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return "", "", "", err
+		return "", "", "", fmt.Errorf("%w: %v", ErrMediaStorage, err)
 	}
 	path = filepath.Join(dir, fmt.Sprintf("%d_%s", time.Now().UnixNano(), sanitizeName(name)))
 
 	src, err := fh.Open()
 	if err != nil {
-		return "", "", "", err
+		return "", "", "", fmt.Errorf("%w: %v", ErrMediaStorage, err)
 	}
 	defer src.Close()
 
 	dst, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
 	if err != nil {
-		return "", "", "", err
+		return "", "", "", fmt.Errorf("%w: %v", ErrMediaStorage, err)
 	}
 	defer dst.Close()
 
 	if _, err := io.Copy(dst, io.LimitReader(src, maxMediaBytes+1)); err != nil {
 		_ = os.Remove(path)
-		return "", "", "", err
+		return "", "", "", fmt.Errorf("%w: %v", ErrMediaStorage, err)
 	}
 	return path, mime, name, nil
 }

@@ -99,7 +99,7 @@ export default function BroadcastDetailDialog({
           </p>
         )}
 
-        <div className="max-h-64 overflow-y-auto rounded-md border border-neutral-200">
+        <div className="max-h-64 overflow-y-auto rounded-md border border-neutral-200 [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 bg-neutral-50 text-[12px] text-neutral-500">
               <tr>
@@ -130,14 +130,14 @@ export default function BroadcastDetailDialog({
         </div>
 
         <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Tutup
+          </Button>
           {canCancel && (
             <Button variant="outline" loading={loadingCancel} onClick={onCancel}>
               Batalkan sisa
             </Button>
           )}
-          <Button variant="ghost" onClick={onClose}>
-            Tutup
-          </Button>
         </div>
       </div>
     </Dialog>

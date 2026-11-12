@@ -68,6 +68,14 @@ function toApiError(status: number, payload: unknown): ApiError {
       fields[detail.field] = detail.message
     }
   }
+  if (status === 413) {
+    return new ApiError(
+      'File terlalu besar. Maksimal total unggahan sekitar 20 MB.',
+      'PAYLOAD_TOO_LARGE',
+      status,
+      fields,
+    )
+  }
   return new ApiError(
     envelope?.error?.message ?? `Permintaan gagal (${status}).`,
     envelope?.error?.code ?? 'UNKNOWN',

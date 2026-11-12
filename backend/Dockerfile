@@ -21,6 +21,10 @@ RUN apk add --no-cache ca-certificates tzdata \
 WORKDIR /app
 COPY --from=build /out/ /app/
 
+# Writable media store for multipart uploads (api) and engine send.
+RUN mkdir -p /app/data/media \
+ && chown -R app:app /app/data
+
 USER app
 EXPOSE 8080
 CMD ["/app/api"]

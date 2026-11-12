@@ -83,7 +83,11 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Modul `internal/broadcast`: create/list/detail/recipients/cancel.
 - Modul `internal/queue` + `cmd/worker`: claim `SKIP LOCKED`, serial per device, pacing, reaper, publish command `send`.
 - Engine: `SendMessage` teks/media, inbound `events.Message`, receipt `delivered`/`read`.
-- UI: `/messages` chat memakai `components/ui` (Input, Select, Button, Badge, Dialog). Tombol **Pesan baru** memakai dua modal terpisah: (1) **Pilih nomor** — daftar chat existing vs nomor baru; (2) **Tulis pesan** — compose untuk nomor baru. Dropdown Select filter tidak memakai `scrollbar-gutter` agar opsi tidak bergeser ke kiri. `/broadcast` list + wizard (textarea/CSV/file) + detail progress; `/inbox` → `/messages`.
+- UI: `/messages` chat memakai `components/ui` (Input, Select, Button, Badge, Dialog). Tombol **Pesan baru** memakai dua modal terpisah: (1) **Pilih nomor** — daftar chat existing vs nomor baru; (2) **Tulis pesan** — compose untuk nomor baru. Dropdown Select filter tidak memakai `scrollbar-gutter` agar opsi tidak bergeser ke kiri.
+- UI `/broadcast`: datagrid + pagination seperti Devices (`Input`/`Select`/`Card`). Wizard tambah broadcast 3 langkah — **Penerima** (device, nama, nomor/CSV) → **Konten** (teks/file) → **Konfirmasi**. Detail progress tetap di dialog; `/inbox` → `/messages`.
+- Polling list broadcast tiap 4s (progress realtime); **dijeda** saat modal tambah terbuka. Detail/recipients hanya poll saat status `queued`/`running`.
+- Upload multipart: API max ~20 MiB; nginx `client_max_body_size 20m` (web). Lampiran media max 16 MiB; CSV max 2 MiB.
+- Media store: `MEDIA_DIR` (default `/app/data/media` di Compose) + volume `media_data` dishare api/worker/engine. Image backend membuat `/app/data` writable untuk user `app` (hindari `mkdir data: permission denied`).
 - Kirim file: multipart `file` → simpan `MEDIA_DIR` (default `data/media`) → engine upload whatsmeow.
 - Realtime: React Query refetch (WS pesan ditunda).
 - Engine reconnect: event Disconnected non-terminal; claim multi-device per tick; mark dead setelah 10 gagal.

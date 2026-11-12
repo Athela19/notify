@@ -269,6 +269,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, message = http.StatusUnprocessableEntity, "INVALID_STATE", "Aksi ini belum bisa dilakukan untuk status pesan saat ini."
 	case errors.Is(err, ErrNotFound):
 		status, code, message = http.StatusNotFound, "NOT_FOUND", "Data yang dicari tidak ditemukan."
+	case errors.Is(err, ErrMediaStorage):
+		status, code, message = http.StatusServiceUnavailable, "MEDIA_STORAGE_UNAVAILABLE", "Penyimpanan file sedang bermasalah. Coba lagi nanti atau hubungi admin."
 	case errors.Is(err, auth.ErrUnauthorized):
 		status, code, message = http.StatusUnauthorized, "UNAUTHORIZED", "Sesi Anda sudah berakhir. Silakan masuk lagi."
 	}

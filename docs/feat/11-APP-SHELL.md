@@ -40,7 +40,7 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 
 - [ ] Overview
 - [x] Messages — toolbar `Input`/`Select`/`Button`; modal pilih nomor terpisah dari modal tulis pesan
-- [ ] Broadcast
+- [x] Broadcast — datagrid seperti Devices; wizard tambah 3 step (Penerima → Konten → Konfirmasi)
 - [ ] Settings
 - [ ] Auth pages (login/register/dll.)
 - [ ] API Keys / Webhooks (saat halaman ada)

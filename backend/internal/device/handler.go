@@ -6,6 +6,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"notifwa/internal/auth"
 	"notifwa/internal/platform/httpapi"
@@ -32,12 +34,18 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	devices, err := h.svc.List(r.Context(), user, tenant.ID)
+	q := r.URL.Query()
+	result, err := h.svc.List(r.Context(), user, tenant.ID, ListFilter{
+		Query:   strings.TrimSpace(q.Get("q")),
+		Status:  strings.TrimSpace(q.Get("status")),
+		Page:    queryInt(q.Get("page"), 1),
+		PerPage: queryInt(q.Get("per_page"), 10),
+	})
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httpapi.WriteData(w, http.StatusOK, map[string]any{"devices": devices}, ListMeta{NextCursor: nil})
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"devices": result.Devices}, result.Meta)
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -115,12 +123,12 @@ func (h *Handler) decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		h.logFailure(r, http.StatusBadRequest, "INVALID_BODY", err)
-		httpapi.WriteError(w, r, http.StatusBadRequest, "INVALID_BODY", "Body permintaan tidak valid.")
+		httpapi.WriteError(w, r, http.StatusBadRequest, "INVALID_BODY", "Data yang dikirim belum bisa diproses. Coba periksa kembali.")
 		return false
 	}
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
 		h.logFailure(r, http.StatusBadRequest, "INVALID_BODY", err)
-		httpapi.WriteError(w, r, http.StatusBadRequest, "INVALID_BODY", "Body permintaan tidak valid.")
+		httpapi.WriteError(w, r, http.StatusBadRequest, "INVALID_BODY", "Data yang dikirim belum bisa diproses. Coba periksa kembali.")
 		return false
 	}
 	return true
@@ -139,17 +147,17 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 			details = append(details, f)
 		}
 	case errors.Is(err, ErrEmailNotVerified):
-		status, code, message = http.StatusForbidden, "EMAIL_NOT_VERIFIED", "Email belum diverifikasi. Verifikasi email terlebih dahulu."
+		status, code, message = http.StatusForbidden, "EMAIL_NOT_VERIFIED", "Email Anda belum diverifikasi. Verifikasi dulu ya."
 	case errors.Is(err, ErrAlreadyConnected):
-		status, code, message = http.StatusUnprocessableEntity, "DEVICE_ALREADY_CONNECTED", "Device sudah terhubung. Putuskan dulu bila ingin pairing ulang."
+		status, code, message = http.StatusUnprocessableEntity, "DEVICE_ALREADY_CONNECTED", "Device ini sudah terhubung."
 	case errors.Is(err, ErrInvalidState):
-		status, code, message = http.StatusUnprocessableEntity, "DEVICE_INVALID_STATE", "Status device tidak memungkinkan Connect saat ini."
+		status, code, message = http.StatusUnprocessableEntity, "DEVICE_INVALID_STATE", "Device belum siap untuk dihubungkan sekarang."
 	case errors.Is(err, errRealtimeUnavailable):
-		status, code, message = http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "Layanan realtime belum siap. Coba lagi sebentar."
+		status, code, message = http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "Layanan belum siap. Coba lagi sebentar ya."
 	case errors.Is(err, ErrNotFound):
-		status, code, message = http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan."
+		status, code, message = http.StatusNotFound, "NOT_FOUND", "Data yang dicari tidak ditemukan."
 	case errors.Is(err, auth.ErrUnauthorized):
-		status, code, message = http.StatusUnauthorized, "UNAUTHORIZED", "Sesi tidak valid. Silakan masuk kembali."
+		status, code, message = http.StatusUnauthorized, "UNAUTHORIZED", "Sesi Anda sudah berakhir. Silakan masuk lagi."
 	}
 
 	h.logFailure(r, status, code, err)
@@ -180,4 +188,15 @@ func (h *Handler) meta(r *http.Request) Meta {
 		IP:        httpapi.ClientIP(r),
 		RequestID: httpapi.RequestIDFrom(r.Context()),
 	}
+}
+
+func queryInt(raw string, fallback int) int {
+	if raw == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		return fallback
+	}
+	return n
 }

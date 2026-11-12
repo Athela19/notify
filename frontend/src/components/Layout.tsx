@@ -9,16 +9,6 @@ import { authApi } from '../services/auth.ts'
 import Sidebar from './Sidebar.tsx'
 import UserMenu from './UserMenu.tsx'
 
-const pageTitles: Record<string, string> = {
-  '/': 'Overview',
-  '/devices': 'Devices',
-  '/inbox': 'Inbox',
-  '/messages': 'Messages',
-  '/api-keys': 'API Keys',
-  '/webhooks': 'Webhooks',
-  '/settings': 'Settings',
-}
-
 function roleLabel(role?: string): string {
   if (role === 'super_admin') {
     return 'Super Admin'
@@ -65,11 +55,10 @@ export default function Layout() {
 
   const user = data?.user
   const name = user?.name ?? `Pengguna ${APP_NAME}`
-  const title = pageTitles[location.pathname] ?? APP_NAME
   const closeDrawer = () => setDrawer(false)
 
   return (
-    <div className="min-h-full bg-neutral-50">
+    <div className="min-h-full bg-white">
       <div className="fixed inset-y-0 left-0 z-30 hidden w-sidebar border-r border-neutral-200 md:flex">
         <Sidebar />
       </div>
@@ -114,9 +103,7 @@ export default function Layout() {
             <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </button>
 
-          <h1 className="ml-1 min-w-0 flex-1 truncate text-sm font-semibold text-neutral-800">
-            {title}
-          </h1>
+          <div className="min-w-0 flex-1" aria-hidden="true" />
 
           <UserMenu
             name={name}

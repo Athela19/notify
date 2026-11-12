@@ -21,9 +21,8 @@ export default function Settings() {
 
   return (
     <section className="max-w-3xl space-y-6">
-      <header className="space-y-1">
+      <header>
         <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Settings</h1>
-        <p className="text-sm text-neutral-500">Kelola profil, keamanan akun, dan workspace Anda.</p>
       </header>
 
       <ProfileSection user={data.user} />

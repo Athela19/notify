@@ -88,6 +88,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 ### Selesai (Plan 01 — Device CRUD)
 
 - Migrasi `0002_devices.sql`, modul `internal/device`, UI daftar/tambah/hapus.
+- UI Devices: judul hanya di main content (navbar tanpa page title); filter cari + status di atas datagrid; header kolom bergaya modal (`rounded` + `shadow`); baris data dipisah garis bawah; scroll vertikal di area row (bukan membungkus header).
 
 ### Selesai (Plan 02 — Engine & Session Store)
 

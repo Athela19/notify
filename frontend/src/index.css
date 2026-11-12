@@ -18,7 +18,7 @@
     --color-accent-yellow: #f0c600;
     --color-accent-coral: #ed6c56;
 
-    --color-background: #f8fafc;
+    --color-background: #ffffff;
     --color-surface: #ffffff;
     --color-surface-secondary: #f1f5f9;
     --color-border: #e2e8f0;
@@ -45,7 +45,7 @@
   }
 
   body {
-    @apply bg-neutral-50 font-sans text-neutral-900 antialiased;
+    @apply bg-white font-sans text-neutral-900 antialiased;
   }
 
   ::selection {

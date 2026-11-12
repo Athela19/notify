@@ -23,11 +23,35 @@ func New(pool *pgxpool.Pool, log *slog.Logger) *Service {
 	return &Service{repo: NewRepo(pool), pool: pool, log: log}
 }
 
-func (s *Service) List(ctx context.Context, user auth.User, tenantID string) ([]Device, error) {
+func (s *Service) List(ctx context.Context, user auth.User, tenantID string, f ListFilter) (ListResult, error) {
 	if err := requireVerified(user); err != nil {
-		return nil, err
+		return ListResult{}, err
 	}
-	return s.repo.List(ctx, tenantID)
+	f = normalizeListFilter(f)
+	total, err := s.repo.Count(ctx, tenantID, f)
+	if err != nil {
+		return ListResult{}, err
+	}
+	totalPages := 0
+	if total > 0 {
+		totalPages = (total + f.PerPage - 1) / f.PerPage
+	}
+	if totalPages > 0 && f.Page > totalPages {
+		f.Page = totalPages
+	}
+	devices, err := s.repo.List(ctx, tenantID, f)
+	if err != nil {
+		return ListResult{}, err
+	}
+	return ListResult{
+		Devices: devices,
+		Meta: ListMeta{
+			Page:       f.Page,
+			PerPage:    f.PerPage,
+			Total:      total,
+			TotalPages: totalPages,
+		},
+	}, nil
 }
 
 func (s *Service) Get(ctx context.Context, user auth.User, tenantID, id string) (Device, error) {
@@ -189,6 +213,36 @@ func normalizeName(raw string) (string, error) {
 		return "", invalid("name", "Nama device harus 1–64 karakter.")
 	}
 	return name, nil
+}
+
+func normalizeListFilter(f ListFilter) ListFilter {
+	f.Query = strings.TrimSpace(f.Query)
+	if utf8.RuneCountInString(f.Query) > 64 {
+		f.Query = string([]rune(f.Query)[:64])
+	}
+	f.Status = strings.TrimSpace(strings.ToLower(f.Status))
+	if !validDeviceStatus(f.Status) {
+		f.Status = ""
+	}
+	if f.Page < 1 {
+		f.Page = 1
+	}
+	if f.PerPage < 1 {
+		f.PerPage = 10
+	}
+	if f.PerPage > 50 {
+		f.PerPage = 50
+	}
+	return f
+}
+
+func validDeviceStatus(status string) bool {
+	switch status {
+	case "pending", "connecting", "qr_pending", "connected", "disconnected", "logged_out", "error", "suspended":
+		return true
+	default:
+		return false
+	}
 }
 
 func validUUID(s string) bool {

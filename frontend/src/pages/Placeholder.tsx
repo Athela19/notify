@@ -2,15 +2,13 @@ import Card from '../components/ui/Card.tsx'
 
 type Props = {
   title: string
-  description: string
 }
 
-export default function Placeholder({ title, description }: Props) {
+export default function Placeholder({ title }: Props) {
   return (
     <section className="space-y-6">
-      <header className="space-y-1">
+      <header>
         <h1 className="text-[28px] font-bold leading-9 text-neutral-900">{title}</h1>
-        <p className="text-sm text-neutral-500">{description}</p>
       </header>
 
       <Card className="border-dashed p-10 text-center">

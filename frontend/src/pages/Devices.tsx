@@ -1,30 +1,48 @@
-import { Plus, Smartphone } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronLeft, ChevronRight, Filter, Plus, Search, Smartphone, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import DeleteDeviceDialog from '../components/devices/DeleteDeviceDialog.tsx'
 import DeviceActionsMenu from '../components/devices/DeviceActionsMenu.tsx'
 import DeviceFormDialog from '../components/devices/DeviceFormDialog.tsx'
 import PairingDialog from '../components/devices/PairingDialog.tsx'
 import VerifyEmailAlert from '../components/devices/VerifyEmailAlert.tsx'
-import Alert from '../components/ui/Alert.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
+import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
+import PageLoader from '../components/PageLoader.tsx'
 import { useDevices } from '../hooks/useDevices.ts'
 import { useMe } from '../hooks/useMe.ts'
+import { cn } from '../lib/cn.ts'
 import { errorMessage } from '../lib/errors.ts'
 import { formatDateTime } from '../lib/format.ts'
 import type { Device, DeviceStatus } from '../types/device.ts'
 
 const statusLabel: Record<DeviceStatus, string> = {
-  pending: 'Pending',
-  connecting: 'Connecting',
+  pending: 'Menunggu',
+  connecting: 'Menghubungkan',
   qr_pending: 'Menunggu QR',
-  connected: 'Connected',
-  disconnected: 'Disconnected',
-  logged_out: 'Logged out',
+  connected: 'Terhubung',
+  disconnected: 'Terputus',
+  logged_out: 'Keluar',
   error: 'Error',
-  suspended: 'Suspended',
+  suspended: 'Ditangguhkan',
 }
+
+const statusOptions: DeviceStatus[] = [
+  'pending',
+  'connecting',
+  'qr_pending',
+  'connected',
+  'disconnected',
+  'logged_out',
+  'error',
+  'suspended',
+]
+
+const gridCols =
+  'grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_5.5rem] gap-3'
+
+const PER_PAGE = 10
 
 function statusTone(status: DeviceStatus): 'neutral' | 'success' | 'warning' | 'error' | 'info' {
   switch (status) {
@@ -44,19 +62,58 @@ function statusTone(status: DeviceStatus): 'neutral' | 'success' | 'warning' | '
   }
 }
 
+type Feedback = {
+  title: string
+  message: string
+  tone: 'success' | 'error' | 'info'
+}
+
 export default function Devices() {
   const { data: session } = useMe()
-  const devices = useDevices()
   const [formOpen, setFormOpen] = useState(false)
   const [verifyOpen, setVerifyOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Device | null>(null)
   const [pairingDevice, setPairingDevice] = useState<Device | null>(null)
-  const [flash, setFlash] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const [queryInput, setQueryInput] = useState('')
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'' | DeviceStatus>('')
+  const [page, setPage] = useState(1)
 
   const verified = Boolean(session?.user.email_verified_at)
+  const hasActiveFilter = query.length > 0 || statusFilter !== ''
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setQuery(queryInput.trim())
+      setPage(1)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [queryInput])
+
+  const devices = useDevices({
+    q: query || undefined,
+    status: statusFilter || undefined,
+    page,
+    per_page: PER_PAGE,
+  })
+
+  const rows = devices.data?.devices ?? []
+  const meta = devices.data?.meta
+  const totalPages = Math.max(meta?.total_pages ?? 0, 1)
+  const currentPage = meta?.page ?? page
+
+  useEffect(() => {
+    if (devices.isError) {
+      setFeedback({
+        title: 'Gagal memuat',
+        message: errorMessage(devices.error),
+        tone: 'error',
+      })
+    }
+  }, [devices.isError, devices.error])
 
   function onAdd() {
-    setFlash(null)
     if (!verified) {
       setVerifyOpen(true)
       return
@@ -65,7 +122,6 @@ export default function Devices() {
   }
 
   function onConnect(device: Device) {
-    setFlash(null)
     if (!verified) {
       setVerifyOpen(true)
       return
@@ -73,49 +129,88 @@ export default function Devices() {
     setPairingDevice(device)
   }
 
-  function onDelete(device: Device) {
-    setFlash(null)
-    setPendingDelete(device)
+  function clearFilters() {
+    setQueryInput('')
+    setQuery('')
+    setStatusFilter('')
+    setPage(1)
   }
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Devices</h1>
-          <p className="text-sm text-neutral-500">Kelola device WhatsApp untuk workspace Anda.</p>
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <h1 className="shrink-0 text-[28px] font-bold leading-9 text-neutral-900">Devices</h1>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center lg:max-w-3xl lg:justify-end">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <label className="relative block min-w-0 flex-1">
+              <span className="sr-only">Cari device</span>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={queryInput}
+                onChange={(event) => setQueryInput(event.target.value)}
+                placeholder="Cari nama atau nomor…"
+                className="h-10 w-full rounded-md border border-neutral-200 bg-white py-2 pl-9 pr-3 text-sm text-neutral-900 placeholder:text-neutral-400 transition duration-hover focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+              />
+            </label>
+
+            <label className="relative block w-full shrink-0 sm:w-44">
+              <span className="sr-only">Filter status</span>
+              <Filter
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <select
+                value={statusFilter}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value as '' | DeviceStatus)
+                  setPage(1)
+                }}
+                className="h-10 w-full appearance-none rounded-md border border-neutral-200 bg-white py-2 pl-9 pr-8 text-sm text-neutral-900 transition duration-hover focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+              >
+                <option value="">Semua status</option>
+                {statusOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {statusLabel[option]}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {hasActiveFilter && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={clearFilters}
+                className="shrink-0 px-2"
+                aria-label="Reset filter"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+
+          <Button onClick={onAdd} className="shrink-0">
+            <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Tambah Device
+          </Button>
         </div>
-        <Button onClick={onAdd}>
-          <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          Tambah Device
-        </Button>
       </header>
 
-      {flash && (
-        <Alert tone="success" title="Berhasil">
-          {flash}
-        </Alert>
-      )}
+      {devices.isLoading && <PageLoader label="Memuat device" />}
 
-      {devices.isError && (
-        <Alert tone="error" title="Gagal memuat device" className="items-center">
-          <div className="flex flex-wrap items-center gap-3">
-            <span>{errorMessage(devices.error)}</span>
-            <Button size="sm" variant="outline" onClick={() => devices.refetch()}>
-              Coba lagi
-            </Button>
-          </div>
-        </Alert>
-      )}
-
-      {devices.isLoading && <DeviceSkeleton />}
-
-      {devices.isSuccess && devices.data.length === 0 && (
+      {devices.isSuccess && !hasActiveFilter && rows.length === 0 && (
         <Card className="border-dashed p-10 text-center">
           <Smartphone className="mx-auto h-8 w-8 text-neutral-300" strokeWidth={1.5} aria-hidden="true" />
           <p className="mt-3 text-sm font-medium text-neutral-700">Belum ada device</p>
           <p className="mt-1 text-[13px] text-neutral-500">
-            Tambahkan device lalu Connect untuk memindai QR WhatsApp.
+            Tambahkan device dan hubungkan dengan memindai QR WhatsApp.
           </p>
           <Button className="mt-4" onClick={onAdd}>
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -124,44 +219,76 @@ export default function Devices() {
         </Card>
       )}
 
-      {devices.isSuccess && devices.data.length > 0 && (
+      {devices.isSuccess && hasActiveFilter && rows.length === 0 && (
+        <Card className="border-dashed p-8 text-center">
+          <p className="text-sm font-medium text-neutral-700">Tidak ada device yang cocok</p>
+          <p className="mt-1 text-[13px] text-neutral-500">Ubah kata kunci atau status, lalu coba lagi.</p>
+          <Button className="mt-4" size="sm" variant="outline" onClick={clearFilters}>
+            Reset filter
+          </Button>
+        </Card>
+      )}
+
+      {devices.isSuccess && rows.length > 0 && (
         <>
-          <div className="hidden overflow-hidden rounded-lg border border-neutral-200 bg-white md:block">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-[13px] text-neutral-500">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Nama</th>
-                  <th className="px-4 py-3 font-medium">Nomor</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Terakhir terhubung</th>
-                  <th className="px-4 py-3 font-medium">Dibuat</th>
-                  <th className="px-4 py-3 font-medium text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {devices.data.map((device) => (
-                  <tr key={device.id} className="border-b border-neutral-100 last:border-0">
-                    <td className="px-4 py-3 font-medium text-neutral-900">{device.name}</td>
-                    <td className="px-4 py-3 text-neutral-600">{device.phone_number ?? '—'}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone={statusTone(device.status)}>{statusLabel[device.status]}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-neutral-600">{formatDateTime(device.last_connected_at)}</td>
-                    <td className="px-4 py-3 text-neutral-600">{formatDateTime(device.created_at)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end">
-                        <DeviceActionsMenu device={device} onConnect={onConnect} onDelete={onDelete} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="hidden md:block">
+            <div
+              className={cn(
+                gridCols,
+                'rounded-lg border border-neutral-200 bg-white px-4 py-3 text-[13px] font-medium text-neutral-500',
+              )}
+              role="row"
+            >
+              <span role="columnheader">Nama</span>
+              <span role="columnheader">Nomor</span>
+              <span role="columnheader">Status</span>
+              <span role="columnheader">Terakhir terhubung</span>
+              <span role="columnheader">Dibuat</span>
+              <span className="text-right" role="columnheader">
+                Aksi
+              </span>
+            </div>
+
+            <div role="rowgroup" aria-label="Daftar device">
+              {rows.map((device) => (
+                <div
+                  key={device.id}
+                  className={cn(
+                    gridCols,
+                    'items-center border-b border-neutral-200 px-4 py-3 text-sm last:border-b-0',
+                  )}
+                  role="row"
+                >
+                  <span className="truncate font-medium text-neutral-900" role="cell">
+                    {device.name}
+                  </span>
+                  <span className="truncate text-neutral-600" role="cell">
+                    {device.phone_number ?? '—'}
+                  </span>
+                  <span role="cell">
+                    <Badge tone={statusTone(device.status)}>{statusLabel[device.status]}</Badge>
+                  </span>
+                  <span className="truncate text-neutral-600" role="cell">
+                    {formatDateTime(device.last_connected_at)}
+                  </span>
+                  <span className="truncate text-neutral-600" role="cell">
+                    {formatDateTime(device.created_at)}
+                  </span>
+                  <span className="flex justify-end" role="cell">
+                    <DeviceActionsMenu
+                      device={device}
+                      onConnect={onConnect}
+                      onDelete={setPendingDelete}
+                    />
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="grid gap-3 md:hidden">
-            {devices.data.map((device) => (
-              <Card key={device.id} className="space-y-3 p-4">
+            {rows.map((device) => (
+              <Card key={device.id} className="space-y-3 p-4 shadow-none">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold text-neutral-900">{device.name}</p>
@@ -169,7 +296,11 @@ export default function Devices() {
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge tone={statusTone(device.status)}>{statusLabel[device.status]}</Badge>
-                    <DeviceActionsMenu device={device} onConnect={onConnect} onDelete={onDelete} />
+                    <DeviceActionsMenu
+                      device={device}
+                      onConnect={onConnect}
+                      onDelete={setPendingDelete}
+                    />
                   </div>
                 </div>
                 <dl className="grid grid-cols-2 gap-2 text-[13px] text-neutral-500">
@@ -185,10 +316,40 @@ export default function Devices() {
               </Card>
             ))}
           </div>
+
+          {(meta?.total_pages ?? 0) > 1 && (
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="px-2"
+                aria-label="Halaman sebelumnya"
+                disabled={currentPage <= 1 || devices.isFetching}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+              <span className="min-w-[3rem] text-center text-sm text-neutral-700">{currentPage}</span>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="px-2"
+                aria-label="Halaman berikutnya"
+                disabled={currentPage >= totalPages || devices.isFetching}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </Button>
+            </div>
+          )}
         </>
       )}
 
-      <DeviceFormDialog open={formOpen} onClose={() => setFormOpen(false)} />
+      <DeviceFormDialog
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        onFinished={(message) => setFeedback({ title: 'Berhasil', message, tone: 'success' })}
+      />
       <VerifyEmailAlert
         open={verifyOpen}
         email={session?.user.email}
@@ -197,19 +358,33 @@ export default function Devices() {
       <DeleteDeviceDialog
         device={pendingDelete}
         onClose={() => setPendingDelete(null)}
-        onDeleted={(name) => setFlash(`Device “${name}” berhasil dihapus.`)}
+        onDeleted={(name) =>
+          setFeedback({
+            title: 'Berhasil',
+            message: `Device “${name}” berhasil dihapus.`,
+            tone: 'success',
+          })
+        }
+        onError={(message) => setFeedback({ title: 'Gagal menghapus', message, tone: 'error' })}
       />
-      <PairingDialog device={pairingDevice} onClose={() => setPairingDevice(null)} />
+      <PairingDialog
+        device={pairingDevice}
+        onClose={() => setPairingDevice(null)}
+        onConnected={() =>
+          setFeedback({
+            title: 'Berhasil',
+            message: 'Device berhasil terhubung.',
+            tone: 'success',
+          })
+        }
+      />
+      <FeedbackDialog
+        open={feedback !== null}
+        title={feedback?.title ?? ''}
+        message={feedback?.message ?? ''}
+        tone={feedback?.tone}
+        onClose={() => setFeedback(null)}
+      />
     </section>
-  )
-}
-
-function DeviceSkeleton() {
-  return (
-    <div className="space-y-3" aria-hidden="true">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="h-16 animate-pulse rounded-lg border border-neutral-200 bg-neutral-100" />
-      ))}
-    </div>
   )
 }

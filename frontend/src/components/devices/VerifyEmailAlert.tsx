@@ -21,14 +21,14 @@ export default function VerifyEmailAlert({ open, email, onClose }: Props) {
       open={open}
       onClose={onClose}
       title="Email belum diverifikasi"
-      description="Verifikasi email terlebih dahulu sebelum menambah device."
+      description="Verifikasi email dulu ya sebelum menambah device."
     >
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>
-          Tutup
+          Nanti saja
         </Button>
         <Button type="button" onClick={goVerify}>
-          Verifikasi email
+          Verifikasi sekarang
         </Button>
       </div>
     </Dialog>

@@ -14,6 +14,7 @@ import (
 
 type Options struct {
 	DSN            string
+	AppName        string
 	InstanceID     string
 	LeaseTTL       time.Duration
 	PollEvery      time.Duration
@@ -52,20 +53,22 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 		opts.PairingTimeout = 5 * time.Minute
 	}
 	opts.SmokeIDs = filterUUID(opts.SmokeIDs)
+	configureCompanion(opts.AppName)
 
 	store, err := Open(ctx, opts.DSN, log)
 	if err != nil {
 		return nil, err
 	}
-	return &Engine{
+	eng := &Engine{
 		log:     log,
 		opts:    opts,
 		pool:    pool,
 		store:   store,
 		lease:   NewLease(pool, opts.InstanceID, opts.LeaseTTL),
-		clients: newClients(store, log),
 		pairing: map[string]*pairJob{},
-	}, nil
+	}
+	eng.clients = newClients(store, log, eng.onClientEvent)
+	return eng, nil
 }
 
 func (e *Engine) Close() error {
@@ -123,6 +126,8 @@ func (e *Engine) step(ctx context.Context) error {
 		switch d.Status {
 		case "connecting", "qr_pending":
 			e.startPairing(ctx, d)
+		case "connected", "disconnected":
+			e.keepAlive(ctx, d)
 		default:
 			if _, err := e.clients.Ensure(ctx, d.ID); err != nil {
 				e.log.Error("ensure client failed", "device_id", d.ID, "error", err)
@@ -140,6 +145,8 @@ func (e *Engine) step(ctx context.Context) error {
 		switch claimed.Status {
 		case "connecting", "qr_pending", "pending":
 			e.startPairing(ctx, claimed)
+		case "connected", "disconnected":
+			e.keepAlive(ctx, claimed)
 		default:
 			if _, err := e.clients.Ensure(ctx, claimed.ID); err != nil {
 				e.log.Error("ensure client failed", "device_id", claimed.ID, "error", err)

@@ -157,7 +157,7 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	if err := json.Unmarshal(listRec.Body.Bytes(), &listed); err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Data.Devices) != 1 || listed.Meta.NextCursor != nil {
+	if len(listed.Data.Devices) != 1 || listed.Meta.Page != 1 || listed.Meta.Total != 1 {
 		t.Fatalf("list=%+v meta=%+v", listed.Data.Devices, listed.Meta)
 	}
 

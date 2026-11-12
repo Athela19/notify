@@ -22,6 +22,20 @@ export type CreateDeviceInput = {
   name: string
 }
 
+export type DeviceListParams = {
+  q?: string
+  status?: DeviceStatus | ''
+  page?: number
+  per_page?: number
+}
+
+export type DeviceListMeta = {
+  page: number
+  per_page: number
+  total: number
+  total_pages: number
+}
+
 export type DeviceListResponse = {
   devices: Device[]
 }

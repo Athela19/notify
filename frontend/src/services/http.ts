@@ -10,8 +10,9 @@ type ErrorEnvelope = {
   }
 }
 
-type SuccessEnvelope<T> = {
+type SuccessEnvelope<T, M = unknown> = {
   data: T
+  meta?: M
 }
 
 export class ApiError extends Error {
@@ -108,4 +109,45 @@ export async function apiRequest<T>(path: string, options: Options = {}): Promis
     throw toApiError(res.status, payload)
   }
   return (payload as SuccessEnvelope<T>).data
+}
+
+export async function apiRequestWithMeta<T, M = unknown>(
+  path: string,
+  options: Options = {},
+): Promise<{ data: T; meta: M | null }> {
+  const method = options.method ?? 'GET'
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+  }
+  if (method !== 'GET') {
+    const token = csrfToken()
+    if (token) {
+      headers['X-CSRF-Token'] = token
+    }
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    credentials: 'include',
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  })
+
+  if (res.status === 401 && options.retry !== false && !path.startsWith('/auth/refresh')) {
+    if (await refreshSession()) {
+      return apiRequestWithMeta<T, M>(path, { ...options, retry: false })
+    }
+  }
+
+  if (res.status === 204) {
+    return { data: undefined as T, meta: null }
+  }
+
+  const payload = await res.json().catch(() => null)
+  if (!res.ok) {
+    throw toApiError(res.status, payload)
+  }
+  const envelope = payload as SuccessEnvelope<T, M>
+  return { data: envelope.data, meta: envelope.meta ?? null }
 }

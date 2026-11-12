@@ -58,7 +58,7 @@ func (e *Engine) pair(ctx context.Context, d Dev) error {
 
 	cli, err := e.clients.Ensure(ctx, d.ID)
 	if err != nil {
-		return e.failPair(ctx, d, "PAIRING_FAILED", "Pairing gagal. Silakan coba Connect lagi.", err)
+		return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
 	}
 
 	if cli.IsLoggedIn() {
@@ -70,11 +70,11 @@ func (e *Engine) pair(ctx context.Context, d Dev) error {
 		if errors.Is(err, whatsmeow.ErrQRStoreContainsID) || errors.Is(err, whatsmeow.ErrQRAlreadyConnected) {
 			return e.finishExisting(ctx, d, cli)
 		}
-		return e.failPair(ctx, d, "PAIRING_FAILED", "Pairing gagal. Silakan coba Connect lagi.", err)
+		return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
 	}
 
 	if err := cli.Connect(); err != nil {
-		return e.failPair(ctx, d, "PAIRING_FAILED", "Tidak bisa menghubungi WhatsApp. Coba Connect lagi.", err)
+		return e.failPair(ctx, d, "PAIRING_FAILED", "Tidak bisa menghubungi WhatsApp. Coba lagi sebentar ya.", err)
 	}
 
 	for {
@@ -86,7 +86,7 @@ func (e *Engine) pair(ctx context.Context, d Dev) error {
 				if err := setPending(bg, e.pool, d.ID); err != nil {
 					e.log.Error("reset pending failed", "device_id", d.ID, "error", err)
 				}
-				publishError(bg, e.pool, d.ID, "PAIRING_TIMEOUT", "Waktu pairing habis. Silakan Connect lagi.")
+				publishError(bg, e.pool, d.ID, "PAIRING_TIMEOUT", "Waktu habis. Silakan hubungkan ulang.")
 				publishStatus(bg, e.pool, d.ID, "pending")
 				e.log.Info("pairing timeout", "device_id", d.ID)
 			} else {
@@ -101,7 +101,7 @@ func (e *Engine) pair(ctx context.Context, d Dev) error {
 			case whatsmeow.QRChannelEventCode:
 				expires := time.Now().UTC().Add(item.Timeout)
 				if err := setStatus(ctx, e.pool, d.ID, "qr_pending"); err != nil {
-					return e.failPair(ctx, d, "PAIRING_FAILED", "Pairing gagal. Silakan coba Connect lagi.", err)
+					return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
 				}
 				publishStatus(ctx, e.pool, d.ID, "qr_pending")
 				publishQR(ctx, e.pool, d.ID, item.Code, expires)
@@ -112,13 +112,13 @@ func (e *Engine) pair(ctx context.Context, d Dev) error {
 				cli.Disconnect()
 				bg := context.WithoutCancel(ctx)
 				_ = setPending(bg, e.pool, d.ID)
-				publishError(bg, e.pool, d.ID, "PAIRING_TIMEOUT", "Waktu pairing habis. Silakan Connect lagi.")
+				publishError(bg, e.pool, d.ID, "PAIRING_TIMEOUT", "Waktu habis. Silakan hubungkan ulang.")
 				publishStatus(bg, e.pool, d.ID, "pending")
 				return nil
 			case "error", "err-unexpected-state", "err-client-outdated", "err-scanned-without-multidevice":
-				msg := "Pairing gagal. Silakan coba Connect lagi."
+				msg := "Gagal menghubungkan. Silakan coba lagi."
 				if item.Event == "err-scanned-without-multidevice" {
-					msg = "Aktifkan WhatsApp multi-device di HP, lalu Connect lagi."
+					msg = "Aktifkan WhatsApp multi-device di HP Anda, lalu coba lagi."
 				}
 				cause := item.Error
 				if cause == nil {
@@ -146,7 +146,7 @@ func (e *Engine) failPair(ctx context.Context, d Dev, code, message string, caus
 func (e *Engine) finishExisting(ctx context.Context, d Dev, cli *whatsmeow.Client) error {
 	if !cli.IsConnected() {
 		if err := cli.Connect(); err != nil {
-			return e.failPair(ctx, d, "PAIRING_FAILED", "Tidak bisa menghubungi WhatsApp. Coba Connect lagi.", err)
+			return e.failPair(ctx, d, "PAIRING_FAILED", "Tidak bisa menghubungi WhatsApp. Coba lagi sebentar ya.", err)
 		}
 	}
 	return e.onPaired(ctx, d, cli)
@@ -158,24 +158,24 @@ func (e *Engine) onPaired(ctx context.Context, d Dev, cli *whatsmeow.Client) err
 		jid = *cli.Store.ID
 	}
 	if jid.IsEmpty() {
-		return e.failPair(ctx, d, "PAIRING_FAILED", "Pairing gagal. Silakan coba Connect lagi.", errors.New("paired without jid"))
+		return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", errors.New("paired without jid"))
 	}
 
 	linkJID, phone := resolveIdentity(ctx, cli, jid)
 	if err := e.store.Link(ctx, d.ID, linkJID); err != nil {
-		return e.failPair(ctx, d, "PAIRING_FAILED", "Pairing gagal. Silakan coba Connect lagi.", err)
+		return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
 	}
 
 	if err := setConnected(ctx, e.pool, d.ID, phone); err != nil {
 		if errors.Is(err, errPhoneTaken) {
 			cli.Disconnect()
 			_ = setError(ctx, e.pool, d.ID)
-			publishError(ctx, e.pool, d.ID, "PHONE_ALREADY_LINKED", "Nomor WhatsApp ini sudah terhubung ke device lain.")
+			publishError(ctx, e.pool, d.ID, "PHONE_ALREADY_LINKED", "Nomor WhatsApp ini sudah dipakai device lain.")
 			publishStatus(ctx, e.pool, d.ID, "error")
 			e.log.Warn("phone already linked", "device_id", d.ID)
 			return err
 		}
-		return e.failPair(ctx, d, "PAIRING_FAILED", "Pairing gagal. Silakan coba Connect lagi.", err)
+		return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
 	}
 	publishStatus(ctx, e.pool, d.ID, "connected")
 	if err := auditConnected(ctx, e.pool, d.TenantID, d.ID); err != nil {

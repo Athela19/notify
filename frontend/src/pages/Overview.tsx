@@ -26,11 +26,8 @@ export default function Overview() {
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Overview</h1>
-          <p className="text-sm text-neutral-500">Pantau aktivitas pengiriman WhatsApp Anda.</p>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Overview</h1>
         <div className="flex items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-2">
           <span className="text-[13px] text-neutral-500">Status API</span>
           <Badge tone={tone}>

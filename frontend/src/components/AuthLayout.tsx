@@ -9,7 +9,7 @@ type Props = {
 
 export default function AuthLayout({ title, children, footer }: Props) {
   return (
-    <div className="flex min-h-full items-center justify-center bg-neutral-50 px-4 py-10">
+    <div className="flex min-h-full items-center justify-center bg-white px-4 py-10">
       <div className="w-full max-w-[420px]">
         <Card className="p-6 sm:p-8">
           <h1 className="mb-6 text-center text-[22px] font-semibold leading-[30px] text-neutral-900">

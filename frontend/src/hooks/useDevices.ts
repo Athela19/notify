@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../services/http.ts'
 import { devicesApi } from '../services/devices.ts'
-import type { CreateDeviceInput, Device } from '../types/device.ts'
+import type { CreateDeviceInput, Device, DeviceListParams } from '../types/device.ts'
 
 export const deviceKeys = {
   all: ['devices'] as const,
+  list: (params: DeviceListParams) => [...deviceKeys.all, 'list', params] as const,
 }
 
 function retryUnlessClientError(failureCount: number, error: Error) {
@@ -14,13 +15,18 @@ function retryUnlessClientError(failureCount: number, error: Error) {
   return failureCount < 2
 }
 
-export function useDevices() {
+export function useDevices(params: DeviceListParams) {
   return useQuery({
-    queryKey: deviceKeys.all,
+    queryKey: deviceKeys.list(params),
     queryFn: async () => {
-      const data = await devicesApi.list()
-      return data.devices
+      const result = await devicesApi.list(params)
+      return {
+        devices: result.data.devices,
+        meta: result.meta ?? { page: 1, per_page: 10, total: 0, total_pages: 0 },
+      }
     },
+    placeholderData: (previous) => previous,
+    refetchInterval: 5_000,
     retry: retryUnlessClientError,
   })
 }

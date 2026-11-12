@@ -21,6 +21,21 @@ type Meta struct {
 	RequestID string
 }
 
+type ListFilter struct {
+	Query   string
+	Status  string
+	Page    int
+	PerPage int
+}
+
 type ListMeta struct {
-	NextCursor *string `json:"next_cursor"`
+	Page       int `json:"page"`
+	PerPage    int `json:"per_page"`
+	Total      int `json:"total"`
+	TotalPages int `json:"total_pages"`
+}
+
+type ListResult struct {
+	Devices []Device
+	Meta    ListMeta
 }

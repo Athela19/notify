@@ -1,8 +1,30 @@
-import { API_BASE, apiRequest } from './http.ts'
-import type { CreateDeviceInput, DeviceListResponse, DeviceResponse } from '../types/device.ts'
+import { API_BASE, apiRequest, apiRequestWithMeta } from './http.ts'
+import type {
+  CreateDeviceInput,
+  DeviceListMeta,
+  DeviceListParams,
+  DeviceListResponse,
+  DeviceResponse,
+} from '../types/device.ts'
+
+function listQuery(params: DeviceListParams = {}): string {
+  const query = new URLSearchParams()
+  if (params.q?.trim()) {
+    query.set('q', params.q.trim())
+  }
+  if (params.status) {
+    query.set('status', params.status)
+  }
+  query.set('page', String(params.page ?? 1))
+  query.set('per_page', String(params.per_page ?? 10))
+  const value = query.toString()
+  return value ? `?${value}` : ''
+}
 
 export const devicesApi = {
-  list: () => apiRequest<DeviceListResponse>('/devices'),
+  list: (params: DeviceListParams = {}) =>
+    apiRequestWithMeta<DeviceListResponse, DeviceListMeta>(`/devices${listQuery(params)}`),
+  get: (id: string) => apiRequest<DeviceResponse>(`/devices/${id}`),
   create: (input: CreateDeviceInput) =>
     apiRequest<DeviceResponse>('/devices', { method: 'POST', body: input }),
   remove: (id: string) => apiRequest<void>(`/devices/${id}`, { method: 'DELETE' }),

@@ -124,7 +124,7 @@ func TestRequiresVerifiedEmail(t *testing.T) {
 	if _, err := svc.Create(t.Context(), unverified, tenant, CreateInput{Name: "A"}, Meta{}); !errors.Is(err, ErrEmailNotVerified) {
 		t.Fatalf("create err=%v", err)
 	}
-	if _, err := svc.List(t.Context(), unverified, tenant.ID); !errors.Is(err, ErrEmailNotVerified) {
+	if _, err := svc.List(t.Context(), unverified, tenant.ID, ListFilter{}); !errors.Is(err, ErrEmailNotVerified) {
 		t.Fatalf("list err=%v", err)
 	}
 	if err := svc.Delete(t.Context(), unverified, tenant, "550e8400-e29b-41d4-a716-446655440000", Meta{}); !errors.Is(err, ErrEmailNotVerified) {

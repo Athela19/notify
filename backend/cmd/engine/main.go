@@ -42,6 +42,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 
 	eng, err := whatsapp.New(ctx, pool, whatsapp.Options{
 		DSN:            dsn,
+		AppName:        cfg.AppName,
 		InstanceID:     cfg.EngineInstanceID,
 		LeaseTTL:       ttl,
 		PollEvery:      5 * time.Second,

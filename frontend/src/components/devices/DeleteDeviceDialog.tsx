@@ -1,5 +1,5 @@
+import { Loader2 } from 'lucide-react'
 import { useEffect } from 'react'
-import Alert from '../ui/Alert.tsx'
 import Button from '../ui/Button.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import { useDeleteDevice } from '../../hooks/useDevices.ts'
@@ -10,16 +10,17 @@ type Props = {
   device: Device | null
   onClose: () => void
   onDeleted: (name: string) => void
+  onError: (message: string) => void
 }
 
-export default function DeleteDeviceDialog({ device, onClose, onDeleted }: Props) {
+export default function DeleteDeviceDialog({ device, onClose, onDeleted, onError }: Props) {
   const remove = useDeleteDevice()
 
   useEffect(() => {
     if (device) {
       remove.reset()
     }
-  }, [device?.id]) // reset error when opening for a device
+  }, [device?.id])
 
   function confirm() {
     if (!device) {
@@ -28,6 +29,10 @@ export default function DeleteDeviceDialog({ device, onClose, onDeleted }: Props
     remove.mutate(device, {
       onSuccess: () => {
         onDeleted(device.name)
+        onClose()
+      },
+      onError: (err) => {
+        onError(errorMessage(err))
         onClose()
       },
     })
@@ -39,22 +44,24 @@ export default function DeleteDeviceDialog({ device, onClose, onDeleted }: Props
       onClose={onClose}
       title="Hapus device?"
       description={
-        device
-          ? `Device “${device.name}” akan dihapus dari daftar. Pairing WhatsApp belum tersedia pada tahap ini.`
-          : undefined
+        device ? `Device “${device.name}” akan dihapus dari daftar.` : undefined
       }
     >
-      <div className="space-y-4">
-        {remove.isError && <Alert tone="error">{errorMessage(remove.error)}</Alert>}
+      {remove.isPending ? (
+        <div className="flex justify-center py-8">
+          <Loader2 className="h-8 w-8 animate-spin text-brand-500" aria-hidden="true" />
+          <span className="sr-only">Menghapus</span>
+        </div>
+      ) : (
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={remove.isPending}>
+          <Button type="button" variant="outline" onClick={onClose}>
             Batal
           </Button>
-          <Button type="button" variant="destructive" loading={remove.isPending} onClick={confirm}>
+          <Button type="button" variant="destructive" onClick={confirm}>
             Hapus
           </Button>
         </div>
-      </div>
+      )}
     </Dialog>
   )
 }

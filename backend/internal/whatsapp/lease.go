@@ -44,7 +44,7 @@ func (l *Lease) Claim(ctx context.Context, smokeIDs []string) (Dev, bool, error)
 			SELECT id
 			FROM devices
 			WHERE deleted_at IS NULL
-			  AND (status IN ('connecting', 'qr_pending') OR id = ANY($3::uuid[]))
+			  AND (status IN ('connecting', 'qr_pending', 'connected', 'disconnected') OR id = ANY($3::uuid[]))
 			  AND (
 					lease_expires_at IS NULL
 					OR lease_expires_at < now()

@@ -24,22 +24,10 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Overview />} />
           <Route path="devices" element={<Devices />} />
-          <Route
-            path="inbox"
-            element={<Placeholder title="Inbox" description="Percakapan WhatsApp dua arah." />}
-          />
-          <Route
-            path="messages"
-            element={<Placeholder title="Messages" description="Riwayat dan status pengiriman." />}
-          />
-          <Route
-            path="api-keys"
-            element={<Placeholder title="API Keys" description="Kelola akses integrasi." />}
-          />
-          <Route
-            path="webhooks"
-            element={<Placeholder title="Webhooks" description="Endpoint event dan riwayat delivery." />}
-          />
+          <Route path="inbox" element={<Placeholder title="Inbox" />} />
+          <Route path="messages" element={<Placeholder title="Messages" />} />
+          <Route path="api-keys" element={<Placeholder title="API Keys" />} />
+          <Route path="webhooks" element={<Placeholder title="Webhooks" />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

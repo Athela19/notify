@@ -24,12 +24,31 @@ func NewRepo(pool *pgxpool.Pool) *Repo {
 	return &Repo{pool: pool}
 }
 
-func (r *Repo) List(ctx context.Context, tenantID string) ([]Device, error) {
+func (r *Repo) Count(ctx context.Context, tenantID string, f ListFilter) (int, error) {
+	var total int
+	err := r.pool.QueryRow(ctx, `
+		SELECT count(*)::int
+		FROM devices
+		WHERE tenant_id = $1::uuid
+		  AND deleted_at IS NULL
+		  AND ($2 = '' OR name ILIKE '%' || $2 || '%' OR coalesce(phone_number, '') ILIKE '%' || $2 || '%')
+		  AND ($3 = '' OR status = $3)`,
+		tenantID, f.Query, f.Status).Scan(&total)
+	return total, err
+}
+
+func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Device, error) {
+	offset := (f.Page - 1) * f.PerPage
 	rows, err := r.pool.Query(ctx, `
 		SELECT id::text, name, phone_number, status, last_connected_at, created_at, updated_at
 		FROM devices
-		WHERE tenant_id = $1::uuid AND deleted_at IS NULL
-		ORDER BY created_at DESC`, tenantID)
+		WHERE tenant_id = $1::uuid
+		  AND deleted_at IS NULL
+		  AND ($2 = '' OR name ILIKE '%' || $2 || '%' OR coalesce(phone_number, '') ILIKE '%' || $2 || '%')
+		  AND ($3 = '' OR status = $3)
+		ORDER BY created_at DESC
+		LIMIT $4 OFFSET $5`,
+		tenantID, f.Query, f.Status, f.PerPage, offset)
 	if err != nil {
 		return nil, err
 	}

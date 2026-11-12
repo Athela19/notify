@@ -32,6 +32,7 @@ export class ApiError extends Error {
 type Options = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
+  headers?: Record<string, string>
   retry?: boolean
 }
 
@@ -76,7 +77,7 @@ function toApiError(status: number, payload: unknown): ApiError {
 
 export async function apiRequest<T>(path: string, options: Options = {}): Promise<T> {
   const method = options.method ?? 'GET'
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
@@ -116,7 +117,7 @@ export async function apiRequestWithMeta<T, M = unknown>(
   options: Options = {},
 ): Promise<{ data: T; meta: M | null }> {
   const method = options.method ?? 'GET'
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }

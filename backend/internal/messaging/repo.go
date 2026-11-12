@@ -1,0 +1,401 @@
+package messaging
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Repo struct {
+	pool *pgxpool.Pool
+}
+
+func NewRepo(pool *pgxpool.Pool) *Repo {
+	return &Repo{pool: pool}
+}
+
+func (r *Repo) GetMessage(ctx context.Context, tenantID, id string) (Message, error) {
+	var m Message
+	err := r.pool.QueryRow(ctx, `
+		SELECT id::text, tenant_id::text, device_id::text, conversation_id::text,
+			direction, type, content, status, provider_message_id, client_reference, source,
+			failure_code, failure_reason, created_at, sent_at, delivered_at, read_at
+		FROM messages
+		WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, id,
+	).Scan(
+		&m.ID, &m.TenantID, &m.DeviceID, &m.ConversationID, &m.Direction, &m.Type, &m.Content, &m.Status,
+		&m.ProviderMessageID, &m.ClientReference, &m.Source, &m.FailureCode, &m.FailureReason,
+		&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Message{}, ErrNotFound
+	}
+	return m, err
+}
+
+func (r *Repo) StatusEvents(ctx context.Context, messageID string) ([]StatusEvent, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id::text, message_id::text, status, occurred_at, raw_ref, created_at
+		FROM message_status_events
+		WHERE message_id = $1::uuid
+		ORDER BY occurred_at ASC, created_at ASC`, messageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []StatusEvent
+	for rows.Next() {
+		var e StatusEvent
+		if err := rows.Scan(&e.ID, &e.MessageID, &e.Status, &e.OccurredAt, &e.RawRef, &e.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) ListMessages(ctx context.Context, tenantID string, f ListFilter) ([]Message, *string, error) {
+	limit := f.Limit
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	args := []any{tenantID}
+	where := []string{"tenant_id = $1::uuid"}
+	n := 2
+	if f.DeviceID != "" {
+		where = append(where, fmt.Sprintf("device_id = $%d::uuid", n))
+		args = append(args, f.DeviceID)
+		n++
+	}
+	if f.ContactID != "" {
+		where = append(where, fmt.Sprintf(`conversation_id IN (
+			SELECT id FROM conversations WHERE tenant_id = $1::uuid AND contact_id = $%d::uuid)`, n))
+		args = append(args, f.ContactID)
+		n++
+	}
+	if f.Direction != "" {
+		where = append(where, fmt.Sprintf("direction = $%d", n))
+		args = append(args, f.Direction)
+		n++
+	}
+	if f.Status != "" {
+		where = append(where, fmt.Sprintf("status = $%d", n))
+		args = append(args, f.Status)
+		n++
+	}
+	if f.From != nil {
+		where = append(where, fmt.Sprintf("created_at >= $%d", n))
+		args = append(args, *f.From)
+		n++
+	}
+	if f.To != nil {
+		where = append(where, fmt.Sprintf("created_at <= $%d", n))
+		args = append(args, *f.To)
+		n++
+	}
+	if f.Cursor != "" {
+		at, id, err := decodeCursor(f.Cursor)
+		if err != nil {
+			return nil, nil, invalid("cursor", "Cursor tidak valid.")
+		}
+		where = append(where, fmt.Sprintf("(created_at, id) < ($%d, $%d::uuid)", n, n+1))
+		args = append(args, at, id)
+		n += 2
+	}
+	args = append(args, limit+1)
+	q := `
+		SELECT id::text, tenant_id::text, device_id::text, conversation_id::text,
+			direction, type, content, status, provider_message_id, client_reference, source,
+			failure_code, failure_reason, created_at, sent_at, delivered_at, read_at
+		FROM messages
+		WHERE ` + strings.Join(where, " AND ") + `
+		ORDER BY created_at DESC, id DESC
+		LIMIT $` + fmt.Sprint(n)
+	rows, err := r.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		if err := rows.Scan(
+			&m.ID, &m.TenantID, &m.DeviceID, &m.ConversationID, &m.Direction, &m.Type, &m.Content, &m.Status,
+			&m.ProviderMessageID, &m.ClientReference, &m.Source, &m.FailureCode, &m.FailureReason,
+			&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt,
+		); err != nil {
+			return nil, nil, err
+		}
+		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	var next *string
+	if len(out) > limit {
+		out = out[:limit]
+		c := encodeCursor(out[len(out)-1].CreatedAt, out[len(out)-1].ID)
+		next = &c
+	}
+	return out, next, nil
+}
+
+func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q string, limit int, cursor string) ([]Conversation, *string, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	args := []any{tenantID}
+	where := []string{"c.tenant_id = $1::uuid"}
+	n := 2
+	if deviceID != "" {
+		where = append(where, fmt.Sprintf("c.device_id = $%d::uuid", n))
+		args = append(args, deviceID)
+		n++
+	}
+	if q = strings.TrimSpace(q); q != "" {
+		where = append(where, fmt.Sprintf(`(
+			COALESCE(ct.phone_number, '') ILIKE '%%' || $%d || '%%'
+			OR COALESCE(ct.display_name, '') ILIKE '%%' || $%d || '%%'
+		)`, n, n))
+		args = append(args, q)
+		n++
+	}
+	if cursor != "" {
+		at, id, err := decodeCursor(cursor)
+		if err != nil {
+			return nil, nil, invalid("cursor", "Cursor tidak valid.")
+		}
+		where = append(where, fmt.Sprintf(`(c.last_message_at, c.id) < ($%d, $%d::uuid)`, n, n+1))
+		args = append(args, at, id)
+		n += 2
+	}
+	args = append(args, limit+1)
+	sql := `
+		SELECT c.id::text, c.tenant_id::text, c.device_id::text, c.contact_id::text,
+			c.last_message_id::text, c.last_message_at, c.unread_count, c.created_at, c.updated_at,
+			ct.phone_number, ct.display_name, ct.jid,
+			(m.content->>'text'), d.name, d.status
+		FROM conversations c
+		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
+		JOIN devices d ON d.id = c.device_id AND d.tenant_id = c.tenant_id
+		LEFT JOIN messages m ON m.id = c.last_message_id
+		WHERE ` + strings.Join(where, " AND ") + `
+		ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC
+		LIMIT $` + fmt.Sprint(n)
+	rows, err := r.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var out []Conversation
+	for rows.Next() {
+		var c Conversation
+		if err := rows.Scan(
+			&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt,
+			&c.UnreadCount, &c.CreatedAt, &c.UpdatedAt, &c.ContactPhone, &c.ContactName, &c.ContactJID,
+			&c.Preview, &c.DeviceName, &c.DeviceStatus,
+		); err != nil {
+			return nil, nil, err
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	var next *string
+	if len(out) > limit {
+		out = out[:limit]
+		last := out[len(out)-1]
+		at := time.Time{}
+		if last.LastMessageAt != nil {
+			at = *last.LastMessageAt
+		}
+		c := encodeCursor(at, last.ID)
+		next = &c
+	}
+	return out, next, nil
+}
+
+func (r *Repo) GetConversation(ctx context.Context, tenantID, id string) (Conversation, error) {
+	var c Conversation
+	err := r.pool.QueryRow(ctx, `
+		SELECT c.id::text, c.tenant_id::text, c.device_id::text, c.contact_id::text,
+			c.last_message_id::text, c.last_message_at, c.unread_count, c.created_at, c.updated_at,
+			ct.phone_number, ct.display_name, ct.jid, d.name, d.status
+		FROM conversations c
+		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
+		JOIN devices d ON d.id = c.device_id AND d.tenant_id = c.tenant_id
+		WHERE c.tenant_id = $1::uuid AND c.id = $2::uuid`, tenantID, id,
+	).Scan(
+		&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt,
+		&c.UnreadCount, &c.CreatedAt, &c.UpdatedAt, &c.ContactPhone, &c.ContactName, &c.ContactJID,
+		&c.DeviceName, &c.DeviceStatus,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Conversation{}, ErrNotFound
+	}
+	return c, err
+}
+
+func (r *Repo) ConvMessages(ctx context.Context, tenantID, convID, cursor string, limit int) ([]Message, *string, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	args := []any{tenantID, convID}
+	where := `tenant_id = $1::uuid AND conversation_id = $2::uuid`
+	n := 3
+	if cursor != "" {
+		at, id, err := decodeCursor(cursor)
+		if err != nil {
+			return nil, nil, invalid("cursor", "Cursor tidak valid.")
+		}
+		where += fmt.Sprintf(` AND (created_at, id) < ($%d, $%d::uuid)`, n, n+1)
+		args = append(args, at, id)
+		n += 2
+	}
+	args = append(args, limit+1)
+	rows, err := r.pool.Query(ctx, `
+		SELECT id::text, tenant_id::text, device_id::text, conversation_id::text,
+			direction, type, content, status, provider_message_id, client_reference, source,
+			failure_code, failure_reason, created_at, sent_at, delivered_at, read_at
+		FROM messages
+		WHERE `+where+`
+		ORDER BY created_at DESC, id DESC
+		LIMIT $`+fmt.Sprint(n), args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		if err := rows.Scan(
+			&m.ID, &m.TenantID, &m.DeviceID, &m.ConversationID, &m.Direction, &m.Type, &m.Content, &m.Status,
+			&m.ProviderMessageID, &m.ClientReference, &m.Source, &m.FailureCode, &m.FailureReason,
+			&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt,
+		); err != nil {
+			return nil, nil, err
+		}
+		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	var next *string
+	if len(out) > limit {
+		out = out[:limit]
+		c := encodeCursor(out[len(out)-1].CreatedAt, out[len(out)-1].ID)
+		next = &c
+	}
+	return out, next, nil
+}
+
+func (r *Repo) MarkRead(ctx context.Context, tenantID, convID string) error {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE conversations SET unread_count = 0, updated_at = now()
+		WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, convID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repo) ContactPhone(ctx context.Context, tenantID, contactID string) (string, error) {
+	var phone *string
+	err := r.pool.QueryRow(ctx, `
+		SELECT phone_number FROM contacts
+		WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, contactID).Scan(&phone)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	if phone == nil || *phone == "" {
+		return "", invalid("to", "Kontak belum punya nomor telepon.")
+	}
+	return *phone, nil
+}
+
+type idempoRow struct {
+	Hash      string
+	MessageID *string
+	Status    string
+	ExpiresAt time.Time
+}
+
+func (r *Repo) GetIdempo(ctx context.Context, tenantID, key string) (idempoRow, error) {
+	var row idempoRow
+	err := r.pool.QueryRow(ctx, `
+		SELECT request_hash, message_id::text, status, expires_at
+		FROM idempotency_keys
+		WHERE tenant_id = $1::uuid AND key = $2`, tenantID, key,
+	).Scan(&row.Hash, &row.MessageID, &row.Status, &row.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return idempoRow{}, pgx.ErrNoRows
+	}
+	return row, err
+}
+
+func (r *Repo) PutIdempo(ctx context.Context, tx txish, tenantID, key, hash string, expires time.Time) error {
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO idempotency_keys (tenant_id, key, request_hash, status, expires_at)
+		VALUES ($1::uuid, $2, $3, 'in_progress', $4)
+		ON CONFLICT (tenant_id, key) DO UPDATE SET
+			request_hash = EXCLUDED.request_hash,
+			message_id = NULL,
+			status = 'in_progress',
+			expires_at = EXCLUDED.expires_at
+		WHERE idempotency_keys.expires_at < now()`, tenantID, key, hash, expires)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrIdempotencyBusy
+	}
+	return nil
+}
+
+func (r *Repo) CompleteIdempo(ctx context.Context, tx txish, tenantID, key, messageID string) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE idempotency_keys
+		SET status = 'completed', message_id = $3::uuid
+		WHERE tenant_id = $1::uuid AND key = $2`, tenantID, key, messageID)
+	return err
+}
+
+func encodeCursor(at time.Time, id string) string {
+	raw := fmt.Sprintf("%s|%s", at.UTC().Format(time.RFC3339Nano), id)
+	return base64.RawURLEncoding.EncodeToString([]byte(raw))
+}
+
+func decodeCursor(cur string) (time.Time, string, error) {
+	b, err := base64.RawURLEncoding.DecodeString(cur)
+	if err != nil {
+		return time.Time{}, "", err
+	}
+	parts := strings.SplitN(string(b), "|", 2)
+	if len(parts) != 2 {
+		return time.Time{}, "", errors.New("bad cursor")
+	}
+	at, err := time.Parse(time.RFC3339Nano, parts[0])
+	if err != nil {
+		return time.Time{}, "", err
+	}
+	return at, parts[1], nil
+}
+
+func textContent(text string) json.RawMessage {
+	b, _ := json.Marshal(map[string]string{"text": text})
+	return b
+}

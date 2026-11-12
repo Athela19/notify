@@ -11,6 +11,7 @@ import (
 	"notifwa/internal/auth"
 	"notifwa/internal/auth/mailer"
 	"notifwa/internal/device"
+	"notifwa/internal/messaging"
 	"notifwa/internal/platform/app"
 	"notifwa/internal/platform/config"
 	"notifwa/internal/platform/db"
@@ -91,10 +92,14 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		}
 	}()
 	deviceHandler := device.NewHTTP(device.New(pool, log), guard, hub, origins, log)
+	msgHTTP := messaging.NewHTTP(messaging.New(pool, log), guard, log)
 
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.New(httpapi.Deps{Log: log, DB: pool, Origins: origins, Auth: authHandler, Devices: deviceHandler}),
+		Addr:    cfg.HTTPAddr,
+		Handler: httpapi.New(httpapi.Deps{
+			Log: log, DB: pool, Origins: origins, Auth: authHandler, Devices: deviceHandler,
+			Messages: msgHTTP, Conversations: msgHTTP,
+		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0,
 		WriteTimeout:      0,

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Filter, Plus, Search, Smartphone, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search, Smartphone, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import ConfirmActionDialog from '../components/devices/ConfirmActionDialog.tsx'
 import DeleteDeviceDialog from '../components/devices/DeleteDeviceDialog.tsx'
@@ -36,14 +36,14 @@ const statusLabel: Record<DeviceStatus, string> = {
 }
 
 const statusOptions: DeviceStatus[] = [
-  'pending',
-  'connecting',
-  'qr_pending',
   'connected',
   'disconnected',
+  'pending',
+  'qr_pending',
+  'connecting',
   'logged_out',
-  'error',
   'suspended',
+  'error',
 ]
 
 const gridCols =
@@ -241,20 +241,18 @@ export default function Devices() {
               />
             </label>
 
-            <label className="relative block w-full shrink-0 sm:w-44">
+            <label className="relative block w-full shrink-0 sm:w-52">
               <span className="sr-only">Filter status</span>
-              <Filter
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
               <select
                 value={statusFilter}
                 onChange={(event) => {
                   setStatusFilter(event.target.value as '' | DeviceStatus)
                   setPage(1)
                 }}
-                className="h-10 w-full appearance-none rounded-md border border-neutral-200 bg-white py-2 pl-9 pr-8 text-sm text-neutral-900 transition duration-hover focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+                className={cn(
+                  'h-10 w-full cursor-pointer appearance-none truncate rounded-md border border-neutral-200 bg-white py-2 pl-3 pr-9 text-sm text-neutral-900 transition duration-hover',
+                  'hover:border-neutral-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100',
+                )}
               >
                 <option value="">Semua status</option>
                 {statusOptions.map((option) => (
@@ -263,6 +261,11 @@ export default function Devices() {
                   </option>
                 ))}
               </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
             </label>
 
             {hasActiveFilter && (

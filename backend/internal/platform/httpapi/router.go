@@ -10,11 +10,13 @@ import (
 )
 
 type Deps struct {
-	Log     *slog.Logger
-	DB      *pgxpool.Pool
-	Origins []string
-	Auth    http.Handler
-	Devices http.Handler
+	Log           *slog.Logger
+	DB            *pgxpool.Pool
+	Origins       []string
+	Auth          http.Handler
+	Devices       http.Handler
+	Messages      http.Handler
+	Conversations http.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -26,6 +28,14 @@ func New(d Deps) http.Handler {
 	if d.Devices != nil {
 		mux.Handle("/api/v1/devices", d.Devices)
 		mux.Handle("/api/v1/devices/", d.Devices)
+	}
+	if d.Messages != nil {
+		mux.Handle("/api/v1/messages", d.Messages)
+		mux.Handle("/api/v1/messages/", d.Messages)
+	}
+	if d.Conversations != nil {
+		mux.Handle("/api/v1/conversations", d.Conversations)
+		mux.Handle("/api/v1/conversations/", d.Conversations)
 	}
 
 	for _, path := range []string{"/health/live", "/api/v1/health/live"} {

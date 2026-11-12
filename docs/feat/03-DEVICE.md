@@ -105,6 +105,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - List API: filter `q`/`status` + pagination page-based.
 - UI: wizard tambah device (Detail → Connect → Konfirmasi), search/filter, pagination, modal feedback.
 - Engine claim: `connecting|qr_pending|connected` saja (bukan `disconnected`/`suspended`).
+- Event `Disconnected` bersifat transient: status DB tetap `connected`; `keepAlive` reconnect. Baru `disconnected` setelah 3 gagal reconnect beruntun (atau `StreamReplaced` / logout / ban).
 
 ### Keputusan
 

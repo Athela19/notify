@@ -38,7 +38,7 @@ notif-wa/
 └── README.md
 ```
 
-Modul yang sudah diimplementasikan: `auth`, `platform`, `device` (CRUD metadata), dan `whatsapp` (store + lease + engine prepare client). Modul `tenant`, `messaging`, `conversation`, `queue`, `webhook`, `apikey`, `admin`, dan `audit` masih berupa spesifikasi. Hanya `whatsapp` yang boleh mengimpor `whatsmeow`.
+Modul yang sudah diimplementasikan: `auth`, `platform`, `device`, `whatsapp` (engine/session), `messaging`, `queue` (send_message). Modul `webhook`, `apikey`, `admin`, dan `audit` lanjutan masih spesifikasi. Hanya `whatsapp` yang boleh mengimpor `whatsmeow`.
 
 ## 3. Prasyarat
 
@@ -161,7 +161,7 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 |---|---|---|---|
 | 1 | Foundation | Register, verifikasi email OTP, login, refresh/logout, profil, reset password, dashboard shell | Sebagian selesai: auth + device CRUD; overview masih placeholder statistik |
 | 2 | WhatsApp Integration | Pairing, session persistence, reconnect, WebSocket, pulih setelah restart | Selesai dasar: store + lease + pairing + lifecycle; reconnect otomatis penuh follow-up |
-| 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, inbox | Belum |
+| 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, inbox | Selesai MVP teks 1:1 |
 | 4 | Developer Integration | API Key, OpenAPI docs, Webhook + signature + retry, idempotency, rate limit | Belum |
 | 5 | Stabilization | Security review, tenant-isolation test, load test, backup/restore, monitoring | Belum |
 | 6 | Pilot Terbatas | Beta tertutup, metrik PRD §2.3 dipantau | Belum |

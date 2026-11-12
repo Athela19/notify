@@ -1,0 +1,324 @@
+package messaging
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+func NewStore(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool}
+}
+
+type txish interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func (s *Store) UpsertContact(ctx context.Context, tx txish, tenantID, deviceID, jid string, phone, lid, name *string) (Contact, error) {
+	var c Contact
+	err := tx.QueryRow(ctx, `
+		INSERT INTO contacts (tenant_id, device_id, jid, lid, phone_number, display_name)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6)
+		ON CONFLICT (device_id, jid) DO UPDATE SET
+			lid = COALESCE(EXCLUDED.lid, contacts.lid),
+			phone_number = COALESCE(EXCLUDED.phone_number, contacts.phone_number),
+			display_name = COALESCE(EXCLUDED.display_name, contacts.display_name),
+			updated_at = now()
+		RETURNING id::text, tenant_id::text, device_id::text, jid, lid, phone_number, display_name, created_at, updated_at`,
+		tenantID, deviceID, jid, lid, phone, name,
+	).Scan(&c.ID, &c.TenantID, &c.DeviceID, &c.JID, &c.LID, &c.PhoneNumber, &c.DisplayName, &c.CreatedAt, &c.UpdatedAt)
+	return c, err
+}
+
+func (s *Store) UpsertConversation(ctx context.Context, tx txish, tenantID, deviceID, contactID string) (Conversation, error) {
+	var c Conversation
+	err := tx.QueryRow(ctx, `
+		INSERT INTO conversations (tenant_id, device_id, contact_id)
+		VALUES ($1::uuid, $2::uuid, $3::uuid)
+		ON CONFLICT (tenant_id, device_id, contact_id) DO UPDATE SET updated_at = conversations.updated_at
+		RETURNING id::text, tenant_id::text, device_id::text, contact_id::text,
+			last_message_id::text, last_message_at, unread_count, created_at, updated_at`,
+		tenantID, deviceID, contactID,
+	).Scan(&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt, &c.UnreadCount, &c.CreatedAt, &c.UpdatedAt)
+	return c, err
+}
+
+func (s *Store) InsertMessage(ctx context.Context, tx txish, m Message) (Message, error) {
+	if m.Content == nil {
+		m.Content = json.RawMessage(`{}`)
+	}
+	err := tx.QueryRow(ctx, `
+		INSERT INTO messages (
+			tenant_id, device_id, conversation_id, direction, type, content, status,
+			provider_message_id, client_reference, source, failure_code, failure_reason
+		) VALUES (
+			$1::uuid, $2::uuid, $3::uuid, $4, $5, $6::jsonb, $7,
+			$8, $9, $10, $11, $12
+		)
+		RETURNING id::text, tenant_id::text, device_id::text, conversation_id::text,
+			direction, type, content, status, provider_message_id, client_reference, source,
+			failure_code, failure_reason, created_at, sent_at, delivered_at, read_at`,
+		m.TenantID, m.DeviceID, m.ConversationID, m.Direction, m.Type, string(m.Content), m.Status,
+		m.ProviderMessageID, m.ClientReference, m.Source, m.FailureCode, m.FailureReason,
+	).Scan(
+		&m.ID, &m.TenantID, &m.DeviceID, &m.ConversationID, &m.Direction, &m.Type, &m.Content, &m.Status,
+		&m.ProviderMessageID, &m.ClientReference, &m.Source, &m.FailureCode, &m.FailureReason,
+		&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt,
+	)
+	return m, err
+}
+
+func (s *Store) TouchConversation(ctx context.Context, tx txish, convID, msgID string, at time.Time, unreadDelta int) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE conversations
+		SET last_message_id = $2::uuid,
+		    last_message_at = $3,
+		    unread_count = GREATEST(0, unread_count + $4),
+		    updated_at = now()
+		WHERE id = $1::uuid`, convID, msgID, at, unreadDelta)
+	return err
+}
+
+func (s *Store) AppendStatus(ctx context.Context, tx txish, messageID, status string, at time.Time, raw json.RawMessage) error {
+	var rawAny any
+	if len(raw) > 0 {
+		rawAny = string(raw)
+	}
+	_, err := tx.Exec(ctx, `
+		INSERT INTO message_status_events (message_id, status, occurred_at, raw_ref)
+		VALUES ($1::uuid, $2, $3, $4::jsonb)`, messageID, status, at, rawAny)
+	return err
+}
+
+func (s *Store) InsertJob(ctx context.Context, tx txish, tenantID, jobType string, payload any) (string, error) {
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	var id string
+	err = tx.QueryRow(ctx, `
+		INSERT INTO jobs (tenant_id, type, payload)
+		VALUES ($1::uuid, $2, $3::jsonb)
+		RETURNING id::text`, tenantID, jobType, string(b)).Scan(&id)
+	return id, err
+}
+
+func (s *Store) DeviceMeta(ctx context.Context, tenantID, deviceID string) (status string, country string, err error) {
+	err = s.pool.QueryRow(ctx, `
+		SELECT d.status, t.default_country_code
+		FROM devices d
+		JOIN tenants t ON t.id = d.tenant_id
+		WHERE d.tenant_id = $1::uuid AND d.id = $2::uuid AND d.deleted_at IS NULL`,
+		tenantID, deviceID,
+	).Scan(&status, &country)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", ErrNotFound
+	}
+	return status, country, err
+}
+
+func (s *Store) QueueDepth(ctx context.Context, tx txish, tenantID string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM jobs
+		WHERE tenant_id = $1::uuid AND status = 'queued'`, tenantID).Scan(&n)
+	return n, err
+}
+
+func (s *Store) FinishSend(ctx context.Context, messageID, jobID, providerID string, at time.Time) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE messages
+		SET status = 'sent',
+		    provider_message_id = $2,
+		    sent_at = $3,
+		    failure_code = NULL,
+		    failure_reason = NULL
+		WHERE id = $1::uuid
+		  AND status IN ('queued', 'processing')`, messageID, providerID, at)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() > 0 {
+		if err := s.AppendStatus(ctx, tx, messageID, "sent", at, nil); err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE jobs
+		SET status = 'done', stage = 'done', locked_by = NULL, locked_until = NULL, updated_at = now()
+		WHERE id = $1::uuid`, jobID)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	now := time.Now().UTC()
+	_, err = tx.Exec(ctx, `
+		UPDATE messages
+		SET status = 'failed', failure_code = $2, failure_reason = $3
+		WHERE id = $1::uuid AND status IN ('queued', 'processing')`, messageID, code, reason)
+	if err != nil {
+		return err
+	}
+	_ = s.AppendStatus(ctx, tx, messageID, "failed", now, nil)
+	_, err = tx.Exec(ctx, `
+		UPDATE jobs
+		SET status = 'failed', stage = 'done', last_error = $2,
+		    locked_by = NULL, locked_until = NULL, updated_at = now()
+		WHERE id = $1::uuid`, jobID, reason)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) MarkProcessing(ctx context.Context, messageID string) error {
+	now := time.Now().UTC()
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `
+		UPDATE messages SET status = 'processing'
+		WHERE id = $1::uuid AND status = 'queued'`, messageID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() > 0 {
+		if err := s.AppendStatus(ctx, tx, messageID, "processing", now, nil); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) AdvanceByProvider(ctx context.Context, deviceID, providerID, status string, at time.Time) error {
+	var id, cur string
+	err := s.pool.QueryRow(ctx, `
+		SELECT id::text, status FROM messages
+		WHERE device_id = $1::uuid AND provider_message_id = $2`, deviceID, providerID).Scan(&id, &cur)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !canAdvance(cur, status) {
+		return nil
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	q := `UPDATE messages SET status = $2`
+	switch status {
+	case "delivered":
+		q += `, delivered_at = COALESCE(delivered_at, $3)`
+	case "read":
+		q += `, delivered_at = COALESCE(delivered_at, $3), read_at = COALESCE(read_at, $3)`
+	case "sent":
+		q += `, sent_at = COALESCE(sent_at, $3)`
+	}
+	q += ` WHERE id = $1::uuid`
+	if _, err := tx.Exec(ctx, q, id, status, at); err != nil {
+		return err
+	}
+	if err := s.AppendStatus(ctx, tx, id, status, at, nil); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) SaveInbound(ctx context.Context, tenantID, deviceID, jid string, phone, lid, name *string, providerID, msgType string, content json.RawMessage, fromMe bool, at time.Time) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	contact, err := s.UpsertContact(ctx, tx, tenantID, deviceID, jid, phone, lid, name)
+	if err != nil {
+		return err
+	}
+	conv, err := s.UpsertConversation(ctx, tx, tenantID, deviceID, contact.ID)
+	if err != nil {
+		return err
+	}
+
+	direction, status, source := "inbound", "received", "platform"
+	unread := 1
+	if fromMe {
+		direction, status, source = "outbound", "sent", "external_device"
+		unread = 0
+	}
+
+	m := Message{
+		TenantID:          tenantID,
+		DeviceID:          deviceID,
+		ConversationID:    conv.ID,
+		Direction:         direction,
+		Type:              msgType,
+		Content:           content,
+		Status:            status,
+		ProviderMessageID: &providerID,
+		Source:            source,
+	}
+	if fromMe {
+		m.SentAt = &at
+	}
+	m, err = s.InsertMessage(ctx, tx, m)
+	if err != nil {
+		if isUnique(err, "messages_provider_uq") {
+			return nil
+		}
+		return err
+	}
+	if err := s.AppendStatus(ctx, tx, m.ID, status, at, nil); err != nil {
+		return err
+	}
+	if err := s.TouchConversation(ctx, tx, conv.ID, m.ID, at, unread); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) TenantDevice(ctx context.Context, deviceID string) (tenantID string, err error) {
+	err = s.pool.QueryRow(ctx, `
+		SELECT tenant_id::text FROM devices
+		WHERE id = $1::uuid AND deleted_at IS NULL`, deviceID).Scan(&tenantID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return tenantID, err
+}
+
+func isUnique(err error, name string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && (name == "" || pgErr.ConstraintName == name)
+}

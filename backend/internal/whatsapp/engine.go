@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"notifwa/internal/messaging"
 )
 
 type Options struct {
@@ -27,11 +29,14 @@ type Engine struct {
 	opts    Options
 	pool    *pgxpool.Pool
 	store   *Store
+	msg     *messaging.Store
 	lease   *Lease
 	clients *Clients
 
 	pairMu    sync.Mutex
 	pairing   map[string]*pairJob
+	failMu    sync.Mutex
+	fails     map[string]int
 	cmdCursor int64
 }
 
@@ -65,8 +70,10 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 		opts:    opts,
 		pool:    pool,
 		store:   store,
+		msg:     messaging.NewStore(pool),
 		lease:   NewLease(pool, opts.InstanceID, opts.LeaseTTL),
 		pairing: map[string]*pairJob{},
+		fails:   map[string]int{},
 	}
 	eng.clients = newClients(store, log, eng.onClientEvent)
 	eng.initCommandCursor(ctx)

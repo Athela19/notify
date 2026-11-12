@@ -21,4 +21,6 @@ Tidak ada plan aktif di folder ini.
 
 **Selesai (lifecycle Devices):** disconnect, logout, deactivate/activate, hapus session saat logout/delete — lihat `docs/feat/03-DEVICE.md`
 
-**Follow-up (belum ada file plan):** reconnect otomatis penuh, messaging, limit device, OpenAPI.
+**Selesai (Messaging MVP):** kirim/terima teks, queue/worker, inbox/messages UI — lihat `docs/feat/04-MESSAGING.md` dan `docs/feat/07-QUEUE.md`
+
+**Follow-up (belum ada file plan):** reconnect otomatis penuh, limit device, OpenAPI, media, webhook.

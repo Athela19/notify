@@ -3,11 +3,12 @@ package main
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"notifwa/internal/platform/app"
 	"notifwa/internal/platform/config"
 	"notifwa/internal/platform/db"
+	"notifwa/internal/platform/realtime"
+	"notifwa/internal/queue"
 )
 
 func main() {
@@ -21,21 +22,8 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}
 	defer pool.Close()
 
-	log.Info("worker ready")
-	tick := time.NewTicker(30 * time.Second)
-	defer tick.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			log.Info("worker draining")
-			return nil
-		case <-tick.C:
-			pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			if err := pool.Ping(pingCtx); err != nil {
-				log.Warn("db ping failed", "error", err)
-			}
-			cancel()
-		}
+	if err := realtime.Ensure(ctx, pool); err != nil {
+		return err
 	}
+	return queue.NewWorker(pool, log).Run(ctx)
 }

@@ -16,6 +16,10 @@ func (e *Engine) onClientEvent(deviceID string, evt any) {
 		e.handleStreamReplaced(deviceID)
 	case *events.Disconnected:
 		e.handleDisconnected(deviceID)
+	case *events.Message:
+		e.handleMessage(deviceID, v)
+	case *events.Receipt:
+		e.handleReceipt(deviceID, v)
 	}
 }
 
@@ -36,6 +40,7 @@ func (e *Engine) purgeSession(ctx context.Context, deviceID string) {
 
 func (e *Engine) handleLoggedOut(deviceID string) {
 	ctx := context.Background()
+	e.clearFails(deviceID)
 	e.log.Info("whatsapp logged out", "device_id", deviceID)
 	e.purgeSession(ctx, deviceID)
 	if err := setLoggedOut(ctx, e.pool, deviceID); err != nil {
@@ -86,17 +91,8 @@ func (e *Engine) handleDisconnected(deviceID string) {
 	if e.clients.IsClosing(deviceID) {
 		return
 	}
-	ctx := context.Background()
-	changed, err := setDisconnectedIfConnected(ctx, e.pool, deviceID)
-	if err != nil {
-		e.log.Error("set disconnected failed", "device_id", deviceID, "error", err)
-		return
-	}
-	if !changed {
-		return
-	}
-	e.log.Info("whatsapp disconnected", "device_id", deviceID)
-	publishStatus(ctx, e.pool, deviceID, "disconnected")
+	// Transient socket drops are common; keep DB status and let keepAlive reconnect.
+	e.log.Info("whatsapp socket dropped", "device_id", deviceID)
 }
 
 func (e *Engine) keepAlive(ctx context.Context, d Dev) {
@@ -106,9 +102,11 @@ func (e *Engine) keepAlive(ctx context.Context, d Dev) {
 	cli, err := e.clients.Ensure(ctx, d.ID)
 	if err != nil {
 		e.log.Error("ensure client failed", "device_id", d.ID, "error", err)
+		e.markDead(ctx, d.ID, "ensure failed")
 		return
 	}
 	if cli.IsConnected() {
+		e.clearFails(d.ID)
 		return
 	}
 	if !cli.IsLoggedIn() {
@@ -116,16 +114,42 @@ func (e *Engine) keepAlive(ctx context.Context, d Dev) {
 		return
 	}
 	if err := cli.Connect(); err != nil {
-		e.log.Error("reconnect failed", "device_id", d.ID, "error", err)
-		changed, setErr := setDisconnectedIfConnected(ctx, e.pool, d.ID)
-		if setErr != nil {
-			e.log.Error("set disconnected failed", "device_id", d.ID, "error", setErr)
-			return
+		e.log.Warn("reconnect failed", "device_id", d.ID, "error", err)
+		if e.bumpFails(d.ID) >= 3 {
+			e.markDead(ctx, d.ID, "reconnect exhausted")
 		}
-		if changed {
-			publishStatus(ctx, e.pool, d.ID, "disconnected")
-		}
+		return
 	}
+	e.clearFails(d.ID)
+	e.log.Info("whatsapp reconnected", "device_id", d.ID)
+}
+
+func (e *Engine) bumpFails(deviceID string) int {
+	e.failMu.Lock()
+	defer e.failMu.Unlock()
+	e.fails[deviceID]++
+	return e.fails[deviceID]
+}
+
+func (e *Engine) clearFails(deviceID string) {
+	e.failMu.Lock()
+	delete(e.fails, deviceID)
+	e.failMu.Unlock()
+}
+
+func (e *Engine) markDead(ctx context.Context, deviceID, reason string) {
+	e.clearFails(deviceID)
+	changed, err := setDisconnectedIfConnected(ctx, e.pool, deviceID)
+	if err != nil {
+		e.log.Error("set disconnected failed", "device_id", deviceID, "error", err)
+		return
+	}
+	if !changed {
+		return
+	}
+	e.log.Info("device marked disconnected", "device_id", deviceID, "reason", reason)
+	publishStatus(ctx, e.pool, deviceID, "disconnected")
+	e.clients.Drop(deviceID)
 }
 
 func (e *Engine) hasPhone(ctx context.Context, deviceID string) bool {
@@ -177,6 +201,10 @@ func (e *Engine) processCommands(ctx context.Context) {
 			continue
 		}
 		e.cmdCursor = id
+		if cmd, ok := parseSendCmd(payload); ok {
+			e.handleSend(ctx, deviceID, cmd)
+			continue
+		}
 		switch payload {
 		case "disconnect", "deactivate":
 			e.clients.Drop(deviceID)

@@ -12,7 +12,7 @@
 
 **Dokumen terkait:** [PRD](./PRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md)
 
-> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks MVP (enqueue + worker + engine send/inbound/receipt + Inbox/Messages UI) sudah berjalan. Binary `dispatcher` masih placeholder; Webhook, API Key, media, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
+> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks MVP (enqueue + worker + engine send/inbound/receipt + Messages chat + Broadcast) sudah berjalan. Binary `dispatcher` masih placeholder; Webhook, API Key, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
 
 ---
 
@@ -229,6 +229,11 @@ Versioning: versi mayor pada path (`/v1`). Breaking change hanya pada versi baru
 | GET | `/messages` | Riwayat pesan (cursor pagination) |
 | GET | `/messages/:id` | Detail pesan + riwayat status |
 | POST | `/messages/:id/resend` | Kirim ulang pesan `failed` (membuat pesan baru yang merujuk yang lama) |
+| GET | `/broadcasts` | List broadcast (page) |
+| POST | `/broadcasts` | Buat broadcast + enqueue (`202`) |
+| GET | `/broadcasts/:id` | Detail + counter |
+| GET | `/broadcasts/:id/recipients` | Penerima broadcast |
+| POST | `/broadcasts/:id/cancel` | Batalkan sisa antrean |
 | GET | `/conversations` | Daftar percakapan |
 | GET | `/conversations/:id/messages` | Pesan dalam percakapan |
 | POST | `/conversations/:id/messages` | Balas percakapan |
@@ -836,7 +841,8 @@ Integration test WhatsApp memakai akun uji terpisah; test yang memerlukan protok
 - [ ] Pesan masuk 1:1 diterima, dideduplikasi, disimpan.
 - [ ] Status bergerak sesuai receipt dan tidak pernah mundur.
 - [ ] Riwayat dapat difilter dan dipaginasi cursor.
-- [ ] Inbox menampilkan percakapan, unread count, dan dapat membalas.
+- [x] Messages (chat) menampilkan percakapan, unread count, dan dapat membalas.
+- [x] Broadcast multi-penerima dengan progress dan cancel.
 - [ ] Request ulang dengan key sama tidak membuat pesan ganda; payload berbeda ditolak.
 
 **API Key**

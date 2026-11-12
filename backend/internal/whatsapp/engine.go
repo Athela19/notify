@@ -87,6 +87,7 @@ func (e *Engine) Close() error {
 		delete(e.pairing, id)
 	}
 	e.pairMu.Unlock()
+	// Drop marks clients closing first so Disconnected events stay non-terminal.
 	e.clients.Close()
 	return e.store.Close()
 }
@@ -149,11 +150,14 @@ func (e *Engine) step(ctx context.Context) error {
 		}
 	}
 
-	claimed, ok, err := e.lease.Claim(ctx, e.opts.SmokeIDs)
-	if err != nil {
-		return err
-	}
-	if ok {
+	for i := 0; i < 20; i++ {
+		claimed, ok, err := e.lease.Claim(ctx, e.opts.SmokeIDs)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			break
+		}
 		e.log.Info("lease claimed", "device_id", claimed.ID, "status", claimed.Status)
 		held = append(held, claimed)
 		switch claimed.Status {

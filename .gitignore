@@ -26,6 +26,7 @@ pnpm-debug.log*
 *.log
 *.tmp
 tmp/
+/backend/data/
 
 # IDE & OS
 .vscode/

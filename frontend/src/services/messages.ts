@@ -36,14 +36,37 @@ function qs(params: Record<string, string | number | undefined>): string {
 }
 
 export const messagesApi = {
-  send: (input: SendMessageInput) =>
-    apiRequest<{ message: Message }>('/messages', {
+  send: (input: SendMessageInput) => {
+    const headers = input.idempotency_key
+      ? { 'Idempotency-Key': input.idempotency_key }
+      : undefined
+    if (input.file) {
+      const form = new FormData()
+      form.set('device_id', input.device_id)
+      form.set('to', input.to)
+      form.set('text', input.text ?? '')
+      if (input.client_reference) {
+        form.set('client_reference', input.client_reference)
+      }
+      form.set('file', input.file)
+      return apiRequest<{ message: Message }>('/messages', {
+        method: 'POST',
+        formData: form,
+        headers,
+      })
+    }
+    return apiRequest<{ message: Message }>('/messages', {
       method: 'POST',
-      body: input,
-      headers: input.idempotency_key
-        ? { 'Idempotency-Key': input.idempotency_key }
-        : undefined,
-    }),
+      body: {
+        device_id: input.device_id,
+        to: input.to,
+        text: input.text,
+        client_reference: input.client_reference,
+        idempotency_key: input.idempotency_key,
+      },
+      headers,
+    })
+  },
   list: (params: MessageListParams = {}) =>
     apiRequestWithMeta<{ messages: Message[] }, CursorMeta>(`/messages${qs(params)}`),
   get: (id: string) =>

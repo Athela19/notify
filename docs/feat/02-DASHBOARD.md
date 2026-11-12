@@ -27,7 +27,7 @@ Device connected/disconnected, message sent/received/failed.
 
 ## Kebutuhan UI
 
-- Navigasi utama: Overview, Devices, Inbox, Messages, API Keys, Webhooks, API Documentation, Settings, Admin (Super Admin).
+- Navigasi utama: Overview, Devices, Messages, Broadcast, API Keys, Webhooks, API Documentation, Settings, Admin (Super Admin).
 - Overview: kartu statistik, grafik periode, recent activities, indikator kuota harian.
 - Setiap halaman menangani loading (skeleton), empty state (dengan ajakan tindakan), error state (dengan retry), dan kondisi tanpa device terhubung.
 - Light/dark mode (P1).

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search, Smartphone, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Plus, Search, Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import ConfirmActionDialog from '../components/devices/ConfirmActionDialog.tsx'
 import DeleteDeviceDialog from '../components/devices/DeleteDeviceDialog.tsx'
@@ -47,7 +47,36 @@ const statusOptions: DeviceStatus[] = [
 ]
 
 const gridCols =
-  'grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,1.1fr)_5.5rem] gap-3'
+  'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,0.85fr)_minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3'
+
+function CopyID({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      title="Salin device id"
+      aria-label="Salin device id"
+      onClick={async (event) => {
+        event.stopPropagation()
+        try {
+          await navigator.clipboard.writeText(id)
+          setCopied(true)
+          window.setTimeout(() => setCopied(false), 1200)
+        } catch {
+          /* ignore */
+        }
+      }}
+      className="inline-flex max-w-full items-center gap-1 rounded px-1 py-0.5 font-mono text-[11px] text-neutral-500 transition duration-hover hover:bg-neutral-100 hover:text-neutral-800"
+    >
+      <span className="truncate">{id}</span>
+      {copied ? (
+        <Check className="h-3 w-3 shrink-0 text-success" strokeWidth={2} aria-hidden="true" />
+      ) : (
+        <Copy className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      )}
+    </button>
+  )
+}
 
 const PER_PAGE = 10
 
@@ -224,7 +253,7 @@ export default function Devices() {
         <h1 className="shrink-0 text-[28px] font-bold leading-9 text-neutral-900">Devices</h1>
 
         <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center lg:max-w-3xl lg:justify-end">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <label className="relative block min-w-0 flex-1">
               <span className="sr-only">Cari device</span>
               <Search
@@ -241,7 +270,7 @@ export default function Devices() {
               />
             </label>
 
-            <label className="relative block w-full shrink-0 sm:w-52">
+            <label className="relative block w-full shrink-0 sm:w-48">
               <span className="sr-only">Filter status</span>
               <select
                 value={statusFilter}
@@ -250,7 +279,7 @@ export default function Devices() {
                   setPage(1)
                 }}
                 className={cn(
-                  'h-10 w-full cursor-pointer appearance-none truncate rounded-md border border-neutral-200 bg-white py-2 pl-3 pr-9 text-sm text-neutral-900 transition duration-hover',
+                  'h-10 w-full cursor-pointer appearance-none rounded-md border border-neutral-200 bg-white py-2 pl-3 pr-9 text-center text-sm text-neutral-900 transition duration-hover',
                   'hover:border-neutral-300 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100',
                 )}
               >
@@ -262,23 +291,11 @@ export default function Devices() {
                 ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
                 strokeWidth={1.75}
                 aria-hidden="true"
               />
             </label>
-
-            {hasActiveFilter && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={clearFilters}
-                className="shrink-0 px-2"
-                aria-label="Reset filter"
-              >
-                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </Button>
-            )}
           </div>
 
           <Button onClick={onAdd} className="shrink-0">
@@ -325,6 +342,7 @@ export default function Devices() {
               role="row"
             >
               <span role="columnheader">Nama</span>
+              <span role="columnheader">Device ID</span>
               <span role="columnheader">Nomor</span>
               <span role="columnheader">Status</span>
               <span role="columnheader">Terakhir terhubung</span>
@@ -346,6 +364,9 @@ export default function Devices() {
                 >
                   <span className="truncate font-medium text-neutral-900" role="cell">
                     {device.name}
+                  </span>
+                  <span className="min-w-0" role="cell">
+                    <CopyID id={device.id} />
                   </span>
                   <span className="truncate text-neutral-600" role="cell">
                     {device.phone_number ?? '—'}
@@ -374,6 +395,9 @@ export default function Devices() {
                   <div className="min-w-0">
                     <p className="font-semibold text-neutral-900">{device.name}</p>
                     <p className="mt-0.5 text-[13px] text-neutral-500">{device.phone_number ?? '—'}</p>
+                    <div className="mt-1">
+                      <CopyID id={device.id} />
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge tone={statusTone(device.status)}>{statusLabel[device.status]}</Badge>

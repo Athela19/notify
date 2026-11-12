@@ -15,7 +15,7 @@ export type Message = {
   conversation_id: string
   direction: 'inbound' | 'outbound'
   type: string
-  content: { text?: string; note?: string }
+  content: { text?: string; note?: string; media_name?: string }
   status: MessageStatus
   provider_message_id?: string | null
   client_reference?: string | null
@@ -26,6 +26,8 @@ export type Message = {
   sent_at?: string | null
   delivered_at?: string | null
   read_at?: string | null
+  to?: string | null
+  device_name?: string | null
 }
 
 export type StatusEvent = {
@@ -62,4 +64,5 @@ export type SendMessageInput = {
   text: string
   client_reference?: string
   idempotency_key?: string
+  file?: File | null
 }

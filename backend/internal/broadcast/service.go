@@ -1,0 +1,289 @@
+package broadcast
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"notifwa/internal/auth"
+	"notifwa/internal/messaging"
+)
+
+type Service struct {
+	repo *Repo
+	pool *pgxpool.Pool
+	msg  *messaging.Service
+}
+
+func New(pool *pgxpool.Pool, msg *messaging.Service) *Service {
+	return &Service{repo: NewRepo(pool), pool: pool, msg: msg}
+}
+
+func requireVerified(user auth.User) error {
+	if user.EmailVerifiedAt == nil {
+		return ErrEmailNotVerified
+	}
+	return nil
+}
+
+func validUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i, c := range s {
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant, in CreateInput) (Broadcast, error) {
+	if err := requireVerified(user); err != nil {
+		return Broadcast{}, err
+	}
+	if !validUUID(in.DeviceID) {
+		return Broadcast{}, ErrNotFound
+	}
+
+	raw := dedupePreserve(in.Recipients)
+	if len(raw) == 0 {
+		return Broadcast{}, ErrNoRecipients
+	}
+	if len(raw) > maxRecipients {
+		return Broadcast{}, ErrTooManyRecipients
+	}
+
+	text := strings.TrimSpace(in.Text)
+	hasMedia := strings.TrimSpace(in.MediaPath) != ""
+	if !hasMedia && text == "" {
+		return Broadcast{}, invalid("text", "Pesan tidak boleh kosong.")
+	}
+	if len([]rune(text)) > 4096 {
+		return Broadcast{}, invalid("text", "Pesan terlalu panjang.")
+	}
+
+	status, country, err := s.msg.DeviceCountry(ctx, tenant.ID, in.DeviceID)
+	if err != nil {
+		return Broadcast{}, ErrNotFound
+	}
+	if status != "connected" {
+		return Broadcast{}, ErrDeviceNotConnected
+	}
+
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		name = "Broadcast " + time.Now().Format("02 Jan 15:04")
+	}
+
+	msgType := "text"
+	content := map[string]string{"text": text}
+	if hasMedia {
+		msgType = mediaTypeFromMIME(in.MediaMIME)
+		content["media_path"] = in.MediaPath
+		content["media_mime"] = in.MediaMIME
+		content["media_name"] = in.MediaName
+	}
+	contentJSON, _ := json.Marshal(content)
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	defer tx.Rollback(ctx)
+
+	b, err := s.repo.Insert(ctx, tx, Broadcast{
+		TenantID: tenant.ID,
+		DeviceID: in.DeviceID,
+		Name:     name,
+		Type:     msgType,
+		Content:  contentJSON,
+		Status:   "queued",
+	})
+	if err != nil {
+		return Broadcast{}, err
+	}
+
+	queued, sent, failed, skipped := 0, 0, 0, 0
+	seenPhone := map[string]struct{}{}
+
+	for _, rawPhone := range raw {
+		phone, nerr := messaging.NormalizePhone(rawPhone, country)
+		if nerr != nil {
+			code := "INVALID_PHONE"
+			reason := "Nomor tidak valid."
+			_, _ = s.repo.InsertRecipient(ctx, tx, Recipient{
+				BroadcastID:   b.ID,
+				TenantID:      tenant.ID,
+				PhoneNumber:   strings.TrimSpace(rawPhone),
+				Status:        "skipped",
+				FailureCode:   &code,
+				FailureReason: &reason,
+			})
+			skipped++
+			continue
+		}
+		if _, ok := seenPhone[phone]; ok {
+			continue
+		}
+		seenPhone[phone] = struct{}{}
+
+		msg, eerr := s.msg.EnqueueInTx(ctx, tx, tenant.ID, country, messaging.SendInput{
+			DeviceID:  in.DeviceID,
+			To:        phone,
+			Text:      text,
+			MediaPath: in.MediaPath,
+			MediaMIME: in.MediaMIME,
+			MediaName: in.MediaName,
+			MsgType:   msgType,
+		})
+		if eerr != nil {
+			if errors.Is(eerr, messaging.ErrQueueLimit) {
+				return Broadcast{}, ErrQueueLimit
+			}
+			code := "ENQUEUE_FAILED"
+			reason := "Gagal memasukkan ke antrean."
+			_, _ = s.repo.InsertRecipient(ctx, tx, Recipient{
+				BroadcastID:   b.ID,
+				TenantID:      tenant.ID,
+				PhoneNumber:   phone,
+				Status:        "skipped",
+				FailureCode:   &code,
+				FailureReason: &reason,
+			})
+			skipped++
+			continue
+		}
+		mid := msg.ID
+		_, err = s.repo.InsertRecipient(ctx, tx, Recipient{
+			BroadcastID: b.ID,
+			TenantID:    tenant.ID,
+			PhoneNumber: phone,
+			MessageID:   &mid,
+			Status:      "queued",
+		})
+		if err != nil {
+			return Broadcast{}, err
+		}
+		queued++
+	}
+
+	total := queued + skipped
+	bStatus := "queued"
+	if queued == 0 {
+		if skipped > 0 {
+			bStatus = "failed"
+		} else {
+			return Broadcast{}, ErrNoRecipients
+		}
+	}
+	if err := s.repo.UpdateCounts(ctx, tx, b.ID, total, queued, sent, failed, skipped, bStatus); err != nil {
+		return Broadcast{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Broadcast{}, err
+	}
+	return s.repo.Get(ctx, tenant.ID, b.ID)
+}
+
+func mediaTypeFromMIME(mime string) string {
+	mime = strings.ToLower(mime)
+	switch {
+	case strings.HasPrefix(mime, "image/"):
+		return "image"
+	case strings.HasPrefix(mime, "video/"):
+		return "video"
+	case strings.HasPrefix(mime, "audio/"):
+		return "audio"
+	default:
+		return "document"
+	}
+}
+
+func (s *Service) List(ctx context.Context, user auth.User, tenantID string, f ListFilter) ([]Broadcast, ListMeta, error) {
+	if err := requireVerified(user); err != nil {
+		return nil, ListMeta{}, err
+	}
+	if f.Page < 1 {
+		f.Page = 1
+	}
+	if f.PerPage < 1 || f.PerPage > 50 {
+		f.PerPage = 10
+	}
+	total, err := s.repo.Count(ctx, tenantID, f)
+	if err != nil {
+		return nil, ListMeta{}, err
+	}
+	items, err := s.repo.List(ctx, tenantID, f)
+	if err != nil {
+		return nil, ListMeta{}, err
+	}
+	pages := total / f.PerPage
+	if total%f.PerPage != 0 {
+		pages++
+	}
+	if pages == 0 {
+		pages = 1
+	}
+	return items, ListMeta{Page: f.Page, PerPage: f.PerPage, Total: total, TotalPages: pages}, nil
+}
+
+func (s *Service) Get(ctx context.Context, user auth.User, tenantID, id string) (Broadcast, error) {
+	if err := requireVerified(user); err != nil {
+		return Broadcast{}, err
+	}
+	if !validUUID(id) {
+		return Broadcast{}, ErrNotFound
+	}
+	return s.repo.Get(ctx, tenantID, id)
+}
+
+func (s *Service) Recipients(ctx context.Context, user auth.User, tenantID, id string, page, perPage int) ([]Recipient, error) {
+	if err := requireVerified(user); err != nil {
+		return nil, err
+	}
+	if !validUUID(id) {
+		return nil, ErrNotFound
+	}
+	if _, err := s.repo.Get(ctx, tenantID, id); err != nil {
+		return nil, err
+	}
+	if page < 1 {
+		page = 1
+	}
+	if perPage < 1 || perPage > 100 {
+		perPage = 50
+	}
+	return s.repo.ListRecipients(ctx, tenantID, id, perPage, (page-1)*perPage)
+}
+
+func (s *Service) Cancel(ctx context.Context, user auth.User, tenantID, id string) (Broadcast, error) {
+	if err := requireVerified(user); err != nil {
+		return Broadcast{}, err
+	}
+	if !validUUID(id) {
+		return Broadcast{}, ErrNotFound
+	}
+	b, err := s.repo.Get(ctx, tenantID, id)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	if b.Status != "queued" && b.Status != "running" {
+		return Broadcast{}, ErrInvalidState
+	}
+	if _, err := s.repo.CancelOpen(ctx, tenantID, id); err != nil {
+		return Broadcast{}, err
+	}
+	return s.repo.Get(ctx, tenantID, id)
+}

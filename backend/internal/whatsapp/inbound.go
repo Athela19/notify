@@ -13,12 +13,16 @@ func (e *Engine) handleMessage(deviceID string, evt *events.Message) {
 	if evt == nil {
 		return
 	}
+	evt = evt.UnwrapRaw()
 	info := evt.Info
 	chat := info.Chat
 	if chat.Server != types.DefaultUserServer && chat.Server != types.LegacyUserServer && chat.Server != types.HiddenUserServer {
 		return
 	}
 	if chat.User == "status" || chat.Server == types.NewsletterServer || chat.Server == types.BroadcastServer {
+		return
+	}
+	if skipInbound(evt) {
 		return
 	}
 
@@ -48,6 +52,9 @@ func (e *Engine) handleMessage(deviceID string, evt *events.Message) {
 	}
 
 	msgType, content := extractContent(evt)
+	if msgType == "" {
+		return
+	}
 	_ = e.msg.SaveInbound(ctx, tenantID, deviceID, jid, phone, lid, name, string(info.ID), msgType, content, info.IsFromMe, info.Timestamp.UTC())
 }
 
@@ -76,10 +83,26 @@ func (e *Engine) handleReceipt(deviceID string, evt *events.Receipt) {
 	}
 }
 
+func skipInbound(evt *events.Message) bool {
+	msg := evt.Message
+	if msg == nil {
+		return true
+	}
+	switch {
+	case msg.GetProtocolMessage() != nil,
+		msg.GetReactionMessage() != nil,
+		msg.GetSenderKeyDistributionMessage() != nil,
+		msg.GetKeepInChatMessage() != nil,
+		msg.GetStickerSyncRmrMessage() != nil:
+		return true
+	}
+	return false
+}
+
 func extractContent(evt *events.Message) (string, json.RawMessage) {
 	msg := evt.Message
 	if msg == nil {
-		return "unsupported", json.RawMessage(`{}`)
+		return "", nil
 	}
 	if t := msg.GetConversation(); t != "" {
 		b, _ := json.Marshal(map[string]string{"text": t})
@@ -89,19 +112,29 @@ func extractContent(evt *events.Message) (string, json.RawMessage) {
 		b, _ := json.Marshal(map[string]string{"text": ext.GetText()})
 		return "text", b
 	}
-	kind := "unsupported"
 	switch {
 	case msg.GetImageMessage() != nil:
-		kind = "image"
+		caption := msg.GetImageMessage().GetCaption()
+		b, _ := json.Marshal(map[string]string{"note": "image", "text": caption})
+		return "image", b
 	case msg.GetDocumentMessage() != nil:
-		kind = "document"
+		caption := msg.GetDocumentMessage().GetCaption()
+		b, _ := json.Marshal(map[string]string{"note": "document", "text": caption})
+		return "document", b
 	case msg.GetVideoMessage() != nil:
-		kind = "video"
+		caption := msg.GetVideoMessage().GetCaption()
+		b, _ := json.Marshal(map[string]string{"note": "video", "text": caption})
+		return "video", b
 	case msg.GetAudioMessage() != nil:
-		kind = "audio"
+		b, _ := json.Marshal(map[string]string{"note": "audio"})
+		return "audio", b
 	case msg.GetLocationMessage() != nil || msg.GetLiveLocationMessage() != nil:
-		kind = "location"
+		b, _ := json.Marshal(map[string]string{"note": "location"})
+		return "location", b
+	case msg.GetStickerMessage() != nil:
+		b, _ := json.Marshal(map[string]string{"note": "sticker"})
+		return "unsupported", b
+	default:
+		return "", nil
 	}
-	b, _ := json.Marshal(map[string]string{"note": kind})
-	return kind, b
 }

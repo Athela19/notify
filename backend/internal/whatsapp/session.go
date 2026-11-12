@@ -16,6 +16,8 @@ func (e *Engine) onClientEvent(deviceID string, evt any) {
 		e.handleStreamReplaced(deviceID)
 	case *events.Disconnected:
 		e.handleDisconnected(deviceID)
+	case *events.Connected:
+		e.clearFails(deviceID)
 	case *events.Message:
 		e.handleMessage(deviceID, v)
 	case *events.Receipt:
@@ -102,7 +104,9 @@ func (e *Engine) keepAlive(ctx context.Context, d Dev) {
 	cli, err := e.clients.Ensure(ctx, d.ID)
 	if err != nil {
 		e.log.Error("ensure client failed", "device_id", d.ID, "error", err)
-		e.markDead(ctx, d.ID, "ensure failed")
+		if e.bumpFails(d.ID) >= 10 {
+			e.markDead(ctx, d.ID, "ensure failed")
+		}
 		return
 	}
 	if cli.IsConnected() {
@@ -115,7 +119,7 @@ func (e *Engine) keepAlive(ctx context.Context, d Dev) {
 	}
 	if err := cli.Connect(); err != nil {
 		e.log.Warn("reconnect failed", "device_id", d.ID, "error", err)
-		if e.bumpFails(d.ID) >= 3 {
+		if e.bumpFails(d.ID) >= 10 {
 			e.markDead(ctx, d.ID, "reconnect exhausted")
 		}
 		return

@@ -1,7 +1,7 @@
 import {
-  Inbox,
   KeyRound,
   LayoutDashboard,
+  Megaphone,
   MessageSquare,
   PanelLeftClose,
   Settings,
@@ -26,8 +26,8 @@ const sections: { label: string; items: NavItem[] }[] = [
     items: [
       { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
       { to: '/devices', label: 'Devices', icon: Smartphone },
-      { to: '/inbox', label: 'Inbox', icon: Inbox },
       { to: '/messages', label: 'Messages', icon: MessageSquare },
+      { to: '/broadcast', label: 'Broadcast', icon: Megaphone },
     ],
   },
   {

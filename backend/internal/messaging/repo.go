@@ -67,36 +67,36 @@ func (r *Repo) ListMessages(ctx context.Context, tenantID string, f ListFilter) 
 		limit = 50
 	}
 	args := []any{tenantID}
-	where := []string{"tenant_id = $1::uuid"}
+	where := []string{"m.tenant_id = $1::uuid"}
 	n := 2
 	if f.DeviceID != "" {
-		where = append(where, fmt.Sprintf("device_id = $%d::uuid", n))
+		where = append(where, fmt.Sprintf("m.device_id = $%d::uuid", n))
 		args = append(args, f.DeviceID)
 		n++
 	}
 	if f.ContactID != "" {
-		where = append(where, fmt.Sprintf(`conversation_id IN (
+		where = append(where, fmt.Sprintf(`m.conversation_id IN (
 			SELECT id FROM conversations WHERE tenant_id = $1::uuid AND contact_id = $%d::uuid)`, n))
 		args = append(args, f.ContactID)
 		n++
 	}
 	if f.Direction != "" {
-		where = append(where, fmt.Sprintf("direction = $%d", n))
+		where = append(where, fmt.Sprintf("m.direction = $%d", n))
 		args = append(args, f.Direction)
 		n++
 	}
 	if f.Status != "" {
-		where = append(where, fmt.Sprintf("status = $%d", n))
+		where = append(where, fmt.Sprintf("m.status = $%d", n))
 		args = append(args, f.Status)
 		n++
 	}
 	if f.From != nil {
-		where = append(where, fmt.Sprintf("created_at >= $%d", n))
+		where = append(where, fmt.Sprintf("m.created_at >= $%d", n))
 		args = append(args, *f.From)
 		n++
 	}
 	if f.To != nil {
-		where = append(where, fmt.Sprintf("created_at <= $%d", n))
+		where = append(where, fmt.Sprintf("m.created_at <= $%d", n))
 		args = append(args, *f.To)
 		n++
 	}
@@ -105,18 +105,22 @@ func (r *Repo) ListMessages(ctx context.Context, tenantID string, f ListFilter) 
 		if err != nil {
 			return nil, nil, invalid("cursor", "Cursor tidak valid.")
 		}
-		where = append(where, fmt.Sprintf("(created_at, id) < ($%d, $%d::uuid)", n, n+1))
+		where = append(where, fmt.Sprintf("(m.created_at, m.id) < ($%d, $%d::uuid)", n, n+1))
 		args = append(args, at, id)
 		n += 2
 	}
 	args = append(args, limit+1)
 	q := `
-		SELECT id::text, tenant_id::text, device_id::text, conversation_id::text,
-			direction, type, content, status, provider_message_id, client_reference, source,
-			failure_code, failure_reason, created_at, sent_at, delivered_at, read_at
-		FROM messages
+		SELECT m.id::text, m.tenant_id::text, m.device_id::text, m.conversation_id::text,
+			m.direction, m.type, m.content, m.status, m.provider_message_id, m.client_reference, m.source,
+			m.failure_code, m.failure_reason, m.created_at, m.sent_at, m.delivered_at, m.read_at,
+			ct.phone_number, d.name
+		FROM messages m
+		JOIN conversations c ON c.id = m.conversation_id AND c.tenant_id = m.tenant_id
+		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = m.tenant_id
+		JOIN devices d ON d.id = m.device_id AND d.tenant_id = m.tenant_id
 		WHERE ` + strings.Join(where, " AND ") + `
-		ORDER BY created_at DESC, id DESC
+		ORDER BY m.created_at DESC, m.id DESC
 		LIMIT $` + fmt.Sprint(n)
 	rows, err := r.pool.Query(ctx, q, args...)
 	if err != nil {
@@ -129,7 +133,7 @@ func (r *Repo) ListMessages(ctx context.Context, tenantID string, f ListFilter) 
 		if err := rows.Scan(
 			&m.ID, &m.TenantID, &m.DeviceID, &m.ConversationID, &m.Direction, &m.Type, &m.Content, &m.Status,
 			&m.ProviderMessageID, &m.ClientReference, &m.Source, &m.FailureCode, &m.FailureReason,
-			&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt,
+			&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt, &m.To, &m.DeviceName,
 		); err != nil {
 			return nil, nil, err
 		}

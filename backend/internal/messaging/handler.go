@@ -40,21 +40,45 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var body sendBody
-	if !h.decode(w, r, &body) {
-		return
+	in := SendInput{IdempotencyKey: strings.TrimSpace(r.Header.Get("Idempotency-Key"))}
+	ct := r.Header.Get("Content-Type")
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		r.Body = http.MaxBytesReader(w, r.Body, maxMediaBytes+1<<20)
+		if err := r.ParseMultipartForm(maxMediaBytes + 1<<20); err != nil {
+			h.fail(w, r, invalid("file", "File terlalu besar atau tidak valid."))
+			return
+		}
+		in.DeviceID = strings.TrimSpace(r.FormValue("device_id"))
+		in.To = strings.TrimSpace(r.FormValue("to"))
+		in.Text = r.FormValue("text")
+		in.ClientReference = strings.TrimSpace(r.FormValue("client_reference"))
+		if in.IdempotencyKey == "" {
+			in.IdempotencyKey = strings.TrimSpace(r.FormValue("idempotency_key"))
+		}
+		if _, fh, err := r.FormFile("file"); err == nil && fh != nil {
+			path, mime, name, saveErr := SaveUpload(tenant.ID, fh)
+			if saveErr != nil {
+				h.fail(w, r, saveErr)
+				return
+			}
+			in.MediaPath = path
+			in.MediaMIME = mime
+			in.MediaName = name
+		}
+	} else {
+		var body sendBody
+		if !h.decode(w, r, &body) {
+			return
+		}
+		in.DeviceID = body.DeviceID
+		in.To = body.To
+		in.Text = body.Text
+		in.ClientReference = body.ClientReference
+		if in.IdempotencyKey == "" {
+			in.IdempotencyKey = strings.TrimSpace(body.IdempotencyKeyBody)
+		}
 	}
-	key := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
-	if key == "" {
-		key = strings.TrimSpace(body.IdempotencyKeyBody)
-	}
-	msg, err := h.svc.Send(r.Context(), user, tenant, SendInput{
-		DeviceID:        body.DeviceID,
-		To:              body.To,
-		Text:            body.Text,
-		ClientReference: body.ClientReference,
-		IdempotencyKey:  key,
-	})
+	msg, err := h.svc.Send(r.Context(), user, tenant, in)
 	if err != nil {
 		h.fail(w, r, err)
 		return

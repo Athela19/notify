@@ -1,539 +1,332 @@
-# WANOT — DESIGN SYSTEM
+# Design System & UI/UX Guidelines
 
-**Product:** Wanot  
-**Document:** Design System & UI Guidelines  
-**Version:** 1.0  
-**Status:** Initial Design Specification  
-**Frontend:** React + Vite + TypeScript  
-**Design Direction:** Modern Corporate SaaS
+## 1. Design Overview
 
----
+### 1.1 Design Philosophy
 
-# 1. Design Philosophy
+The application uses a **Modern Corporate Dashboard** design approach, focusing on simplicity, usability, consistency, and visual clarity.
 
-## 1.1. Overview
+The interface should feel professional without looking overly formal. Every component should have a clear purpose, predictable behavior, and sufficient spacing.
 
-Wanot adalah WhatsApp Notification & Messaging Gateway berbasis SaaS yang memungkinkan pengguna mengelola koneksi WhatsApp, mengirim dan menerima pesan, mengelola API Key, serta mengintegrasikan komunikasi WhatsApp melalui REST API dan Webhook.
+The design must prioritize:
+- Simplicity over unnecessary decoration.
+- Consistency across all application pages.
+- Clear visual hierarchy.
+- Comfortable readability.
+- Efficient navigation and interaction.
+- Responsive layouts across desktop, tablet, and mobile.
 
-Antarmuka Wanot harus memberikan kesan:
+### 1.2 Design Direction
 
-- Professional.
-- Trustworthy.
-- Clean.
-- Minimalist.
-- Consistent.
-- Functional.
-- Enterprise-ready.
+| Attribute | Specification |
+|---|---|
+| Design Style | Modern Corporate |
+| Theme | Light |
+| Primary Color | Blue |
+| Layout | Sidebar Navigation |
+| Content Density | Balanced |
+| Typography | Inter |
+| Border Radius | 10–14px |
+| Visual Effects | Subtle shadows |
+| Background | Light neutral |
+| Component Style | Clean and minimal |
 
-Desain harus mengutamakan kejelasan informasi, kemudahan navigasi, dan efisiensi operasional.
+### 1.3 Design References
 
-## 1.2. Design Direction
+Use the provided dashboard reference as the primary visual direction.
 
-Gunakan pendekatan **Modern Corporate SaaS**.
+Key characteristics:
+- Dark navy sidebar.
+- White content area.
+- Blue as the primary interaction color.
+- Clean statistic cards.
+- Structured task lists.
+- Timeline-based schedule.
+- Minimal icons and subtle borders.
 
-Referensi prinsip desain:
-- Stripe: struktur dashboard, tabel, dan informasi bisnis.
-- Linear: konsistensi komponen dan hierarki visual.
-- Vercel: minimalisme dan tipografi.
-
-Referensi tersebut hanya digunakan sebagai inspirasi prinsip desain, bukan untuk menyalin tampilan secara langsung.
-
-## 1.3. Design Principles
-
-### A. Clarity Over Decoration
-
-Setiap elemen visual harus memiliki fungsi.
-
-Hindari dekorasi yang tidak membantu pengguna memahami informasi atau menyelesaikan pekerjaan.
-
-### B. Consistency
-
-Semua halaman harus menggunakan sistem visual, spacing, typography, dan komponen yang konsisten.
-
-### C. Information Hierarchy
-
-Informasi penting harus mudah ditemukan.
-
-Gunakan:
-- Typography hierarchy.
-- Spacing.
-- Subtle borders.
-- Neutral backgrounds.
-- Consistent alignment.
-
-### D. Functional Simplicity
-
-Setiap interaksi harus sederhana dan dapat diprediksi.
-
-### E. Professional Appearance
-
-Hindari tampilan yang terlalu playful, terlalu colorful, atau menyerupai landing page promosi.
-
-Wanot adalah platform operasional, sehingga desain harus mengutamakan produktivitas.
+Do not reproduce the reference pixel by pixel. Adapt its visual principles into a consistent design system.
 
 ---
 
-# 2. Brand Identity
+## 2. Color System
 
-## 2.1. Brand Name
+Use a restrained color palette. Blue should be the primary interaction color, not a decorative color applied everywhere.
 
-**Wanot**
-
-Nama produk harus ditampilkan secara konsisten dengan penulisan `Wanot`.
-
-## 2.2. Brand Positioning
-
-Wanot merupakan platform komunikasi WhatsApp yang menyediakan integrasi sederhana melalui dashboard dan REST API.
-
-Karakter brand:
-
-- Reliable.
-- Accessible.
-- Professional.
-- Developer-friendly.
-- Efficient.
-
-## 2.3. Logo Guidelines
-
-Logo Wanot harus memiliki desain sederhana dan mudah dikenali.
-
-Rekomendasi:
-- Wordmark menggunakan lowercase `wanot`.
-- Gunakan typography modern dan tegas.
-- Hindari efek gradient.
-- Hindari efek 3D.
-- Hindari shadow pada logo.
-- Sediakan versi horizontal dan icon-only.
-- Pastikan logo tetap terbaca pada ukuran kecil.
-
-Logo tidak boleh menggunakan logo CNT secara langsung.
-
----
-
-# 3. Color System
-
-## 3.1. Color Philosophy
-
-Wanot menggunakan pendekatan Blue Primary dengan neutral-first interface.
-
-Warna biru merupakan identitas utama produk.
-
-Warna kuning dan coral hanya digunakan sebagai aksen pendukung, bukan sebagai warna dominan seluruh interface.
-
-Seluruh penggunaan warna harus menggunakan design tokens.
-
-## 3.2. Brand Colors
+### 2.1 Primary Colors
 
 | Token | Hex | Usage |
 |---|---|---|
-| brand-50 | #EFF6FC | Subtle blue background |
-| brand-100 | #DCEBFA | Hover background |
-| brand-200 | #BBD8F3 | Light border |
-| brand-300 | #8DBBE5 | Secondary emphasis |
-| brand-400 | #5598D0 | Interactive elements |
-| brand-500 | #2972B6 | Primary brand |
-| brand-600 | #225F99 | Primary hover |
-| brand-700 | #1C4D7D | Active state |
-| brand-800 | #173E65 | Strong emphasis |
-| brand-900 | #102D49 | Dark emphasis |
+| Primary | `#2563EB` | Primary buttons, links, active elements |
+| Primary Hover | `#1D4ED8` | Hover state |
+| Primary Light | `#EFF6FF` | Selected backgrounds |
+| Primary Border | `#BFDBFE` | Highlighted borders |
 
-Primary brand color:
-
-`#2972B6`
-
-## 3.3. Accent Colors
+### 2.2 Neutral Colors
 
 | Token | Hex | Usage |
 |---|---|---|
-| accent-yellow | #F0C600 | Small decorative accents |
-| accent-yellow-light | #FFF9DB | Highlight background |
-| accent-coral | #ED6C56 | Secondary accent |
-| accent-coral-light | #FFF0EC | Subtle highlight |
+| Background | `#F7F8FA` | Main application background |
+| Surface | `#FFFFFF` | Cards, dialogs, panels |
+| Sidebar | `#14233F` | Main navigation |
+| Sidebar Hover | `#1E3457` | Navigation hover |
+| Text Primary | `#172033` | Headings and primary content |
+| Text Secondary | `#64748B` | Descriptions and secondary information |
+| Text Muted | `#94A3B8` | Placeholder and disabled text |
+| Border | `#E8ECF2` | Dividers and component borders |
 
-Accent colors tidak boleh menggantikan warna semantic status.
-
-## 3.4. Neutral Colors
+### 2.3 Semantic Colors
 
 | Token | Hex | Usage |
 |---|---|---|
-| neutral-0 | #FFFFFF | Primary surface |
-| neutral-50 | #F8FAFC | Application background |
-| neutral-100 | #F1F5F9 | Secondary surface |
-| neutral-200 | #E2E8F0 | Border |
-| neutral-300 | #CBD5E1 | Strong border |
-| neutral-400 | #94A3B8 | Muted icons |
-| neutral-500 | #64748B | Secondary text |
-| neutral-600 | #475569 | Body text |
-| neutral-700 | #334155 | Heading |
-| neutral-800 | #1E293B | Strong heading |
-| neutral-900 | #0F172A | Primary text |
+| Success | `#16A34A` | Successful actions |
+| Success Light | `#DCFCE7` | Success badges |
+| Warning | `#D97706` | Warnings |
+| Warning Light | `#FEF3C7` | Warning badges |
+| Danger | `#DC2626` | Errors and destructive actions |
+| Danger Light | `#FEE2E2` | Error badges |
+| Info | `#2563EB` | Informational messages |
+| Info Light | `#DBEAFE` | Informational backgrounds |
 
-## 3.5. Semantic Colors
+### 2.4 Color Usage Rules
 
-Semantic colors digunakan untuk menyampaikan kondisi sistem.
-
-| Status | Color | Background |
-|---|---|---|
-| Success | #15803D | #F0FDF4 |
-| Warning | #B45309 | #FFFBEB |
-| Error | #DC2626 | #FEF2F2 |
-| Information | #2563EB | #EFF6FF |
-| Neutral | #64748B | #F1F5F9 |
-
-Penggunaan:
-
-- Success: Connected, Delivered, Active.
-- Warning: Pending, Processing, Reconnecting.
-- Error: Failed, Disconnected, Invalid.
-- Information: Information message, API information.
-- Neutral: Draft, Disabled, Inactive.
-
-Jangan menggunakan warna status hanya sebagai dekorasi.
-
-## 3.6. CSS Color Tokens
-
-```css
-:root {
-  /* Brand */
-  --color-brand-50: #EFF6FC;
-  --color-brand-100: #DCEBFA;
-  --color-brand-200: #BBD8F3;
-  --color-brand-300: #8DBBE5;
-  --color-brand-400: #5598D0;
-  --color-brand-500: #2972B6;
-  --color-brand-600: #225F99;
-  --color-brand-700: #1C4D7D;
-  --color-brand-800: #173E65;
-  --color-brand-900: #102D49;
-
-  /* Accent */
-  --color-accent-yellow: #F0C600;
-  --color-accent-coral: #ED6C56;
-
-  /* Neutral */
-  --color-white: #FFFFFF;
-  --color-background: #F8FAFC;
-  --color-surface: #FFFFFF;
-  --color-surface-secondary: #F1F5F9;
-  --color-border: #E2E8F0;
-  --color-border-strong: #CBD5E1;
-
-  --color-text-primary: #0F172A;
-  --color-text-secondary: #475569;
-  --color-text-muted: #94A3B8;
-
-  /* Semantic */
-  --color-success: #15803D;
-  --color-success-bg: #F0FDF4;
-
-  --color-warning: #B45309;
-  --color-warning-bg: #FFFBEB;
-
-  --color-danger: #DC2626;
-  --color-danger-bg: #FEF2F2;
-
-  --color-info: #2563EB;
-  --color-info-bg: #EFF6FF;
-}
-```
+- Never use gradients as a primary visual treatment.
+- Avoid excessive saturated colors.
+- Use semantic colors consistently.
+- Maintain sufficient contrast between text and background.
+- Do not use color as the only indicator of status.
+- Keep the primary blue reserved for important actions and active navigation.
 
 ---
 
-# 4. Typography
+## 3. Typography
 
-## 4.1. Font Family
-
-Primary font:
-
-**Inter**
+Use **Inter** as the primary typeface.
 
 Fallback:
+`Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
 
-`Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
-
-Gunakan Inter untuk seluruh interface.
-
-## 4.2. Typography Scale
+### 3.1 Typography Scale
 
 | Element | Size | Weight | Line Height |
 |---|---:|---:|---:|
-| Display | 32px | 700 | 40px |
-| H1 | 28px | 700 | 36px |
-| H2 | 22px | 600 | 30px |
-| H3 | 18px | 600 | 26px |
-| H4 | 16px | 600 | 24px |
-| Body Large | 16px | 400 | 24px |
+| Page Heading | 28px | 700 | 36px |
+| Section Heading | 20px | 600 | 28px |
+| Card Heading | 16px | 600 | 24px |
 | Body | 14px | 400 | 22px |
-| Body Small | 13px | 400 | 20px |
-| Caption | 12px | 400 | 18px |
-| Button | 14px | 600 | 20px |
+| Secondary Text | 13px | 400 | 20px |
+| Caption | 12px | 400 | 16px |
+| Button | 14px | 500 | 20px |
+| KPI Value | 30px | 700 | 36px |
 
-## 4.3. Typography Rules
+### 3.2 Typography Rules
 
-- Gunakan ukuran heading secara konsisten.
-- Jangan menggunakan terlalu banyak variasi font size.
-- Hindari penggunaan uppercase berlebihan.
-- Gunakan font weight untuk membangun hierarki.
-- Gunakan tabular numbers untuk statistik dan angka transaksi.
-- Gunakan monospace untuk API Key, identifier, dan code snippets.
-
-Monospace recommendation:
-
-`JetBrains Mono`
+- Use clear heading hierarchy.
+- Avoid using too many font weights.
+- Do not use uppercase for ordinary content.
+- Use consistent text sizes across similar components.
+- Avoid overly small text, especially for important information.
 
 ---
 
-# 5. Layout System
+## 4. Layout Architecture
 
-## 5.1. Main Layout
+### 4.1 Main Application Structure
 
-Wanot menggunakan fixed left sidebar dengan content area di sebelah kanan.
+The application consists of three primary areas:
 
-Struktur:
+1. Sidebar Navigation
+2. Top Header
+3. Main Content Area
 
-```text
-+----------------------------------------------------+
-| Sidebar     | Top Header                          |
-|             +--------------------------------------+
-| Logo        |                                      |
-|             | Page Title                           |
-| Overview    |                                      |
-| Devices     | Main Content                         |
-| Inbox       |                                      |
-| Messages    |                                      |
-| API Keys    |                                      |
-| Webhooks    |                                      |
-|             |                                      |
-| Settings    |                                      |
-|             |                                      |
-| User        |                                      |
-+-------------+--------------------------------------+
-```
+### 4.2 Sidebar Navigation
 
-## 5.2. Sidebar
+The sidebar uses a dark navy background to establish a clear visual separation from the main workspace.
 
-Specification:
+**Specifications:**
 
 | Property | Value |
 |---|---|
-| Width | 248px |
-| Collapsed Width | 72px |
-| Background | #FFFFFF |
-| Border Right | 1px solid #E2E8F0 |
-| Position | Fixed |
-| Height | 100vh |
+| Width | 240px |
+| Background | `#14233F` |
+| Position | Fixed on desktop |
+| Logo Area Height | 76px |
+| Navigation Item Height | 42px |
+| Border Radius | 9px |
+| Horizontal Padding | 16px |
 
-Sidebar contents:
+**Navigation Structure:**
 
-### Brand Section
-- Wanot Logo.
-- Product name.
+- Application Logo
+- Dashboard
+- My Tasks
+- General
+  - Courses
+  - Learners
+  - Calendar
+  - Plans
+- Other
+  - News
+  - Activity Templates
+- Settings (bottom navigation)
 
-### Main Navigation
+**Interaction States:**
 
-1. Overview.
-2. Devices.
-3. Inbox.
-4. Messages.
+- Default: Transparent background.
+- Hover: `#1E3457`.
+- Active: Slightly lighter navy or primary blue.
+- Disabled: Reduced opacity.
 
-### Developer Section
+Navigation requirements:
+- Each item must have a consistent icon.
+- Active navigation must be visually distinguishable.
+- Notification counters should only appear when necessary.
+- Sidebar should support a collapsed state on smaller screens.
 
-5. API Keys.
-6. Webhooks.
-7. API Documentation.
+### 4.3 Top Header
 
-### Footer Section
+The top header provides global application actions.
 
-8. Settings.
-9. User Profile.
-
-Navigation rules:
-
-- Active navigation menggunakan background brand-50.
-- Active text menggunakan brand-600.
-- Active icon menggunakan brand-600.
-- Hover menggunakan neutral-100.
-- Inactive text menggunakan neutral-600.
-
-Sidebar harus mendukung collapsed state.
-
-Pada viewport mobile, sidebar berubah menjadi drawer.
-
-## 5.3. Header
-
-Specification:
+**Specifications:**
 
 | Property | Value |
 |---|---|
-| Height | 64px |
-| Background | #FFFFFF |
-| Border Bottom | 1px solid #E2E8F0 |
-| Padding | 24px |
+| Height | 72px |
+| Background | `#FFFFFF` |
+| Border Bottom | `#E8ECF2` |
+| Horizontal Padding | 32px |
 
-Header contents:
-- Sidebar toggle.
-- Breadcrumb.
-- Notifications.
-- User menu.
+**Components:**
+- Search input.
+- Notification button.
+- User avatar.
+- User dropdown menu.
 
-Jangan menambahkan terlalu banyak elemen di header.
+The header should remain visually lightweight and must not compete with the page heading.
 
-## 5.4. Main Content
+### 4.4 Main Content
+
+**Specifications:**
 
 | Property | Value |
 |---|---|
-| Background | #F8FAFC |
-| Padding Desktop | 32px |
-| Padding Tablet | 24px |
-| Padding Mobile | 16px |
-| Maximum Width | 1440px |
+| Background | `#F7F8FA` |
+| Padding | 32px |
+| Max Width | 1600px |
+| Content Alignment | Left |
+| Section Gap | 24px |
 
-Content harus memiliki hierarki:
+The content area should use a consistent spacing system.
 
-1. Page Header.
-2. Primary Actions.
-3. Main Content.
-4. Secondary Information.
+---
 
-## 5.5. Spacing System
+## 5. Spacing System
 
-Gunakan sistem spacing berbasis kelipatan 4px.
+Use a consistent 4px-based spacing scale.
 
 | Token | Value |
 |---|---:|
-| space-1 | 4px |
-| space-2 | 8px |
-| space-3 | 12px |
-| space-4 | 16px |
-| space-5 | 20px |
-| space-6 | 24px |
-| space-8 | 32px |
-| space-10 | 40px |
-| space-12 | 48px |
-| space-16 | 64px |
+| 1 | 4px |
+| 2 | 8px |
+| 3 | 12px |
+| 4 | 16px |
+| 5 | 20px |
+| 6 | 24px |
+| 8 | 32px |
+| 10 | 40px |
+| 12 | 48px |
+| 16 | 64px |
 
-Jangan menggunakan arbitrary spacing tanpa alasan desain yang jelas.
-
----
-
-# 6. Shape, Border, and Shadow
-
-## 6.1. Border Radius
-
-| Token | Value | Usage |
-|---|---:|---|
-| radius-sm | 4px | Small elements |
-| radius-md | 6px | Inputs and buttons |
-| radius-lg | 8px | Cards |
-| radius-xl | 12px | Dialogs |
-| radius-full | 9999px | Avatars and pills |
-
-Gunakan border radius secara konsisten.
-
-Hindari penggunaan radius yang terlalu besar sehingga interface terlihat playful.
-
-## 6.2. Border
-
-Default border:
-
-`1px solid #E2E8F0`
-
-Border digunakan untuk:
-- Card separation.
-- Table boundaries.
-- Input outlines.
-- Sidebar separation.
-- Dialog boundaries.
-
-## 6.3. Shadow
-
-Gunakan shadow seminimal mungkin.
-
-```css
-:root {
-  --shadow-sm:
-    0 1px 2px rgba(15, 23, 42, 0.05);
-
-  --shadow-md:
-    0 4px 8px rgba(15, 23, 42, 0.06);
-
-  --shadow-lg:
-    0 12px 24px rgba(15, 23, 42, 0.08);
-}
-```
-
-Shadow hanya digunakan pada:
-- Dropdown.
-- Popover.
-- Modal.
-- Floating elements.
-
-Card biasa lebih baik menggunakan border daripada shadow.
+Rules:
+- Use 8px or 16px for common internal component spacing.
+- Use 24px between major sections.
+- Use 32px for main content padding on desktop.
+- Avoid arbitrary spacing values.
 
 ---
 
-# 7. Component Design System
+## 6. Component Design System
 
-Semua halaman harus menggunakan reusable components.
+All pages must reuse consistent components rather than introducing independent visual styles.
 
-## 7.1. Button
+### 6.1 Cards
 
-Variants:
+Cards are the primary containers for dashboard information.
 
-### Primary
-- Background: brand-500.
-- Text: white.
-- Hover: brand-600.
-- Active: brand-700.
+Specifications:
+- Background: `#FFFFFF`
+- Border: `1px solid #E8ECF2`
+- Radius: `12px`
+- Padding: `20px`
+- Shadow: `0 2px 8px rgba(15, 23, 42, 0.04)`
 
-### Secondary
-- Background: neutral-100.
-- Text: neutral-700.
-- Hover: neutral-200.
+Avoid excessive shadows and decorative borders.
 
-### Outline
-- Background: white.
-- Border: neutral-200.
-- Text: neutral-700.
+### 6.2 KPI / Statistic Cards
 
-### Ghost
-- Background: transparent.
-- Text: neutral-600.
-- Hover: neutral-100.
+Used to display important dashboard metrics.
 
-### Destructive
-- Background: danger.
-- Text: white.
+Structure:
+- Icon container.
+- Metric label.
+- Large metric value.
+- Optional supporting information.
+- Optional navigation link.
 
-Sizes:
+Specifications:
+- Minimum height: 140px.
+- Icon container: 48px.
+- Metric value: 30px.
+- Card radius: 12px.
 
-| Size | Height |
-|---|---:|
-| Small | 32px |
-| Medium | 40px |
-| Large | 44px |
+Use subtle icon backgrounds:
+- Blue for meetings.
+- Purple for pending tasks.
+- Green for completed tasks.
+- Neutral or blue for additional metrics.
 
-Button requirements:
-- Memiliki hover state.
-- Memiliki active state.
-- Memiliki disabled state.
-- Mendukung loading state.
-- Mendukung icon.
-- Label harus jelas dan berorientasi pada tindakan.
+Do not assign semantic meaning to colors without a clear reason.
 
-Hindari tombol yang hanya menggunakan ikon tanpa tooltip atau accessible label.
+### 6.3 Buttons
 
-## 7.2. Input
+Button variants:
 
-Default specification:
+**Primary**
+- Background: `#2563EB`
+- Text: `#FFFFFF`
+- Hover: `#1D4ED8`
 
-| Property | Value |
-|---|---|
-| Height | 40px |
-| Border | 1px solid neutral-200 |
-| Radius | 6px |
-| Padding | 12px |
-| Font Size | 14px |
+**Secondary**
+- Background: `#FFFFFF`
+- Text: `#334155`
+- Border: `#E2E8F0`
+
+**Ghost**
+- Transparent background.
+- No visible border.
+- Text: `#475569`.
+
+**Danger**
+- Background: `#DC2626`
+- Text: `#FFFFFF`.
+
+Specifications:
+- Height: 38–40px.
+- Horizontal padding: 14–16px.
+- Radius: 8px.
+- Font size: 14px.
+- Weight: 500.
+
+Every button must have appropriate hover, focus, disabled, and loading states.
+
+### 6.4 Input Fields
+
+Specifications:
+- Height: 40px.
+- Background: `#FFFFFF`.
+- Border: `#E2E8F0`.
+- Radius: 8px.
+- Padding: 12px.
+- Font size: 14px.
 
 States:
 - Default.
@@ -542,121 +335,193 @@ States:
 - Disabled.
 - Read-only.
 
-Focus state menggunakan border brand-500 dan focus ring yang jelas.
+Focus state:
+- Border: `#2563EB`.
+- Visible focus ring.
 
-Setiap input harus memiliki label.
+Labels must be displayed clearly above their respective fields. Do not rely solely on placeholders.
 
-Placeholder tidak boleh menjadi pengganti label.
+### 6.5 Tables
 
-## 7.3. Select
+Tables should prioritize information readability.
 
-Select harus:
-- Memiliki label.
-- Memiliki selected state.
-- Mendukung disabled.
-- Mendukung error.
-- Menampilkan dropdown indicator.
-- Mendukung keyboard navigation.
+Specifications:
+- Header background: `#F8FAFC`.
+- Row background: `#FFFFFF`.
+- Border bottom: `#E8ECF2`.
+- Header font: 12–13px, semibold.
+- Body font: 14px.
+- Row height: approximately 52–60px.
 
-## 7.4. Card
+Features:
+- Search.
+- Filtering.
+- Sorting.
+- Pagination.
+- Row actions.
+- Empty state.
+- Loading state.
 
-Card specification:
+Avoid excessive vertical borders.
 
-```css
-.card {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 8px;
-  padding: 24px;
-}
-```
+### 6.6 Badges
 
-Card tidak menggunakan gradient.
-
-Card harus memiliki konten yang jelas dan tidak digunakan hanya sebagai dekorasi.
-
-## 7.5. Badge
-
-Badge digunakan untuk menunjukkan status.
+Badges represent status, priority, or categories.
 
 Examples:
 
 | Status | Style |
 |---|---|
-| Connected | Success |
-| Disconnected | Error |
-| Pending | Warning |
-| Processing | Information |
-| Delivered | Success |
-| Failed | Error |
-| Inactive | Neutral |
+| Completed | Green |
+| Pending | Amber |
+| In Progress | Blue |
+| Failed | Red |
+| Draft | Neutral |
 
-Badge harus menggunakan warna teks dan background dengan kontras yang memadai.
+Specifications:
+- Font size: 12px.
+- Font weight: 500.
+- Padding: 4px 9px.
+- Radius: 6px.
 
-## 7.6. Table
+Use badges consistently throughout the application.
 
-Table merupakan komponen utama untuk halaman administratif.
+### 6.7 Modal / Dialog
 
-Specification:
+Specifications:
+- Background: `#FFFFFF`.
+- Radius: 14px.
+- Padding: 24px.
+- Maximum width: 480px for standard dialogs.
+- Overlay: dark translucent background.
 
-- Header background: neutral-50.
-- Header text: neutral-600.
-- Body background: white.
-- Border: neutral-200.
-- Row height: 52–60px.
-- Font size: 14px.
-- Horizontal alignment konsisten.
+Requirements:
+- Clear title.
+- Short description when necessary.
+- Explicit close button.
+- Clear primary and secondary actions.
+- Proper keyboard interaction.
 
-Table harus mendukung:
-- Pagination.
-- Sorting jika relevan.
-- Search.
-- Filtering.
-- Loading state.
-- Empty state.
-- Error state.
+Destructive confirmations must clearly explain the consequence.
 
-Hindari menampilkan terlalu banyak kolom yang tidak diperlukan.
+### 6.8 Dropdown
 
-## 7.7. Modal / Dialog
+Dropdown menus should:
+- Have a white background.
+- Use subtle borders and shadows.
+- Have consistent item heights.
+- Support hover and focus states.
+- Close when an item is selected or the user clicks outside.
 
-Dialog digunakan untuk tindakan yang membutuhkan perhatian pengguna.
+---
 
-Contoh:
-- Create Device.
-- Create API Key.
-- Delete Device.
-- Configure Webhook.
+## 7. Dashboard Page
+
+The dashboard provides a quick overview of important information.
+
+### 7.1 Page Header
+
+Structure:
+- Page title.
+- Optional welcome message.
+- Optional contextual actions.
+
+Example:
+
+Dashboard
+
+Welcome back! Here's an overview of your activity today.
+
+### 7.2 Statistics Section
+
+Display important metrics using KPI cards.
+
+Desktop:
+- Four columns when space permits.
+- Equal card widths.
+- Consistent spacing.
+
+Tablet:
+- Two columns.
+
+Mobile:
+- One or two columns depending on available width.
+
+### 7.3 Dashboard Content
+
+Use a two-column layout.
+
+**Left Column: My Tasks**
+
+Display:
+- User avatar.
+- User name.
+- Task title.
+- Related information.
+- Timestamp.
+- Priority badge.
+
+Requirements:
+- Keep each task row consistent.
+- Truncate long titles when necessary.
+- Provide a clear action to view all tasks.
+- Support empty and loading states.
+
+**Right Column: Today's Schedule**
+
+Display:
+- Current date.
+- Previous and next navigation.
+- Schedule timeline.
+- Event title.
+- Event time.
+- Related information.
+- Event status.
+
+The active event should use a subtle blue background and a blue indicator.
+
+Avoid large saturated background blocks.
+
+---
+
+## 8. Iconography
+
+Use Lucide icons as the standard icon library.
+
+Guidelines:
+- Prefer simple outline icons.
+- Default size: 18–20px.
+- Sidebar icons: 18px.
+- Button icons: 16px.
+- KPI icons: 22–24px.
 
 Rules:
-- Memiliki title.
-- Memiliki description jika diperlukan.
-- Memiliki primary action.
-- Memiliki cancel action.
-- Mendukung Escape untuk menutup jika aman.
-- Menangani focus trap.
-- Tidak terlalu besar.
+- Do not mix multiple icon libraries.
+- Maintain consistent stroke width.
+- Avoid decorative icons without functional meaning.
 
-Confirmation dialog harus digunakan untuk tindakan destruktif.
+---
 
-## 7.8. Dropdown Menu
+## 9. Interaction and Feedback
 
-Dropdown harus:
-- Memiliki trigger yang jelas.
-- Memiliki hover dan active state.
-- Mendukung keyboard navigation.
-- Menutup ketika pengguna klik di luar.
-- Memiliki visual separation untuk destructive actions.
+Every interactive component must provide appropriate visual feedback.
 
-## 7.9. Tooltip
+### 9.1 Interaction States
 
-Tooltip digunakan untuk menjelaskan icon-only actions atau informasi tambahan.
+| State | Expected Behavior |
+|---|---|
+| Default | Normal appearance |
+| Hover | Subtle background or border change |
+| Focus | Visible focus ring |
+| Active | Clear selected state |
+| Disabled | Reduced contrast and no interaction |
+| Loading | Loading indicator and protected action |
+| Error | Clear error indication and message |
+| Success | Clear success feedback |
 
-Jangan menggunakan tooltip untuk informasi penting yang seharusnya selalu terlihat.
+### 9.2 Notifications
 
-## 7.10. Toast Notification
-
-Toast digunakan untuk feedback singkat.
+Use toast notifications for temporary feedback.
 
 Types:
 - Success.
@@ -664,742 +529,246 @@ Types:
 - Warning.
 - Information.
 
-Toast tidak boleh menjadi satu-satunya tempat menampilkan error penting yang membutuhkan tindakan lanjutan.
+Toasts should not block important application workflows.
+
+### 9.3 Loading States
+
+Use skeleton loaders for:
+- Dashboard cards.
+- Tables.
+- Task lists.
+- Schedule items.
+
+Avoid unnecessarily displaying blank content while data is loading.
+
+### 9.4 Empty States
+
+Every data-driven section must have an appropriate empty state.
+
+Include:
+- Short explanation.
+- Optional supporting icon.
+- Relevant action when applicable.
+
+Do not display empty tables without explanation.
 
 ---
 
-# 8. Iconography
+## 10. Responsive Design
 
-Gunakan Lucide Icons.
+The application must support desktop, tablet, and mobile.
 
-Recommended package:
+### 10.1 Breakpoints
 
-`lucide-react`
-
-Icon rules:
-- Default size: 18px.
-- Small size: 16px.
-- Large size: 20–24px.
-- Stroke width: 1.75–2.
-- Hindari mencampur icon dari berbagai library.
-- Icon harus konsisten dengan ukuran teks.
-
-Recommended icons:
-
-| Feature | Icon |
+| Device | Width |
 |---|---|
-| Overview | LayoutDashboard |
-| Devices | Smartphone |
-| Inbox | Inbox |
-| Messages | MessageSquare |
-| API Keys | KeyRound |
-| Webhooks | Webhook |
-| Settings | Settings |
-| Documentation | BookOpen |
-| User | UserRound |
-| Search | Search |
-| Notifications | Bell |
+| Mobile | < 640px |
+| Tablet | 640px – 1023px |
+| Desktop | 1024px – 1279px |
+| Large Desktop | >= 1280px |
+
+### 10.2 Desktop
+
+- Sidebar remains visible.
+- Main content uses available width.
+- Dashboard uses a multi-column layout.
+- Header displays all global actions.
+
+### 10.3 Tablet
+
+- Sidebar can collapse.
+- KPI cards use two columns.
+- Main content adjusts to available space.
+- Task and schedule sections can stack when necessary.
+
+### 10.4 Mobile
+
+- Use a collapsible sidebar or navigation drawer.
+- Main content padding: 16px.
+- KPI cards use a single-column or compact two-column layout.
+- Tables must support horizontal scrolling or an alternative card presentation.
+- Forms must use full available width.
+- Avoid horizontal page overflow.
 
 ---
 
-# 9. Page Design Guidelines
+## 11. Accessibility
 
-## 9.1. Overview Dashboard
-
-Purpose:
-
-Memberikan gambaran aktivitas sistem kepada pengguna.
-
-Layout:
-
-### Page Header
-- Title: Overview.
-- Description: Monitor your WhatsApp messaging activity.
-- Date filter.
-
-### Statistics Cards
-
-Cards:
-1. Total Messages.
-2. Sent Messages.
-3. Received Messages.
-4. Failed Messages.
-5. Connected Devices.
-
-Setiap card menampilkan:
-- Label.
-- Value.
-- Optional trend.
-- Optional icon.
-
-### Charts
-
-Tampilkan grafik aktivitas pesan.
-
-Chart requirements:
-- Outbound messages.
-- Inbound messages.
-- Failed messages.
-- Filter berdasarkan periode.
-
-Gunakan warna chart yang konsisten dengan semantic colors.
-
-Jangan menggunakan gradient pada area chart.
-
-### Recent Activity
-
-Tampilkan aktivitas terbaru:
-- Device connected.
-- Device disconnected.
-- Message sent.
-- Message received.
-- Message failed.
-
-## 9.2. Devices Page
-
-Purpose:
-
-Mengelola koneksi WhatsApp.
-
-Page Header:
-- Title: Devices.
-- Description: Manage your connected WhatsApp devices.
-- Primary action: Add Device.
-
-Table columns:
-- Device Name.
-- Phone Number.
-- Connection Status.
-- Last Connected.
-- Created At.
-- Actions.
-
-Actions:
-- Connect.
-- Disconnect.
-- Reconnect.
-- View Details.
-- Delete.
-
-### QR Pairing Dialog
-
-QR pairing harus menjadi salah satu interaksi penting dalam aplikasi.
-
-Dialog menampilkan:
-- Device Name.
-- QR Code.
-- Connection Status.
-- Pairing Instructions.
-- Expiration / Refresh State.
-
-States:
-- Initializing.
-- Waiting for QR.
-- QR Available.
-- QR Expired.
-- Pairing.
-- Connected.
-- Failed.
-
-QR harus ditampilkan secara jelas di area putih dengan ukuran yang cukup untuk dipindai.
-
-Jangan menggunakan background berwarna yang mengurangi kemampuan pemindaian QR.
-
-## 9.3. Inbox Page
-
-Purpose:
-
-Memudahkan pengguna melihat dan membalas percakapan WhatsApp.
-
-Layout:
-
-```text
-+--------------------------------------------------+
-| Inbox                                            |
-+----------------------+---------------------------+
-| Conversation List    | Conversation Detail      |
-|                      |                           |
-| Search               | Contact Information       |
-|                      |                           |
-| Contact A            | Message History           |
-| Last Message         |                           |
-|                      |                           |
-| Contact B            | Message Timeline          |
-| Last Message         |                           |
-|                      |                           |
-| Contact C            | Message Composer          |
-+----------------------+---------------------------+
-```
-
-Conversation sidebar:
-- Search.
-- Contact Number.
-- Last Message.
-- Timestamp.
-- Unread Count.
-
-Conversation area:
-- Contact Header.
-- Device Information.
-- Message Timeline.
-- Message Composer.
-
-Message bubbles:
-- Incoming: neutral-100.
-- Outgoing: brand-50 or subtle blue.
-- Timestamp menggunakan neutral-500.
-- Message status menggunakan semantic colors.
-
-Jangan membuat tampilan menyerupai aplikasi WhatsApp Web secara penuh. Wanot harus tetap memiliki identitas dashboard SaaS.
-
-## 9.4. Messages Page
-
-Purpose:
-
-Menampilkan riwayat seluruh pesan.
-
-Filters:
-- Device.
-- Direction.
-- Status.
-- Date Range.
-
-Table columns:
-- Message ID.
-- Device.
-- Recipient / Sender.
-- Direction.
-- Type.
-- Status.
-- Timestamp.
-
-Message Detail:
-- Message Content.
-- Sender.
-- Recipient.
-- Device.
-- Provider Message ID.
-- Delivery Status.
-- Error Information.
-- Created At.
-- Updated At.
-
-## 9.5. API Keys Page
-
-Purpose:
-
-Mengelola kredensial API.
-
-Display:
-- Key Name.
-- Masked Key.
-- Created At.
-- Last Used At.
-- Status.
-
-Actions:
-- Create.
-- Revoke.
-
-Create API Key Dialog:
-- API Key Name.
-- Permission Scope jika sudah didukung backend.
-
-Ketika API Key dibuat, tampilkan secret hanya satu kali.
-
-Sediakan tombol copy.
-
-Tampilkan peringatan bahwa secret tidak dapat dilihat kembali.
-
-API Key tidak boleh ditampilkan dalam bentuk plaintext setelah proses pembuatan.
-
-## 9.6. Webhooks Page
-
-Purpose:
-
-Mengelola integrasi event dengan aplikasi eksternal.
-
-Display:
-- Endpoint URL.
-- Subscribed Events.
-- Status.
-- Last Delivery.
-- Success Rate.
-
-Actions:
-- Create.
-- Edit.
-- Delete.
-- Test Delivery.
-- View Delivery History.
-
-Webhook Form:
-- Endpoint URL.
-- Secret.
-- Event Subscriptions.
-- Active / Inactive.
-
-Delivery History:
-- Event.
-- HTTP Status.
-- Attempt Count.
-- Response Time.
-- Delivery Status.
-
-## 9.7. API Documentation Page
-
-Purpose:
-
-Membantu developer mengintegrasikan Wanot.
-
-Layout:
-- Documentation Sidebar.
-- Content Area.
-- Code Examples.
-- API Endpoint Information.
-
-Content:
-- Introduction.
-- Authentication.
-- Device Management.
-- Send Messages.
-- Receive Webhooks.
-- Error Handling.
-- Rate Limits.
-
-Code snippets harus menggunakan monospace font.
-
-## 9.8. Settings Page
-
-Sections:
-- Account Profile.
-- Security.
-- Usage Limits.
-- Preferences.
-
-Setiap section harus memiliki struktur dan heading yang jelas.
-
----
-
-# 10. Interaction and Feedback
-
-## 10.1. Loading State
-
-Semua operasi asynchronous harus memiliki feedback.
-
-Gunakan:
-- Skeleton untuk content loading.
-- Spinner untuk button action.
-- Progress indicator jika operasi membutuhkan waktu.
-
-Hindari layar kosong ketika data sedang dimuat.
-
-## 10.2. Empty State
-
-Empty state harus memberikan informasi dan tindakan selanjutnya.
-
-Contoh:
-
-Devices empty state:
-
-Title:
-"No devices connected"
-
-Description:
-"Connect a WhatsApp device to start sending and receiving messages."
-
-Action:
-"Add Device"
-
-## 10.3. Error State
-
-Error message harus:
-- Menjelaskan masalah.
-- Menggunakan bahasa yang mudah dipahami.
-- Memberikan tindakan yang bisa dilakukan pengguna.
-- Tidak membocorkan informasi internal sistem.
-
-## 10.4. Confirmation State
-
-Gunakan confirmation dialog untuk tindakan penting.
-
-Contoh:
-- Delete Device.
-- Revoke API Key.
-- Delete Webhook.
-- Disconnect Device jika berdampak pada proses aktif.
-
-## 10.5. Real-time Updates
-
-Gunakan WebSocket untuk:
-- Device connection status.
-- QR Code updates.
-- Incoming messages.
-- Outgoing message status.
-- Inbox updates.
-
-Ketika koneksi WebSocket terputus:
-- Tampilkan status reconnecting secara informatif.
-- Lakukan reconnect dengan backoff.
-- Sinkronkan ulang data dari REST API setelah koneksi pulih.
-
----
-
-# 11. Responsive Design
-
-Wanot harus mendukung desktop, tablet, dan mobile.
-
-## 11.1. Desktop
-
-Breakpoint:
-
-`min-width: 1024px`
-
-Rules:
-- Fixed sidebar.
-- Full dashboard layout.
-- Multi-column cards.
-- Full table.
-- Two-panel inbox.
-
-## 11.2. Tablet
-
-Breakpoint:
-
-`768px – 1023px`
-
-Rules:
-- Collapsible sidebar.
-- Reduced content padding.
-- Responsive statistics cards.
-- Tables dapat menggunakan horizontal scroll.
-- Inbox menyesuaikan lebar panel.
-
-## 11.3. Mobile
-
-Breakpoint:
-
-`below 768px`
-
-Rules:
-- Sidebar berubah menjadi drawer.
-- Header lebih sederhana.
-- Statistics cards menggunakan satu atau dua kolom.
-- Table menggunakan horizontal scroll atau responsive row layout.
-- Inbox menggunakan navigasi dua tahap: conversation list dan conversation detail.
-- Modal menggunakan hampir seluruh lebar viewport.
-- Semua tombol memiliki area interaksi yang cukup.
-
-Jangan hanya mengecilkan layout desktop. Setiap halaman harus tetap mudah digunakan pada layar kecil.
-
----
-
-# 12. Accessibility
-
-Wanot harus mengikuti prinsip WCAG 2.2 AA sejauh relevan.
+The application must follow practical WCAG 2.2 AA accessibility principles.
 
 Requirements:
-
-- Gunakan semantic HTML.
-- Setiap input memiliki label.
-- Semua interactive elements dapat diakses melalui keyboard.
-- Focus state harus terlihat.
-- Gunakan aria-label untuk icon-only button.
-- Jangan mengandalkan warna saja untuk menyampaikan status.
-- Pastikan kontras teks memadai.
-- Dialog memiliki accessible title.
-- Dropdown mendukung keyboard navigation.
-- Tabel memiliki struktur header yang benar.
-
-Target minimum:
-- Contrast ratio 4.5:1 untuk teks normal.
-- Contrast ratio 3:1 untuk teks besar dan komponen visual yang relevan.
+- Maintain readable color contrast.
+- All interactive elements must be keyboard accessible.
+- Use semantic HTML elements.
+- Provide accessible labels for form controls.
+- Provide alternative text for meaningful images.
+- Do not use color as the only status indicator.
+- Ensure visible keyboard focus.
+- Use appropriate ARIA attributes when native HTML semantics are insufficient.
 
 ---
 
-# 13. Motion and Animation
+## 12. Design Tokens
 
-Wanot menggunakan motion yang minimal dan fungsional.
+Centralize design tokens instead of hardcoding styles throughout the application.
 
-Allowed:
-- Button hover transition.
-- Dropdown appearance.
-- Modal fade.
-- Sidebar transition.
-- Toast appearance.
-- Loading indicator.
+Suggested CSS variables:
 
-Duration:
+```css
+:root {
+  /* Colors */
+  --color-primary: #2563EB;
+  --color-primary-hover: #1D4ED8;
+  --color-primary-light: #EFF6FF;
 
-| Type | Duration |
-|---|---:|
-| Hover | 120ms |
-| Dropdown | 150ms |
-| Modal | 180ms |
-| Sidebar | 200ms |
+  --color-background: #F7F8FA;
+  --color-surface: #FFFFFF;
 
-Rules:
-- Hindari animasi dekoratif.
-- Hindari parallax.
-- Hindari animated gradients.
-- Hindari efek bouncing.
-- Hormati `prefers-reduced-motion`.
+  --color-sidebar: #14233F;
+  --color-sidebar-hover: #1E3457;
 
----
+  --color-text-primary: #172033;
+  --color-text-secondary: #64748B;
+  --color-text-muted: #94A3B8;
 
-# 14. Strict Visual Restrictions
+  --color-border: #E8ECF2;
 
-Semua implementasi UI harus mengikuti batasan berikut.
+  --color-success: #16A34A;
+  --color-warning: #D97706;
+  --color-danger: #DC2626;
+  --color-info: #2563EB;
 
-## 14.1. Prohibited Design
+  /* Typography */
+  --font-family: Inter, sans-serif;
 
-DILARANG menggunakan:
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
 
-1. Gradient backgrounds.
-2. Gradient buttons.
-3. Glassmorphism.
-4. Excessive shadows.
-5. Excessive rounded corners.
-6. Neon colors.
-7. Excessive decorative illustrations.
-8. Excessive animations.
-9. Random color combinations.
-10. Inconsistent typography.
-11. Unnecessary decorative cards.
-12. Large colorful backgrounds tanpa fungsi.
-13. Excessive use of yellow and coral.
+  /* Shadows */
+  --shadow-card: 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-dropdown: 0 8px 24px rgba(15, 23, 42, 0.10);
 
-## 14.2. Preferred Design
+  /* Layout */
+  --sidebar-width: 240px;
+  --header-height: 72px;
 
-WAJIB mengutamakan:
-
-1. Solid colors.
-2. White surfaces.
-3. Neutral backgrounds.
-4. Subtle borders.
-5. Consistent spacing.
-6. Clear typography hierarchy.
-7. Consistent icons.
-8. Functional layouts.
-9. Balanced whitespace.
-10. Reusable components.
+  /* Spacing */
+  --content-padding: 32px;
+  --section-gap: 24px;
+}
+```
 
 ---
 
-# 15. Frontend Implementation Guidelines
+## 13. Frontend Implementation Guidelines
 
-## 15.1. Technology
+### 13.1 Component Architecture
 
-Required:
-- React.
-- Vite.
-- TypeScript.
-- Tailwind CSS.
-- React Router.
-- Lucide React.
-- TanStack Query.
-
-## 15.2. Component Architecture
-
-Gunakan pendekatan reusable components.
+Build reusable UI components.
 
 Suggested structure:
 
 ```text
 src/
-├── assets/
 ├── components/
 │   ├── ui/
-│   │   ├── button/
-│   │   ├── input/
-│   │   ├── select/
-│   │   ├── dialog/
-│   │   ├── dropdown/
-│   │   ├── badge/
-│   │   ├── card/
-│   │   ├── table/
-│   │   ├── toast/
-│   │   └── skeleton/
+│   │   ├── button
+│   │   ├── input
+│   │   ├── card
+│   │   ├── badge
+│   │   ├── dialog
+│   │   ├── dropdown
+│   │   ├── table
+│   │   └── skeleton
 │   │
 │   ├── layout/
-│   │   ├── app-sidebar/
-│   │   ├── app-header/
-│   │   └── app-layout/
+│   │   ├── sidebar
+│   │   ├── header
+│   │   └── main-layout
 │   │
-│   └── shared/
+│   └── dashboard/
+│       ├── stat-card
+│       ├── task-list
+│       └── schedule-timeline
 │
-├── features/
-│   ├── auth/
-│   ├── dashboard/
-│   ├── devices/
-│   ├── inbox/
-│   ├── messages/
-│   ├── api-keys/
-│   ├── webhooks/
-│   └── settings/
-│
+├── pages/
 ├── hooks/
 ├── lib/
-├── routes/
-├── services/
-├── styles/
-│   ├── globals.css
-│   └── tokens.css
-├── types/
-└── main.tsx
+└── styles/
+    ├── globals.css
+    └── tokens.css
 ```
 
-## 15.3. Component Rules
+Adapt the structure to the existing project architecture. Do not restructure an existing codebase solely to match this example.
 
-- Hindari duplikasi komponen.
-- Jangan membuat satu komponen yang terlalu besar.
-- Pisahkan business logic dari presentation.
-- Gunakan TypeScript types.
-- Gunakan design tokens.
-- Jangan menggunakan inline arbitrary colors secara berlebihan.
-- Jangan membuat komponen baru jika komponen existing sudah memenuhi kebutuhan.
+### 13.2 Implementation Rules
 
-## 15.4. Data Handling
+- Use reusable components for repeated UI patterns.
+- Centralize design tokens.
+- Keep business logic separate from presentation.
+- Avoid duplicated CSS.
+- Avoid unnecessary component abstractions.
+- Follow existing project conventions.
+- Use semantic HTML.
+- Ensure responsive behavior.
+- Do not introduce additional UI libraries without a clear technical reason.
 
-- TanStack Query digunakan untuk server state.
-- React state digunakan untuk local UI state.
-- Jangan menyimpan seluruh server response di global state tanpa kebutuhan.
-- Semua API request harus melalui service layer.
-- Loading, error, dan empty states harus ditangani secara konsisten.
+### 13.3 Visual Consistency
 
-## 15.5. Styling Rules
-
-Gunakan Tailwind CSS dengan design tokens yang terpusat.
-
-Hindari:
-- Hardcoded hex colors di setiap komponen.
-- Arbitrary spacing berlebihan.
-- CSS yang saling bertabrakan.
-- Duplicate styling.
-- Penggunaan `!important` tanpa alasan yang kuat.
+Before implementing a new page, verify:
+1. Typography matches the design system.
+2. Colors use existing tokens.
+3. Spacing follows the spacing scale.
+4. Components reuse existing variants.
+5. Interactive states are implemented.
+6. Responsive behavior is handled.
+7. No unnecessary visual decorations are introduced.
 
 ---
 
-# 16. Quality Assurance
+## 14. Design Do's and Don'ts
 
-Setiap halaman harus diuji terhadap kriteria berikut:
+### Do
 
-## Visual Consistency
-- Warna mengikuti design tokens.
-- Typography konsisten.
-- Spacing konsisten.
-- Border radius konsisten.
-- Tidak ada gradient.
-- Tidak ada shadow berlebihan.
+- Use clean white surfaces.
+- Maintain consistent spacing.
+- Use blue for important interactions.
+- Keep layouts balanced.
+- Use subtle borders and shadows.
+- Prioritize content readability.
+- Use consistent iconography.
+- Design empty, loading, and error states.
+- Make navigation predictable.
 
-## Functional Consistency
-- Semua tombol bekerja.
-- Semua form memiliki validasi.
-- Semua loading state tersedia.
-- Semua error state tersedia.
-- Semua empty state tersedia.
-- Semua modal dapat ditutup dengan benar.
+### Don't
 
-## Responsive Quality
-- Desktop tidak overflow.
-- Tablet dapat digunakan.
-- Mobile tidak mengalami horizontal overflow yang tidak disengaja.
-- Sidebar bekerja dengan benar.
-
-## Accessibility
-- Keyboard navigation.
-- Visible focus.
-- Semantic HTML.
-- Input labels.
-- Sufficient contrast.
+- Do not use gradient backgrounds.
+- Do not use excessive shadows.
+- Do not use too many accent colors.
+- Do not use oversized decorative illustrations.
+- Do not overcrowd dashboard cards.
+- Do not mix different border-radius styles randomly.
+- Do not use inconsistent typography.
+- Do not introduce unnecessary animations.
+- Do not sacrifice usability for visual appearance.
 
 ---
 
-# 17. Design Acceptance Criteria
+## 15. Final Design Principles
 
-Implementasi desain Wanot dianggap sesuai apabila:
+Every page in the application must follow these principles:
 
-1. Seluruh halaman menggunakan Modern Corporate SaaS visual language.
-2. Light mode menjadi tema utama.
-3. Biru menjadi warna brand utama.
-4. Warna kuning dan coral hanya digunakan sebagai aksen.
-5. Seluruh komponen mengikuti design tokens.
-6. Sidebar memiliki active, hover, dan collapsed states.
-7. Dashboard menggunakan balanced information density.
-8. Table dan form konsisten di semua halaman.
-9. Inbox mudah digunakan untuk membaca dan membalas pesan.
-10. Device management memiliki QR pairing experience yang jelas.
-11. Seluruh halaman responsive.
-12. Tidak terdapat gradient atau glassmorphism.
-13. Tidak terdapat dekorasi yang tidak memiliki fungsi.
-14. Semua interactive components memiliki feedback yang jelas.
-15. Semua halaman mengikuti accessibility guidelines.
+1. **Professional:** The interface should maintain a consistent corporate identity.
+2. **Minimal:** Only display elements that contribute to the user's workflow.
+3. **Readable:** Information hierarchy must be immediately understandable.
+4. **Consistent:** Similar components must look and behave similarly.
+5. **Responsive:** All important functionality must remain accessible across screen sizes.
+6. **Accessible:** Components must support different interaction methods and accessibility needs.
+7. **Maintainable:** The design system must be reusable and easy to extend.
 
----
+**Final direction:** A clean, modern corporate dashboard with a navy sidebar, white surfaces, blue primary interactions, neutral backgrounds, balanced spacing, and minimal visual effects.
 
-# 18. Final Design Direction
-
-Wanot harus terlihat seperti produk SaaS profesional yang siap digunakan oleh perusahaan dan developer.
-
-Desain tidak boleh terlihat seperti template dashboard generik yang dipenuhi gradient, warna mencolok, dan card dekoratif.
-
-Fokus utama adalah:
-
-- Clean white interface.
-- Blue corporate identity.
-- Neutral surfaces.
-- Clear information hierarchy.
-- Consistent component system.
-- Functional dashboard.
-- Balanced whitespace.
-- Professional typography.
-
-**Core Design Statement:**
-
-"Professional, clear, and reliable. Every visual element serves a purpose."
-
-Seluruh implementasi frontend Wanot wajib menjadikan dokumen ini sebagai pedoman visual utama.
-
----
-
-# 19. Status Implementasi Frontend
-
-Status saat ini: design system dasar sudah diterapkan pada halaman autentikasi dan shell dashboard. Halaman modul bisnis masih placeholder.
-
-## 19.1 Token & Fondasi
-
-- `frontend/tailwind.config.js` memuat token warna, font, radius, shadow, durasi transisi, lebar sidebar, dan `max-w-content` sesuai dokumen ini.
-- `frontend/src/index.css` memuat CSS variables, background, focus ring, reduced-motion, dan utilitas `.tabular`.
-- Font Inter dan JetBrains Mono dimuat dari Google Fonts di `index.html`.
-
-## 19.2 Komponen Terimplementasi
-
-| Komponen | Lokasi | Catatan |
-|---|---|---|
-| Button | `src/components/ui/Button.tsx` | Varian primary, secondary, outline, ghost, danger; loading state |
-| Input | `src/components/ui/Input.tsx` | Label, hint, error, ARIA, toggle lihat/sembunyikan password |
-| Card | `src/components/ui/Card.tsx` | Surface dasar |
-| Alert | `src/components/ui/Alert.tsx` | Success, error, info |
-| Badge | `src/components/ui/Badge.tsx` | Status dan tone |
-| Logo | `src/components/Logo.tsx` | Gambar `/logo.png`; `aria-label` dari `VITE_APP_NAME` |
-| Sidebar | `src/components/Sidebar.tsx` | Menu penuh (Utama, Developer, Settings); tanpa profil user |
-| UserMenu | `src/components/UserMenu.tsx` | Navbar: foto, nama, role; dropdown Pengaturan profil + Keluar |
-| AuthLayout | `src/components/AuthLayout.tsx` | Card auth di tengah; judul halaman saja |
-| Layout | `src/components/Layout.tsx` | Sidebar fixed `md+` 248px (tidak collapsible), drawer `<md`, header + UserMenu |
-| RequireAuth | `src/components/RequireAuth.tsx` | Route guard berbasis sesi |
-| PageLoader | `src/components/PageLoader.tsx` | Loading layar penuh |
-
-## 19.3 Halaman Terimplementasi
-
-- Autentikasi: `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`.
-- Dashboard: `/` (overview + status API), `/settings` (profil, email, password, workspace).
-- Placeholder: `/devices`, `/inbox`, `/messages`, `/api-keys`, `/webhooks`.
-
-## 19.4 Belum Diimplementasikan
-
-- Table, modal/dialog, dropdown, tooltip, dan toast reusable.
-- Grafik statistik, skeleton loading, empty/error state per modul.
-- Halaman inbox, device/QR, messaging, API key, webhook, admin, dokumentasi API.
-- Dark mode (P1) dan i18n.
-
-Komponen baru wajib mengikuti token dan pola yang sudah ada, bukan membuat style terpisah.
+The design should feel similar to a professional SaaS administration platform rather than a decorative landing page.

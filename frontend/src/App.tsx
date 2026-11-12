@@ -6,8 +6,8 @@ import Login from './pages/auth/Login.tsx'
 import Register from './pages/auth/Register.tsx'
 import ResetPassword from './pages/auth/ResetPassword.tsx'
 import VerifyEmail from './pages/auth/VerifyEmail.tsx'
+import Broadcast from './pages/Broadcast.tsx'
 import Devices from './pages/Devices.tsx'
-import Inbox from './pages/Inbox.tsx'
 import Messages from './pages/Messages.tsx'
 import Overview from './pages/Overview.tsx'
 import Placeholder from './pages/Placeholder.tsx'
@@ -26,8 +26,9 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Overview />} />
           <Route path="devices" element={<Devices />} />
-          <Route path="inbox" element={<Inbox />} />
           <Route path="messages" element={<Messages />} />
+          <Route path="broadcast" element={<Broadcast />} />
+          <Route path="inbox" element={<Navigate to="/messages" replace />} />
           <Route path="api-keys" element={<Placeholder title="API Keys" />} />
           <Route path="webhooks" element={<Placeholder title="Webhooks" />} />
           <Route path="settings" element={<Settings />} />

@@ -68,9 +68,16 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 	if !validUUID(in.DeviceID) {
 		return Message{}, ErrNotFound
 	}
-	text, err := normalizeText(in.Text, maxTextLen)
-	if err != nil {
-		return Message{}, err
+	hasMedia := strings.TrimSpace(in.MediaPath) != ""
+	text := strings.TrimSpace(in.Text)
+	if !hasMedia {
+		var err error
+		text, err = normalizeText(in.Text, maxTextLen)
+		if err != nil {
+			return Message{}, err
+		}
+	} else if len([]rune(text)) > maxTextLen {
+		return Message{}, ErrMessageTooLong
 	}
 
 	status, country, err := s.store.DeviceMeta(ctx, tenant.ID, in.DeviceID)
@@ -87,7 +94,7 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 	}
 
 	key := strings.TrimSpace(in.IdempotencyKey)
-	hash := requestHash(in.DeviceID, phone, text, in.ClientReference)
+	hash := requestHash(in.DeviceID, phone, text, in.ClientReference, in.MediaPath)
 	if key != "" {
 		row, err := s.repo.GetIdempo(ctx, tenant.ID, key)
 		if err == nil {
@@ -144,13 +151,19 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 		v := strings.TrimSpace(in.ClientReference)
 		ref = &v
 	}
+	msgType := "text"
+	content := textContent(text)
+	if hasMedia {
+		msgType = mediaType(in.MsgType, in.MediaMIME)
+		content = mediaContent(text, in.MediaPath, in.MediaMIME, in.MediaName)
+	}
 	msg, err := s.store.InsertMessage(ctx, tx, Message{
 		TenantID:        tenant.ID,
 		DeviceID:        in.DeviceID,
 		ConversationID:  conv.ID,
 		Direction:       "outbound",
-		Type:            "text",
-		Content:         textContent(text),
+		Type:            msgType,
+		Content:         content,
 		Status:          "queued",
 		ClientReference: ref,
 		Source:          "platform",
@@ -165,12 +178,19 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 	if err := s.store.TouchConversation(ctx, tx, conv.ID, msg.ID, now, 0); err != nil {
 		return Message{}, err
 	}
-	if _, err := s.store.InsertJob(ctx, tx, tenant.ID, "send_message", map[string]string{
+	jobPayload := map[string]string{
 		"message_id": msg.ID,
 		"device_id":  in.DeviceID,
 		"to":         phone,
 		"text":       text,
-	}); err != nil {
+		"msg_type":   msgType,
+	}
+	if hasMedia {
+		jobPayload["media_path"] = in.MediaPath
+		jobPayload["media_mime"] = in.MediaMIME
+		jobPayload["media_name"] = in.MediaName
+	}
+	if _, err := s.store.InsertJob(ctx, tx, tenant.ID, "send_message", jobPayload); err != nil {
 		return Message{}, err
 	}
 	if key != "" {
@@ -315,7 +335,7 @@ func (s *Service) MarkRead(ctx context.Context, user auth.User, tenantID, convID
 	return s.repo.MarkRead(ctx, tenantID, convID)
 }
 
-func requestHash(deviceID, to, text, ref string) string {
-	sum := sha256.Sum256([]byte(deviceID + "|" + to + "|" + text + "|" + ref))
+func requestHash(deviceID, to, text, ref, media string) string {
+	sum := sha256.Sum256([]byte(deviceID + "|" + to + "|" + text + "|" + ref + "|" + media))
 	return hex.EncodeToString(sum[:])
 }

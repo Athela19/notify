@@ -17,6 +17,7 @@ type Deps struct {
 	Devices       http.Handler
 	Messages      http.Handler
 	Conversations http.Handler
+	Broadcasts    http.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -36,6 +37,10 @@ func New(d Deps) http.Handler {
 	if d.Conversations != nil {
 		mux.Handle("/api/v1/conversations", d.Conversations)
 		mux.Handle("/api/v1/conversations/", d.Conversations)
+	}
+	if d.Broadcasts != nil {
+		mux.Handle("/api/v1/broadcasts", d.Broadcasts)
+		mux.Handle("/api/v1/broadcasts/", d.Broadcasts)
 	}
 
 	for _, path := range []string{"/health/live", "/api/v1/health/live"} {

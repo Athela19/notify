@@ -167,6 +167,9 @@ func (s *Store) FinishSend(ctx context.Context, messageID, jobID, providerID str
 	if err != nil {
 		return err
 	}
+	if tag.RowsAffected() > 0 {
+		_ = markBroadcastRecipient(ctx, tx, messageID, "sent", "", "")
+	}
 	return tx.Commit(ctx)
 }
 
@@ -177,7 +180,7 @@ func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason str
 	}
 	defer tx.Rollback(ctx)
 	now := time.Now().UTC()
-	_, err = tx.Exec(ctx, `
+	tag, err := tx.Exec(ctx, `
 		UPDATE messages
 		SET status = 'failed', failure_code = $2, failure_reason = $3
 		WHERE id = $1::uuid AND status IN ('queued', 'processing')`, messageID, code, reason)
@@ -193,7 +196,55 @@ func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason str
 	if err != nil {
 		return err
 	}
+	if tag.RowsAffected() > 0 {
+		_ = markBroadcastRecipient(ctx, tx, messageID, "failed", code, reason)
+	}
 	return tx.Commit(ctx)
+}
+
+func markBroadcastRecipient(ctx context.Context, tx txish, messageID, status, code, reason string) error {
+	var broadcastID string
+	err := tx.QueryRow(ctx, `
+		UPDATE broadcast_recipients
+		SET status = $2,
+		    failure_code = NULLIF($3, ''),
+		    failure_reason = NULLIF($4, ''),
+		    updated_at = now()
+		WHERE message_id = $1::uuid
+		  AND status IN ('pending', 'queued')
+		RETURNING broadcast_id::text`, messageID, status, code, reason	).Scan(&broadcastID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE broadcasts b
+		SET queued = sub.queued,
+		    sent = sub.sent,
+		    failed = sub.failed,
+		    skipped = sub.skipped,
+		    status = CASE
+		      WHEN b.status = 'cancelled' THEN b.status
+		      WHEN sub.open_count > 0 THEN 'running'
+		      WHEN sub.failed > 0 AND sub.sent = 0 AND sub.queued = 0 THEN 'failed'
+		      ELSE 'completed'
+		    END,
+		    started_at = COALESCE(b.started_at, now()),
+		    finished_at = CASE WHEN sub.open_count = 0 THEN now() ELSE b.finished_at END
+		FROM (
+			SELECT
+				COUNT(*) FILTER (WHERE status = 'queued') AS queued,
+				COUNT(*) FILTER (WHERE status = 'sent') AS sent,
+				COUNT(*) FILTER (WHERE status = 'failed') AS failed,
+				COUNT(*) FILTER (WHERE status = 'skipped') AS skipped,
+				COUNT(*) FILTER (WHERE status IN ('pending', 'queued')) AS open_count
+			FROM broadcast_recipients
+			WHERE broadcast_id = $1::uuid
+		) sub
+		WHERE b.id = $1::uuid`, broadcastID)
+	return err
 }
 
 func (s *Store) MarkProcessing(ctx context.Context, messageID string) error {

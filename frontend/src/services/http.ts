@@ -32,6 +32,7 @@ export class ApiError extends Error {
 type Options = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
+  formData?: FormData
   headers?: Record<string, string>
   retry?: boolean
 }
@@ -78,7 +79,7 @@ function toApiError(status: number, payload: unknown): ApiError {
 export async function apiRequest<T>(path: string, options: Options = {}): Promise<T> {
   const method = options.method ?? 'GET'
   const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
-  if (options.body !== undefined) {
+  if (options.body !== undefined && !options.formData) {
     headers['Content-Type'] = 'application/json'
   }
   if (method !== 'GET') {
@@ -88,11 +89,18 @@ export async function apiRequest<T>(path: string, options: Options = {}): Promis
     }
   }
 
+  let body: BodyInit | undefined
+  if (options.formData) {
+    body = options.formData
+  } else if (options.body !== undefined) {
+    body = JSON.stringify(options.body)
+  }
+
   const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers,
     credentials: 'include',
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body,
   })
 
   if (res.status === 401 && options.retry !== false && !path.startsWith('/auth/refresh')) {

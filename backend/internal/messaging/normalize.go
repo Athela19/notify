@@ -1,6 +1,7 @@
 package messaging
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"unicode"
@@ -56,4 +57,29 @@ func normalizeText(text string, max int) (string, error) {
 		return "", ErrMessageTooLong
 	}
 	return t, nil
+}
+
+func mediaType(hint, mime string) string {
+	hint = strings.TrimSpace(strings.ToLower(hint))
+	mime = strings.ToLower(mime)
+	switch {
+	case hint == "image" || strings.HasPrefix(mime, "image/"):
+		return "image"
+	case hint == "video" || strings.HasPrefix(mime, "video/"):
+		return "video"
+	case hint == "audio" || strings.HasPrefix(mime, "audio/"):
+		return "audio"
+	default:
+		return "document"
+	}
+}
+
+func mediaContent(text, path, mime, name string) json.RawMessage {
+	b, _ := json.Marshal(map[string]string{
+		"text":       text,
+		"media_path": path,
+		"media_mime": mime,
+		"media_name": name,
+	})
+	return b
 }

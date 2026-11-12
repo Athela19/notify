@@ -24,6 +24,10 @@ type SendPayload struct {
 	DeviceID  string `json:"device_id"`
 	To        string `json:"to"`
 	Text      string `json:"text"`
+	MsgType   string `json:"msg_type"`
+	MediaPath string `json:"media_path"`
+	MediaMIME string `json:"media_mime"`
+	MediaName string `json:"media_name"`
 }
 
 type Repo struct {

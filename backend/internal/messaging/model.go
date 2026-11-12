@@ -54,6 +54,8 @@ type Message struct {
 	SentAt            *time.Time      `json:"sent_at,omitempty"`
 	DeliveredAt       *time.Time      `json:"delivered_at,omitempty"`
 	ReadAt            *time.Time      `json:"read_at,omitempty"`
+	To                *string         `json:"to,omitempty"`
+	DeviceName        *string         `json:"device_name,omitempty"`
 }
 
 type StatusEvent struct {
@@ -71,6 +73,10 @@ type SendInput struct {
 	Text            string
 	ClientReference string
 	IdempotencyKey  string
+	MsgType         string
+	MediaPath       string
+	MediaMIME       string
+	MediaName      string
 }
 
 type ListFilter struct {

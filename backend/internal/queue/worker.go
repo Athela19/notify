@@ -130,6 +130,10 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 		"message_id": p.MessageID,
 		"to":         p.To,
 		"text":       p.Text,
+		"msg_type":   p.MsgType,
+		"media_path": p.MediaPath,
+		"media_mime": p.MediaMIME,
+		"media_name": p.MediaName,
 	})
 	if err := realtime.Publish(ctx, w.pool, realtime.Event{
 		DeviceID: p.DeviceID,

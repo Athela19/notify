@@ -239,6 +239,14 @@ Constraint:
 - FK komposit `(tenant_id, device_id)` → `devices`, `(tenant_id, conversation_id)` → `conversations`
 - Indeks: `(tenant_id, device_id, created_at DESC)`, `(conversation_id, created_at DESC)`, `(tenant_id, status)`, `(client_reference)`.
 
+### 3.9b `broadcasts` / `broadcast_recipients`
+
+Batch kirim massal; tiap penerima valid merujuk `messages` lewat `message_id`.
+
+**broadcasts:** `id`, `tenant_id`, `device_id`, `name`, `type`, `content` jsonb, `status` (`draft|queued|running|completed|cancelled|failed`), counters `total/queued/sent/failed/skipped`, `created_at`, `started_at`, `finished_at`. FK `(tenant_id, device_id)` → `devices`.
+
+**broadcast_recipients:** `id`, `broadcast_id`, `tenant_id`, `phone_number`, `message_id` nullable, `status` (`pending|queued|sent|failed|skipped`), `failure_code/reason`, timestamps. `UNIQUE (broadcast_id, phone_number)`.
+
 ### 3.10 `message_status_events`
 
 Append-only; sumber timeline status.

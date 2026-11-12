@@ -6,6 +6,7 @@ import { cn } from '../lib/cn.ts'
 import { APP_NAME } from '../lib/env.ts'
 import { authApi } from '../services/auth.ts'
 import Header from './Header.tsx'
+import RealtimeProvider from './RealtimeProvider.tsx'
 import Sidebar from './Sidebar.tsx'
 
 function roleLabel(role?: string): string {
@@ -57,52 +58,54 @@ export default function Layout() {
   const closeDrawer = () => setDrawer(false)
 
   return (
-    <div className="flex h-full flex-col bg-neutral-50">
-      <div className="fixed inset-y-0 left-0 z-30 hidden w-sidebar md:flex">
-        <Sidebar />
-      </div>
+    <RealtimeProvider>
+      <div className="flex h-full flex-col bg-neutral-50">
+        <div className="fixed inset-y-0 left-0 z-30 hidden w-sidebar md:flex">
+          <Sidebar />
+        </div>
 
-      <div
-        className={cn(
-          'fixed inset-0 z-40 md:hidden',
-          drawer ? 'pointer-events-auto' : 'pointer-events-none',
-        )}
-      >
-        <button
-          type="button"
-          aria-label="Tutup navigasi"
-          tabIndex={drawer ? 0 : -1}
-          className={cn(
-            'absolute inset-0 bg-neutral-900/40 transition-opacity duration-sidebar',
-            drawer ? 'opacity-100' : 'opacity-0',
-          )}
-          onClick={closeDrawer}
-        />
         <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigasi utama"
           className={cn(
-            'absolute inset-y-0 left-0 w-sidebar shadow-lg transition-transform duration-sidebar',
-            drawer ? 'translate-x-0' : '-translate-x-full',
+            'fixed inset-0 z-40 md:hidden',
+            drawer ? 'pointer-events-auto' : 'pointer-events-none',
           )}
         >
-          <Sidebar onNavigate={closeDrawer} onClose={closeDrawer} />
+          <button
+            type="button"
+            aria-label="Tutup navigasi"
+            tabIndex={drawer ? 0 : -1}
+            className={cn(
+              'absolute inset-0 bg-neutral-900/40 transition-opacity duration-sidebar',
+              drawer ? 'opacity-100' : 'opacity-0',
+            )}
+            onClick={closeDrawer}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigasi utama"
+            className={cn(
+              'absolute inset-y-0 left-0 w-sidebar shadow-lg transition-transform duration-sidebar',
+              drawer ? 'translate-x-0' : '-translate-x-full',
+            )}
+          >
+            <Sidebar onNavigate={closeDrawer} onClose={closeDrawer} />
+          </div>
+        </div>
+
+        <div className="flex min-h-0 flex-1 flex-col md:pl-sidebar">
+          <Header
+            name={name}
+            role={roleLabel(user?.role)}
+            onOpenNav={() => setDrawer(true)}
+            onLogout={() => logout.mutate()}
+          />
+
+          <main className="mx-auto flex min-h-0 w-full max-w-content flex-1 flex-col p-4 sm:p-6 lg:p-8">
+            <Outlet />
+          </main>
         </div>
       </div>
-
-      <div className="flex min-h-0 flex-1 flex-col md:pl-sidebar">
-        <Header
-          name={name}
-          role={roleLabel(user?.role)}
-          onOpenNav={() => setDrawer(true)}
-          onLogout={() => logout.mutate()}
-        />
-
-        <main className="mx-auto flex min-h-0 w-full max-w-content flex-1 flex-col p-4 sm:p-6 lg:p-8">
-          <Outlet />
-        </main>
-      </div>
-    </div>
+    </RealtimeProvider>
   )
 }

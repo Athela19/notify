@@ -85,11 +85,11 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Engine: `SendMessage` teks/media, inbound `events.Message`, receipt `delivered`/`read`.
 - UI: `/messages` chat memakai `components/ui` (Input, Select, Button, Badge, Dialog). Tombol **Pesan baru** memakai dua modal terpisah: (1) **Pilih nomor** — daftar chat existing vs nomor baru; (2) **Tulis pesan** — compose untuk nomor baru. Dropdown Select filter tidak memakai `scrollbar-gutter` agar opsi tidak bergeser ke kiri.
 - UI `/broadcast`: datagrid + pagination seperti Devices (`Input`/`Select`/`Card`). Wizard tambah broadcast 3 langkah — **Penerima** (device, nama, nomor/CSV) → **Konten** (teks/file) → **Konfirmasi**. Detail progress tetap di dialog; `/inbox` → `/messages`.
-- Polling list broadcast tiap 4s (progress realtime); **dijeda** saat modal tambah terbuka. Detail/recipients hanya poll saat status `queued`/`running`.
+- Broadcast progress realtime via tenant WS event `broadcast.updated` (emit dari create/cancel + `FinishSend`/`FailSend`). List/detail/recipients **tanpa poll** saat WS connected; fallback 30s (list) / 3s (detail aktif) saat WS putus; list tetap **dijeda** saat modal tambah terbuka.
 - Upload multipart: API max ~20 MiB; nginx `client_max_body_size 20m` (web). Lampiran media max 16 MiB; CSV max 2 MiB.
 - Media store: `MEDIA_DIR` (default `/app/data/media` di Compose) + volume `media_data` dishare api/worker/engine. Image backend membuat `/app/data` writable untuk user `app` (hindari `mkdir data: permission denied`).
 - Kirim file: multipart `file` → simpan `MEDIA_DIR` (default `data/media`) → engine upload whatsmeow.
-- Realtime: React Query refetch (WS pesan ditunda).
+- Realtime dashboard: `GET /api/v1/realtime/ws` (Devices + Broadcast). WS pesan/chat 1:1 masih ditunda.
 - Engine reconnect: event Disconnected non-terminal; claim multi-device per tick; mark dead setelah 10 gagal.
 
 ### Keputusan
@@ -102,7 +102,8 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 ### Verifikasi
 
 ```bash
-cd backend && go test ./internal/broadcast ./internal/messaging ./internal/queue ./internal/whatsapp -count=1
+cd backend && go test ./internal/broadcast ./internal/messaging ./internal/queue ./internal/whatsapp ./internal/platform/realtime -count=1
 cd frontend && npx tsc --noEmit
 # jalankan migrate up, lalu api + worker + engine
+# Manual: buka Devices/Broadcast → Network harus ada WS /api/v1/realtime/ws; progress broadcast tanpa GET spam tiap 4s
 ```

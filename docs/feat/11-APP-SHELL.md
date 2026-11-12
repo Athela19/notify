@@ -41,6 +41,7 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 - [ ] Overview
 - [x] Messages — toolbar `Input`/`Select`/`Button`; modal pilih nomor terpisah dari modal tulis pesan
 - [x] Broadcast — datagrid seperti Devices; wizard tambah 3 step (Penerima → Konten → Konfirmasi)
+- [x] Tenant realtime WS (`/api/v1/realtime/ws`) untuk Devices + Broadcast; polling jadi fallback
 - [ ] Settings
 - [ ] Auth pages (login/register/dll.)
 - [ ] API Keys / Webhooks (saat halaman ada)

@@ -194,7 +194,15 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 	if err := tx.Commit(ctx); err != nil {
 		return Broadcast{}, err
 	}
-	return s.repo.Get(ctx, tenant.ID, b.ID)
+	out, err := s.repo.Get(ctx, tenant.ID, b.ID)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	messaging.PublishBroadcastProgress(ctx, s.pool, messaging.BroadcastProgress{
+		ID: out.ID, TenantID: out.TenantID, DeviceID: out.DeviceID, Status: out.Status,
+		Total: out.Total, Queued: out.Queued, Sent: out.Sent, Failed: out.Failed, Skipped: out.Skipped,
+	})
+	return out, nil
 }
 
 func mediaTypeFromMIME(mime string) string {
@@ -285,5 +293,13 @@ func (s *Service) Cancel(ctx context.Context, user auth.User, tenantID, id strin
 	if _, err := s.repo.CancelOpen(ctx, tenantID, id); err != nil {
 		return Broadcast{}, err
 	}
-	return s.repo.Get(ctx, tenantID, id)
+	out, err := s.repo.Get(ctx, tenantID, id)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	messaging.PublishBroadcastProgress(ctx, s.pool, messaging.BroadcastProgress{
+		ID: out.ID, TenantID: out.TenantID, DeviceID: out.DeviceID, Status: out.Status,
+		Total: out.Total, Queued: out.Queued, Sent: out.Sent, Failed: out.Failed, Skipped: out.Skipped,
+	})
+	return out, nil
 }

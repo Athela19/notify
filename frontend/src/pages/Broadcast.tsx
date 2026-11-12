@@ -104,7 +104,7 @@ export default function BroadcastPage() {
       page,
       per_page: PER_PAGE,
     },
-    { refetchInterval: openCreate ? false : 4000 },
+    { refetchInterval: openCreate ? false : undefined },
   )
   const detail = useBroadcast(selectedId)
   const detailStatus = detail.data?.broadcast.status

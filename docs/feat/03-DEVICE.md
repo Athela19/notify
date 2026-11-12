@@ -124,6 +124,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - Connect dari `connected` = **422 DEVICE_ALREADY_CONNECTED**.
 - Suspended diaktifkan lewat **activate**, bukan connect langsung.
 - Bridge API↔Engine = `device_bus_events` + hub in-memory.
+- Dashboard realtime: `GET /api/v1/realtime/ws` (tenant) mem-patch list Devices saat `device.status`; pairing tetap `/devices/:id/ws`. Polling list Devices hanya fallback (15s transitional / 60s idle) saat WS putus.
 - Webhook `device.*` ditunda; audit aksi user ditulis.
 
 ### Deviasi

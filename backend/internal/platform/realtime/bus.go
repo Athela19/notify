@@ -11,7 +11,8 @@ import (
 )
 
 type Event struct {
-	DeviceID   string     `json:"device_id"`
+	TenantID   string     `json:"tenant_id,omitempty"`
+	DeviceID   string     `json:"device_id,omitempty"`
 	Type       string     `json:"type"`
 	Payload    string     `json:"payload,omitempty"`
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
@@ -38,7 +39,17 @@ func Ensure(ctx context.Context, pool *pgxpool.Pool) error {
 		return fmt.Errorf("buat device_bus_events: %w", err)
 	}
 	_, err = pool.Exec(ctx, `
+		ALTER TABLE device_bus_events ADD COLUMN IF NOT EXISTS tenant_id uuid`)
+	if err != nil {
+		return fmt.Errorf("tambah tenant_id device_bus_events: %w", err)
+	}
+	_, err = pool.Exec(ctx, `
 		CREATE INDEX IF NOT EXISTS device_bus_events_id_idx ON device_bus_events (id)`)
+	if err != nil {
+		return err
+	}
+	_, err = pool.Exec(ctx, `
+		CREATE INDEX IF NOT EXISTS device_bus_events_tenant_id_idx ON device_bus_events (tenant_id, id)`)
 	return err
 }
 
@@ -46,10 +57,17 @@ func Publish(ctx context.Context, pool *pgxpool.Pool, ev Event) error {
 	if pool == nil {
 		return fmt.Errorf("realtime pool nil")
 	}
+	if ev.DeviceID == "" {
+		return fmt.Errorf("realtime device_id wajib")
+	}
+	var tenant any
+	if ev.TenantID != "" {
+		tenant = ev.TenantID
+	}
 	_, err := pool.Exec(ctx, `
-		INSERT INTO device_bus_events (device_id, type, payload, expires_at, status, code, message, occurred_at)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, COALESCE($8, now()))`,
-		ev.DeviceID, ev.Type, ev.Payload, ev.ExpiresAt, ev.Status, ev.Code, ev.Message, ev.OccurredAt)
+		INSERT INTO device_bus_events (device_id, tenant_id, type, payload, expires_at, status, code, message, occurred_at)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, COALESCE($9, now()))`,
+		ev.DeviceID, tenant, ev.Type, ev.Payload, ev.ExpiresAt, ev.Status, ev.Code, ev.Message, ev.OccurredAt)
 	return err
 }
 
@@ -57,17 +75,19 @@ type Hub struct {
 	pool *pgxpool.Pool
 	log  *slog.Logger
 
-	mu   sync.Mutex
-	subs map[string]map[chan Event]struct{}
-	last map[string]Event
+	mu         sync.Mutex
+	subs       map[string]map[chan Event]struct{}
+	tenantSubs map[string]map[chan Event]struct{}
+	last       map[string]Event
 }
 
 func NewHub(pool *pgxpool.Pool, log *slog.Logger) *Hub {
 	return &Hub{
-		pool: pool,
-		log:  log,
-		subs: map[string]map[chan Event]struct{}{},
-		last: map[string]Event{},
+		pool:       pool,
+		log:        log,
+		subs:       map[string]map[chan Event]struct{}{},
+		tenantSubs: map[string]map[chan Event]struct{}{},
+		last:       map[string]Event{},
 	}
 }
 
@@ -94,6 +114,29 @@ func (h *Hub) Subscribe(deviceID string) (<-chan Event, func()) {
 			delete(set, ch)
 			if len(set) == 0 {
 				delete(h.subs, deviceID)
+			}
+		}
+		h.mu.Unlock()
+		close(ch)
+	}
+	return ch, unsub
+}
+
+func (h *Hub) SubscribeTenant(tenantID string) (<-chan Event, func()) {
+	ch := make(chan Event, 32)
+	h.mu.Lock()
+	if h.tenantSubs[tenantID] == nil {
+		h.tenantSubs[tenantID] = map[chan Event]struct{}{}
+	}
+	h.tenantSubs[tenantID][ch] = struct{}{}
+	h.mu.Unlock()
+
+	unsub := func() {
+		h.mu.Lock()
+		if set, ok := h.tenantSubs[tenantID]; ok {
+			delete(set, ch)
+			if len(set) == 0 {
+				delete(h.tenantSubs, tenantID)
 			}
 		}
 		h.mu.Unlock()
@@ -138,7 +181,7 @@ func (h *Hub) Run(ctx context.Context) error {
 
 func (h *Hub) poll(ctx context.Context, after int64) (int64, error) {
 	rows, err := h.pool.Query(ctx, `
-		SELECT id, device_id::text, type, payload, expires_at, status, code, message, occurred_at
+		SELECT id, device_id::text, COALESCE(tenant_id::text, ''), type, payload, expires_at, status, code, message, occurred_at
 		FROM device_bus_events
 		WHERE id > $1
 		ORDER BY id ASC
@@ -156,7 +199,7 @@ func (h *Hub) poll(ctx context.Context, after int64) (int64, error) {
 			exp *time.Time
 			at  time.Time
 		)
-		if err := rows.Scan(&id, &ev.DeviceID, &ev.Type, &ev.Payload, &exp, &ev.Status, &ev.Code, &ev.Message, &at); err != nil {
+		if err := rows.Scan(&id, &ev.DeviceID, &ev.TenantID, &ev.Type, &ev.Payload, &exp, &ev.Status, &ev.Code, &ev.Message, &at); err != nil {
 			return cursor, err
 		}
 		ev.ExpiresAt = exp
@@ -167,18 +210,40 @@ func (h *Hub) poll(ctx context.Context, after int64) (int64, error) {
 	return cursor, rows.Err()
 }
 
+func tenantVisible(ev Event) bool {
+	switch ev.Type {
+	case "status", "error", "broadcast.updated":
+		return ev.TenantID != ""
+	default:
+		return false
+	}
+}
+
 func (h *Hub) fanout(ev Event) {
 	h.mu.Lock()
-	h.last[ev.DeviceID] = ev
-	subs := make([]chan Event, 0, len(h.subs[ev.DeviceID]))
+	if ev.DeviceID != "" {
+		h.last[ev.DeviceID] = ev
+	}
+	deviceSubs := make([]chan Event, 0, len(h.subs[ev.DeviceID]))
 	for ch := range h.subs[ev.DeviceID] {
-		subs = append(subs, ch)
+		deviceSubs = append(deviceSubs, ch)
+	}
+	tenantSubs := make([]chan Event, 0)
+	if tenantVisible(ev) {
+		for ch := range h.tenantSubs[ev.TenantID] {
+			tenantSubs = append(tenantSubs, ch)
+		}
 	}
 	h.mu.Unlock()
 
-	for _, ch := range subs {
+	for _, ch := range deviceSubs {
 		if !trySend(ch, ev) {
 			h.log.Warn("realtime subscriber slow", "device_id", ev.DeviceID, "type", ev.Type)
+		}
+	}
+	for _, ch := range tenantSubs {
+		if !trySend(ch, ev) {
+			h.log.Warn("realtime tenant subscriber slow", "tenant_id", ev.TenantID, "type", ev.Type)
 		}
 	}
 }

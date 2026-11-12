@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
+import { useSyncExternalStore } from 'react'
 import { ApiError } from '../services/http.ts'
+import {
+  getRealtimeConnected,
+  subscribeRealtimeConnected,
+} from '../lib/realtimeStore.ts'
 import { devicesApi } from '../services/devices.ts'
 import type {
   CreateDeviceInput,
@@ -32,7 +37,7 @@ function retryUnlessClientError(failureCount: number, error: Error) {
   return failureCount < 2
 }
 
-export function patchDeviceInLists(queryClient: QueryClient, device: Device) {
+export function patchDeviceInLists(queryClient: QueryClient, device: Partial<Device> & { id: string }) {
   queryClient.setQueriesData<DeviceListData>({ queryKey: deviceKeys.all }, (prev) => {
     if (!prev) {
       return prev
@@ -48,6 +53,11 @@ export function patchDeviceInLists(queryClient: QueryClient, device: Device) {
 }
 
 export function useDevices(params: DeviceListParams) {
+  const realtimeConnected = useSyncExternalStore(
+    subscribeRealtimeConnected,
+    getRealtimeConnected,
+    () => false,
+  )
   return useQuery({
     queryKey: deviceKeys.list(params),
     queryFn: async () => {
@@ -59,8 +69,11 @@ export function useDevices(params: DeviceListParams) {
     },
     placeholderData: (previous) => previous,
     refetchInterval: (query) => {
+      if (realtimeConnected) {
+        return false
+      }
       const rows = query.state.data?.devices ?? []
-      return rows.some((device) => TRANSITIONAL.has(device.status)) ? 5_000 : 30_000
+      return rows.some((device) => TRANSITIONAL.has(device.status)) ? 15_000 : 60_000
     },
     retry: retryUnlessClientError,
   })

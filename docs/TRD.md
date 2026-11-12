@@ -458,13 +458,28 @@ Untuk `message.delivered`/`message.failed`, `data` memuat `message_id`, `client_
 
 ### 2.8 Kontrak WebSocket
 
+#### Device (pairing)
+
 Endpoint: `GET /devices/:id/ws`
 
 - Autentikasi saat handshake (cookie sesi), validasi `Origin`, dan otorisasi per device.
 - Koneksi ditutup bila device bukan milik tenant pemanggil.
-- Event server: `qr` (`payload`, `expires_at`), `status` (`status`, `occurred_at`), `message` (ringkasan pesan baru), `error` (`code`, `message`).
+- Event server: `qr` (`payload`, `expires_at`), `status` (`status`, `occurred_at`), `error` (`code`, `message`).
 - Heartbeat ping/pong; klien wajib reconnect dengan backoff bila koneksi terputus.
 - QR tidak pernah disimpan permanen dan tidak ditulis ke log.
+
+#### Tenant (dashboard)
+
+Endpoint: `GET /api/v1/realtime/ws`
+
+- Autentikasi cookie sesi + email terverifikasi; validasi `Origin`; subscribe per `tenant_id`.
+- Event server:
+  - `device.status` (`device_id`, `status`, `occurred_at`)
+  - `device.error` (`device_id`, `code`, `message`)
+  - `broadcast.updated` (`broadcast_id`, `device_id`, `status`, `total`, `queued`, `sent`, `failed`, `skipped`)
+- Tidak berisi isi pesan atau path media.
+- Heartbeat ping/pong; klien reconnect dengan backoff. UI memakai React Query polling jarang hanya sebagai fallback saat WS putus.
+- Event `message` (chat) masih ditunda.
 
 ---
 

@@ -127,9 +127,17 @@ func setConnectedIfDisconnected(ctx context.Context, pool *pgxpool.Pool, deviceI
 	return tag.RowsAffected() > 0, nil
 }
 
+func deviceTenantID(ctx context.Context, pool *pgxpool.Pool, deviceID string) string {
+	var tenantID string
+	_ = pool.QueryRow(ctx, `
+		SELECT tenant_id::text FROM devices WHERE id = $1::uuid AND deleted_at IS NULL`, deviceID).Scan(&tenantID)
+	return tenantID
+}
+
 func publishStatus(ctx context.Context, pool *pgxpool.Pool, deviceID, status string) {
 	now := time.Now().UTC()
 	_ = realtime.Publish(ctx, pool, realtime.Event{
+		TenantID:   deviceTenantID(ctx, pool, deviceID),
 		DeviceID:   deviceID,
 		Type:       "status",
 		Status:     status,
@@ -139,6 +147,7 @@ func publishStatus(ctx context.Context, pool *pgxpool.Pool, deviceID, status str
 
 func publishQR(ctx context.Context, pool *pgxpool.Pool, deviceID, code string, expires time.Time) {
 	_ = realtime.Publish(ctx, pool, realtime.Event{
+		TenantID:  deviceTenantID(ctx, pool, deviceID),
 		DeviceID:  deviceID,
 		Type:      "qr",
 		Payload:   code,
@@ -148,6 +157,7 @@ func publishQR(ctx context.Context, pool *pgxpool.Pool, deviceID, code string, e
 
 func publishError(ctx context.Context, pool *pgxpool.Pool, deviceID, code, message string) {
 	_ = realtime.Publish(ctx, pool, realtime.Event{
+		TenantID: deviceTenantID(ctx, pool, deviceID),
 		DeviceID: deviceID,
 		Type:     "error",
 		Code:     code,

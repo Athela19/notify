@@ -18,6 +18,7 @@ type Deps struct {
 	Messages      http.Handler
 	Conversations http.Handler
 	Broadcasts    http.Handler
+	Realtime      http.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -41,6 +42,9 @@ func New(d Deps) http.Handler {
 	if d.Broadcasts != nil {
 		mux.Handle("/api/v1/broadcasts", d.Broadcasts)
 		mux.Handle("/api/v1/broadcasts/", d.Broadcasts)
+	}
+	if d.Realtime != nil {
+		mux.Handle("/api/v1/realtime/ws", d.Realtime)
 	}
 
 	for _, path := range []string{"/health/live", "/api/v1/health/live"} {

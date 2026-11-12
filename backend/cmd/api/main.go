@@ -96,12 +96,40 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	msgSvc := messaging.New(pool, log)
 	msgHTTP := messaging.NewHTTP(msgSvc, guard, log)
 	broadcastHTTP := broadcast.NewHTTP(broadcast.New(pool, msgSvc), guard, log)
+	realtimeWS := &realtime.WSHandler{
+		Hub:         hub,
+		OriginHosts: realtime.OriginHosts(origins),
+		RequireUser: func(w http.ResponseWriter, r *http.Request) (string, bool) {
+			user, ok := auth.UserFrom(r.Context())
+			if !ok {
+				httpapi.WriteError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Sesi Anda sudah berakhir. Silakan masuk lagi.")
+				return "", false
+			}
+			if user.EmailVerifiedAt == nil {
+				httpapi.WriteError(w, r, http.StatusForbidden, "EMAIL_NOT_VERIFIED", "Email Anda belum diverifikasi. Verifikasi dulu ya.")
+				return "", false
+			}
+			tenant, ok := auth.TenantFrom(r.Context())
+			if !ok {
+				httpapi.WriteError(w, r, http.StatusUnauthorized, "UNAUTHORIZED", "Sesi Anda sudah berakhir. Silakan masuk lagi.")
+				return "", false
+			}
+			return tenant.ID, true
+		},
+		OnAcceptFail: func(r *http.Request, err error) {
+			log.Warn("tenant websocket accept failed",
+				"request_id", httpapi.RequestIDFrom(r.Context()),
+				"error", err,
+			)
+		},
+	}
 
 	srv := &http.Server{
 		Addr:    cfg.HTTPAddr,
 		Handler: httpapi.New(httpapi.Deps{
 			Log: log, DB: pool, Origins: origins, Auth: authHandler, Devices: deviceHandler,
 			Messages: msgHTTP, Conversations: msgHTTP, Broadcasts: broadcastHTTP,
+			Realtime: http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0,

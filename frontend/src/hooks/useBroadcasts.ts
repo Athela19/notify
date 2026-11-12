@@ -1,37 +1,138 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
+import { useSyncExternalStore } from 'react'
+import {
+  getRealtimeConnected,
+  subscribeRealtimeConnected,
+} from '../lib/realtimeStore.ts'
 import { broadcastsApi, type BroadcastListParams } from '../services/broadcasts.ts'
-import type { CreateBroadcastInput } from '../types/broadcast.ts'
+import type { Broadcast, BroadcastStatus, CreateBroadcastInput } from '../types/broadcast.ts'
 
 type ListOpts = {
   refetchInterval?: number | false
 }
 
+type BroadcastListResponse = {
+  data: { broadcasts: Broadcast[] }
+  meta: unknown
+}
+
+type BroadcastDetailResponse = {
+  broadcast: Broadcast
+}
+
+export type BroadcastPatch = {
+  id: string
+  device_id?: string
+  status: BroadcastStatus
+  total: number
+  queued: number
+  sent: number
+  failed: number
+  skipped: number
+}
+
+export function patchBroadcastCaches(queryClient: QueryClient, patch: BroadcastPatch) {
+  queryClient.setQueriesData<BroadcastListResponse>({ queryKey: ['broadcasts'] }, (prev) => {
+    if (!prev?.data?.broadcasts) {
+      return prev
+    }
+    const idx = prev.data.broadcasts.findIndex((row) => row.id === patch.id)
+    if (idx === -1) {
+      return prev
+    }
+    const broadcasts = prev.data.broadcasts.slice()
+    broadcasts[idx] = {
+      ...broadcasts[idx],
+      status: patch.status,
+      total: patch.total,
+      queued: patch.queued,
+      sent: patch.sent,
+      failed: patch.failed,
+      skipped: patch.skipped,
+    }
+    return { ...prev, data: { ...prev.data, broadcasts } }
+  })
+
+  queryClient.setQueryData<BroadcastDetailResponse>(['broadcast', patch.id], (prev) => {
+    if (!prev?.broadcast) {
+      return prev
+    }
+    return {
+      ...prev,
+      broadcast: {
+        ...prev.broadcast,
+        status: patch.status,
+        total: patch.total,
+        queued: patch.queued,
+        sent: patch.sent,
+        failed: patch.failed,
+        skipped: patch.skipped,
+      },
+    }
+  })
+
+  void queryClient.invalidateQueries({ queryKey: ['broadcast-recipients', patch.id] })
+}
+
 export function useBroadcasts(params: BroadcastListParams, opts: ListOpts = {}) {
+  const realtimeConnected = useSyncExternalStore(
+    subscribeRealtimeConnected,
+    getRealtimeConnected,
+    () => false,
+  )
   return useQuery({
     queryKey: ['broadcasts', params],
     queryFn: () => broadcastsApi.list(params),
-    refetchInterval: opts.refetchInterval ?? 4000,
+    refetchInterval: () => {
+      if (opts.refetchInterval === false) {
+        return false
+      }
+      if (opts.refetchInterval != null) {
+        return opts.refetchInterval
+      }
+      return realtimeConnected ? false : 30_000
+    },
   })
 }
 
 export function useBroadcast(id: string | null) {
+  const realtimeConnected = useSyncExternalStore(
+    subscribeRealtimeConnected,
+    getRealtimeConnected,
+    () => false,
+  )
   return useQuery({
     queryKey: ['broadcast', id],
     queryFn: () => broadcastsApi.get(id!),
     enabled: !!id,
     refetchInterval: (q) => {
       const status = q.state.data?.broadcast.status
-      return status === 'queued' || status === 'running' ? 2500 : false
+      const active = status === 'queued' || status === 'running'
+      if (!active) {
+        return false
+      }
+      return realtimeConnected ? false : 3000
     },
   })
 }
 
 export function useBroadcastRecipients(id: string | null, active = false) {
+  const realtimeConnected = useSyncExternalStore(
+    subscribeRealtimeConnected,
+    getRealtimeConnected,
+    () => false,
+  )
   return useQuery({
     queryKey: ['broadcast-recipients', id],
     queryFn: () => broadcastsApi.recipients(id!, { per_page: 100 }),
     enabled: !!id,
-    refetchInterval: active ? 3000 : false,
+    refetchInterval: () => {
+      if (!active) {
+        return false
+      }
+      return realtimeConnected ? false : 3000
+    },
   })
 }
 

@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"notifwa/internal/platform/realtime"
 )
 
 type Store struct {
@@ -167,10 +169,15 @@ func (s *Store) FinishSend(ctx context.Context, messageID, jobID, providerID str
 	if err != nil {
 		return err
 	}
+	var progress *BroadcastProgress
 	if tag.RowsAffected() > 0 {
-		_ = markBroadcastRecipient(ctx, tx, messageID, "sent", "", "")
+		progress, _ = markBroadcastRecipient(ctx, tx, messageID, "sent", "", "")
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	publishBroadcastProgress(ctx, s.pool, progress)
+	return nil
 }
 
 func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason string) error {
@@ -196,13 +203,30 @@ func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason str
 	if err != nil {
 		return err
 	}
+	var progress *BroadcastProgress
 	if tag.RowsAffected() > 0 {
-		_ = markBroadcastRecipient(ctx, tx, messageID, "failed", code, reason)
+		progress, _ = markBroadcastRecipient(ctx, tx, messageID, "failed", code, reason)
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	publishBroadcastProgress(ctx, s.pool, progress)
+	return nil
 }
 
-func markBroadcastRecipient(ctx context.Context, tx txish, messageID, status, code, reason string) error {
+type BroadcastProgress struct {
+	ID       string
+	TenantID string
+	DeviceID string
+	Status   string
+	Total    int
+	Queued   int
+	Sent     int
+	Failed   int
+	Skipped  int
+}
+
+func markBroadcastRecipient(ctx context.Context, tx txish, messageID, status, code, reason string) (*BroadcastProgress, error) {
 	var broadcastID string
 	err := tx.QueryRow(ctx, `
 		UPDATE broadcast_recipients
@@ -212,12 +236,12 @@ func markBroadcastRecipient(ctx context.Context, tx txish, messageID, status, co
 		    updated_at = now()
 		WHERE message_id = $1::uuid
 		  AND status IN ('pending', 'queued')
-		RETURNING broadcast_id::text`, messageID, status, code, reason	).Scan(&broadcastID)
+		RETURNING broadcast_id::text`, messageID, status, code, reason).Scan(&broadcastID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
+			return nil, nil
 		}
-		return err
+		return nil, err
 	}
 	_, err = tx.Exec(ctx, `
 		UPDATE broadcasts b
@@ -244,7 +268,48 @@ func markBroadcastRecipient(ctx context.Context, tx txish, messageID, status, co
 			WHERE broadcast_id = $1::uuid
 		) sub
 		WHERE b.id = $1::uuid`, broadcastID)
-	return err
+	if err != nil {
+		return nil, err
+	}
+	var p BroadcastProgress
+	err = tx.QueryRow(ctx, `
+		SELECT id::text, tenant_id::text, device_id::text, status, total, queued, sent, failed, skipped
+		FROM broadcasts WHERE id = $1::uuid`, broadcastID).Scan(
+		&p.ID, &p.TenantID, &p.DeviceID, &p.Status, &p.Total, &p.Queued, &p.Sent, &p.Failed, &p.Skipped,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func PublishBroadcastProgress(ctx context.Context, pool *pgxpool.Pool, p BroadcastProgress) {
+	if pool == nil || p.ID == "" || p.DeviceID == "" {
+		return
+	}
+	body, _ := json.Marshal(map[string]any{
+		"broadcast_id": p.ID,
+		"device_id":    p.DeviceID,
+		"status":       p.Status,
+		"total":        p.Total,
+		"queued":       p.Queued,
+		"sent":         p.Sent,
+		"failed":       p.Failed,
+		"skipped":      p.Skipped,
+	})
+	_ = realtime.Publish(ctx, pool, realtime.Event{
+		TenantID: p.TenantID,
+		DeviceID: p.DeviceID,
+		Type:     "broadcast.updated",
+		Payload:  string(body),
+	})
+}
+
+func publishBroadcastProgress(ctx context.Context, pool *pgxpool.Pool, p *BroadcastProgress) {
+	if p == nil {
+		return
+	}
+	PublishBroadcastProgress(ctx, pool, *p)
 }
 
 func (s *Store) MarkProcessing(ctx context.Context, messageID string) error {

@@ -37,3 +37,27 @@ func TestTrySendPrefersLatest(t *testing.T) {
 		t.Fatalf("got=%+v", ev)
 	}
 }
+
+func TestHubTenantFanout(t *testing.T) {
+	t.Parallel()
+	h := NewHub(nil, slog.Default())
+	ch, unsub := h.SubscribeTenant("t1")
+	defer unsub()
+
+	h.fanout(Event{TenantID: "t1", DeviceID: "d1", Type: "status", Status: "connected"})
+	select {
+	case ev := <-ch:
+		if ev.Status != "connected" || ev.DeviceID != "d1" {
+			t.Fatalf("got=%+v", ev)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("expected tenant event")
+	}
+
+	h.fanout(Event{TenantID: "t1", DeviceID: "d1", Type: "qr", Payload: "SECRET"})
+	select {
+	case <-ch:
+		t.Fatal("qr must not fanout to tenant")
+	case <-time.After(50 * time.Millisecond):
+	}
+}

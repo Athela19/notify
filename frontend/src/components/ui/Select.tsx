@@ -68,17 +68,24 @@ export default function Select({
   }, [open])
 
   return (
-    <div ref={root} className={cn('relative space-y-1.5', className)}>
-      <label
-        id={`${triggerId}-label`}
-        htmlFor={triggerId}
-        className={cn(
-          'block text-sm font-medium text-neutral-700',
-          hideLabel && 'sr-only',
-        )}
-      >
-        {label}
-      </label>
+    <div
+      ref={root}
+      className={cn(
+        'relative',
+        (!hideLabel || message) && 'space-y-1.5',
+        open && 'z-50',
+        className,
+      )}
+    >
+      {!hideLabel && (
+        <label
+          id={`${triggerId}-label`}
+          htmlFor={triggerId}
+          className="block text-sm font-medium text-neutral-700"
+        >
+          {label}
+        </label>
+      )}
 
       <button
         id={triggerId}
@@ -87,7 +94,8 @@ export default function Select({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
-        aria-labelledby={`${triggerId}-label`}
+        aria-label={hideLabel ? label : undefined}
+        aria-labelledby={hideLabel ? undefined : `${triggerId}-label`}
         aria-invalid={error ? true : undefined}
         aria-describedby={message ? messageId : undefined}
         onClick={() => setOpen((current) => !current)}
@@ -115,11 +123,11 @@ export default function Select({
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 z-50 mt-1.5 overflow-hidden rounded-lg border border-neutral-200 bg-white p-1 shadow-dropdown">
+        <div className="absolute left-0 right-0 z-[60] mt-1.5 overflow-hidden rounded-lg border border-neutral-200 bg-white p-1 shadow-dropdown">
           <ul
             id={listId}
             role="listbox"
-            aria-labelledby={`${triggerId}-label`}
+            aria-label={label}
             className="ui-scroll max-h-60 overflow-y-auto"
           >
             {options.map((option) => {
@@ -135,7 +143,7 @@ export default function Select({
                       setOpen(false)
                     }}
                     className={cn(
-                      'flex h-9 w-full items-center rounded-md px-2 text-left text-sm transition duration-hover',
+                      'relative flex h-9 w-full items-center rounded-md px-2 text-left text-sm transition duration-hover',
                       active
                         ? 'bg-brand-50 font-medium text-brand-600'
                         : 'text-neutral-700 hover:bg-neutral-50',

@@ -6,6 +6,7 @@ import DeviceActionsMenu from '../components/devices/DeviceActionsMenu.tsx'
 import DeviceFormDialog from '../components/devices/DeviceFormDialog.tsx'
 import PairingDialog from '../components/devices/PairingDialog.tsx'
 import VerifyEmailAlert from '../components/devices/VerifyEmailAlert.tsx'
+import PageLoader from '../components/PageLoader.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
@@ -105,27 +106,6 @@ function statusTone(status: DeviceStatus): 'neutral' | 'success' | 'warning' | '
     default:
       return 'neutral'
   }
-}
-
-function SkeletonRows() {
-  return (
-    <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
-      {Array.from({ length: PER_PAGE }, (_, index) => (
-        <div
-          key={index}
-          className={cn(gridCols, 'h-12 items-center border-b border-neutral-200 px-5')}
-        >
-          <span className="h-3.5 w-28 animate-pulse rounded bg-neutral-100" />
-          <span className="h-3.5 w-40 animate-pulse rounded bg-neutral-100" />
-          <span className="h-3.5 w-24 animate-pulse rounded bg-neutral-100" />
-          <span className="h-5 w-20 animate-pulse rounded bg-neutral-100" />
-          <span className="h-3.5 w-28 animate-pulse rounded bg-neutral-100" />
-          <span className="h-3.5 w-28 animate-pulse rounded bg-neutral-100" />
-          <span className="ml-auto h-6 w-6 animate-pulse rounded bg-neutral-100" />
-        </div>
-      ))}
-    </div>
-  )
 }
 
 function GridEmpty({
@@ -358,7 +338,7 @@ export default function Devices() {
 
         <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center lg:max-w-3xl lg:justify-end">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 self-center">
               <Input
                 label="Cari device"
                 hideLabel
@@ -369,7 +349,7 @@ export default function Devices() {
                 leading={<Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
               />
             </div>
-            <div className="w-full shrink-0 sm:w-48">
+            <div className="w-full shrink-0 self-center sm:w-48">
               <Select
                 label="Filter status"
                 hideLabel
@@ -389,7 +369,7 @@ export default function Devices() {
             </div>
           </div>
 
-          <Button onClick={onAdd} className="shrink-0">
+          <Button onClick={onAdd} className="h-10 shrink-0 self-center">
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             Tambah Device
           </Button>
@@ -421,7 +401,11 @@ export default function Devices() {
           aria-label="Daftar device"
           aria-busy={loading || undefined}
         >
-          {loading && <SkeletonRows />}
+          {loading && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70">
+              <PageLoader label="Memuat device…" className="min-h-0 flex-none" />
+            </div>
+          )}
 
           {showEmpty && emptyContent}
 
@@ -467,14 +451,11 @@ export default function Devices() {
       <div className="flex min-h-0 flex-1 flex-col md:hidden">
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
           <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
-            {loading &&
-              Array.from({ length: 4 }, (_, index) => (
-                <div key={index} className="space-y-3 rounded-lg border border-neutral-200 p-4">
-                  <div className="h-4 w-32 animate-pulse rounded bg-neutral-100" />
-                  <div className="h-3 w-24 animate-pulse rounded bg-neutral-100" />
-                  <div className="h-3 w-40 animate-pulse rounded bg-neutral-100" />
-                </div>
-              ))}
+            {loading && (
+              <div className="flex min-h-[240px] items-center justify-center">
+                <PageLoader label="Memuat device…" className="min-h-0 flex-none" />
+              </div>
+            )}
 
             {showEmpty && emptyContent}
 

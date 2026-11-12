@@ -36,17 +36,18 @@ export default function Input({
   const revealable = reveal && type === 'password'
 
   return (
-    <div className="space-y-1.5">
-      <label
-        htmlFor={inputId}
-        className={cn(
-          'block text-sm font-medium text-neutral-700',
-          hideLabel && 'sr-only',
+    <div className={cn(!hideLabel || message ? 'space-y-1.5' : undefined)}>
+      {!hideLabel && (
+        <label htmlFor={inputId} className="block text-sm font-medium text-neutral-700">
+          {label}
+        </label>
+      )}
+      <div className="relative h-10">
+        {hideLabel && (
+          <label htmlFor={inputId} className="sr-only">
+            {label}
+          </label>
         )}
-      >
-        {label}
-      </label>
-      <div className="relative">
         {leading && (
           <span className="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-neutral-400">
             {leading}

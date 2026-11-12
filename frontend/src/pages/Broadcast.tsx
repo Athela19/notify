@@ -164,7 +164,7 @@ export default function BroadcastPage() {
             </label>
           </div>
 
-          <Button className="shrink-0" onClick={() => setOpenCreate(true)}>
+          <Button className="h-10 shrink-0 self-center" onClick={() => setOpenCreate(true)}>
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             Tambah Broadcast
           </Button>

@@ -1,4 +1,4 @@
-import { ChevronDown, MessageSquare, Search } from 'lucide-react'
+import { ChevronDown, Loader2, MessageSquare, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
@@ -237,7 +237,12 @@ export default function Messages() {
                 )}
 
                 <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-white px-4 py-4">
-                  {thread.isLoading && <p className="text-sm text-neutral-500">Memuat pesan…</p>}
+                  {thread.isLoading && (
+                    <div className="flex h-full min-h-[160px] items-center justify-center">
+                      <Loader2 className="h-6 w-6 animate-spin text-brand-500" aria-hidden="true" />
+                      <span className="sr-only">Memuat pesan…</span>
+                    </div>
+                  )}
                   {!thread.isLoading && messages.length === 0 && (
                     <Card className="border-dashed p-6 text-center shadow-none">
                       <p className="text-sm text-neutral-500">Belum ada pesan di percakapan ini.</p>

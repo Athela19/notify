@@ -12,7 +12,12 @@ export function ModalStage({ children, className }: StageProps) {
   }
 
   return (
-    <div className={cn('flex items-center justify-center py-2', className)}>
+    <div
+      className={cn(
+        'flex min-h-[120px] flex-col items-center justify-center gap-2 py-2',
+        className,
+      )}
+    >
       {children}
     </div>
   )

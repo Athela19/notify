@@ -62,14 +62,14 @@ type Props = {
 export default function Sidebar({ onNavigate, onClose, className }: Props) {
   return (
     <aside className={cn('flex h-full w-full flex-col bg-sidebar', className)}>
-      <div className="flex h-[76px] shrink-0 items-center justify-between gap-2 px-4">
-        <Logo variant="dark" />
+      <div className="relative flex h-[76px] shrink-0 items-center justify-center px-4">
+        <Logo variant="dark" className="justify-center" />
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup navigasi"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-nav text-white/70 hover:bg-sidebar-hover hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 md:hidden"
+            className="absolute right-3 inline-flex h-10 w-10 items-center justify-center rounded-nav text-white/70 hover:bg-sidebar-hover hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 md:hidden"
           >
             <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
           </button>

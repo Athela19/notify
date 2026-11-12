@@ -51,7 +51,7 @@ export default function Dialog({ open, title, description, onClose, children, cl
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
+    <div className="fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center">
       <button
         type="button"
         aria-label="Tutup dialog"

@@ -7,7 +7,7 @@ export default function RequireAuth() {
   const location = useLocation()
 
   if (me.isLoading) {
-    return <PageLoader label="Memeriksa sesi" />
+    return <PageLoader label="Memeriksa sesi" className="min-h-full" />
   }
   if (!me.data) {
     const from = `${location.pathname}${location.search}`

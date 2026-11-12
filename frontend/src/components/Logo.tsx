@@ -28,7 +28,7 @@ export default function Logo({
         src="/logo.png"
         alt=""
         className={cn(
-          'object-contain object-left',
+          'object-contain object-center',
           compact ? 'h-8 w-auto max-w-[40px]' : 'h-9 w-auto max-w-[148px]',
           variant === 'dark' && 'brightness-0 invert',
         )}

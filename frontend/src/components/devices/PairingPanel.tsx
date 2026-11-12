@@ -2,11 +2,11 @@ import { Loader2 } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useConnectDevice, deviceKeys } from '../../hooks/useDevices.ts'
+import { useConnectDevice, patchDeviceInLists } from '../../hooks/useDevices.ts'
 import { useDeviceSocket, type DeviceSocketEvent } from '../../hooks/useDeviceSocket.ts'
 import { errorMessage } from '../../lib/errors.ts'
 import { devicesApi } from '../../services/devices.ts'
-import type { Device } from '../../types/device.ts'
+import type { Device, DeviceStatus } from '../../types/device.ts'
 import Button from '../ui/Button.tsx'
 
 export type PairingPhase = 'initializing' | 'waiting_qr' | 'qr' | 'connected' | 'expired' | 'failed'
@@ -17,6 +17,14 @@ type Props = {
   onCancel: () => void
   cancelLabel?: string
 }
+
+const PATCHABLE_STATUS: ReadonlySet<string> = new Set([
+  'pending',
+  'connecting',
+  'qr_pending',
+  'connected',
+  'error',
+])
 
 export default function PairingPanel({
   device,
@@ -34,10 +42,14 @@ export default function PairingPanel({
 
   useEffect(() => {
     doneRef.current = false
-    setPhase('initializing')
     setQrData(null)
     setQrImage(null)
     setMessage(null)
+    if (device.status === 'connecting' || device.status === 'qr_pending') {
+      setPhase('waiting_qr')
+      return
+    }
+    setPhase('initializing')
     let cancelled = false
     connect
       .mutateAsync(device)
@@ -55,7 +67,7 @@ export default function PairingPanel({
     return () => {
       cancelled = true
     }
-  }, [device.id])
+  }, [device.id, device.status])
 
   useEffect(() => {
     if (!qrData) {
@@ -86,18 +98,24 @@ export default function PairingPanel({
     }
   }, [qrData])
 
+  function syncStatus(status: DeviceStatus) {
+    patchDeviceInLists(queryClient, { ...device, status })
+  }
+
   async function finishConnected() {
     if (doneRef.current) {
       return
     }
     doneRef.current = true
     setPhase('connected')
-    void queryClient.invalidateQueries({ queryKey: deviceKeys.all })
     try {
       const data = await devicesApi.get(device.id)
+      patchDeviceInLists(queryClient, data.device)
       onConnected?.(data.device)
     } catch {
-      onConnected?.({ ...device, status: 'connected' })
+      const fallback = { ...device, status: 'connected' as const }
+      patchDeviceInLists(queryClient, fallback)
+      onConnected?.(fallback)
     }
   }
 
@@ -108,6 +126,9 @@ export default function PairingPanel({
       return
     }
     if (event.type === 'status') {
+      if (PATCHABLE_STATUS.has(event.status) && event.status !== 'connected') {
+        syncStatus(event.status as DeviceStatus)
+      }
       if (event.status === 'qr_pending') {
         setPhase((prev) => (prev === 'qr' || prev === 'connected' ? prev : 'waiting_qr'))
       }
@@ -124,8 +145,9 @@ export default function PairingPanel({
     }
     if (event.type === 'error') {
       setMessage(event.message)
-      setPhase(event.code === 'PAIRING_TIMEOUT' ? 'expired' : 'failed')
-      void queryClient.invalidateQueries({ queryKey: deviceKeys.all })
+      const expired = event.code === 'PAIRING_TIMEOUT'
+      setPhase(expired ? 'expired' : 'failed')
+      syncStatus(expired ? 'pending' : 'error')
     }
   }
 
@@ -139,6 +161,7 @@ export default function PairingPanel({
     setMessage(null)
     setQrData(null)
     setPhase('initializing')
+    doneRef.current = false
     connect
       .mutateAsync(device)
       .then(() => setPhase('waiting_qr'))

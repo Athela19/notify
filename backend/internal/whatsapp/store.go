@@ -10,6 +10,7 @@ import (
 
 	_ "github.com/lib/pq"
 	"go.mau.fi/whatsmeow/store/sqlstore"
+	"go.mau.fi/whatsmeow/types"
 )
 
 const schema = "wa_store"
@@ -113,6 +114,39 @@ func (s *Store) Unlink(ctx context.Context, deviceID string) error {
 	_, err := s.db.ExecContext(ctx, `
 		DELETE FROM wanot_device_link WHERE business_device_id = $1::uuid`, deviceID)
 	return err
+}
+
+func (s *Store) LinkedIDs(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT business_device_id::text FROM wanot_device_link`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteDevice(ctx context.Context, deviceID string) error {
+	jidStr, err := s.JID(ctx, deviceID)
+	if err != nil {
+		return err
+	}
+	if jidStr != "" {
+		jid, err := types.ParseJID(jidStr)
+		if err == nil {
+			if dev, err := s.c.GetDevice(ctx, jid); err == nil && dev != nil {
+				_ = dev.Delete(ctx)
+			}
+		}
+	}
+	return s.Unlink(ctx, deviceID)
 }
 
 func dsnSchema(raw, schemaName string) (string, error) {

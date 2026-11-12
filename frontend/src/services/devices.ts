@@ -29,6 +29,15 @@ export const devicesApi = {
     apiRequest<DeviceResponse>('/devices', { method: 'POST', body: input }),
   remove: (id: string) => apiRequest<void>(`/devices/${id}`, { method: 'DELETE' }),
   connect: (id: string) => apiRequest<DeviceResponse>(`/devices/${id}/connect`, { method: 'POST' }),
+  disconnect: (id: string) =>
+    apiRequest<DeviceResponse>(`/devices/${id}/disconnect`, { method: 'POST' }),
+  logout: (id: string) => apiRequest<DeviceResponse>(`/devices/${id}/logout`, { method: 'POST' }),
+  reconnect: (id: string) =>
+    apiRequest<DeviceResponse>(`/devices/${id}/reconnect`, { method: 'POST' }),
+  deactivate: (id: string) =>
+    apiRequest<DeviceResponse>(`/devices/${id}/deactivate`, { method: 'POST' }),
+  activate: (id: string) =>
+    apiRequest<DeviceResponse>(`/devices/${id}/activate`, { method: 'POST' }),
 }
 
 export function deviceWSURL(id: string): string {

@@ -104,12 +104,55 @@ func (r *Repo) MarkConnecting(ctx context.Context, tenantID, id string) (Device,
 			updated_at = now()
 		WHERE tenant_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
 		  AND (
-			status IN ('pending', 'logged_out', 'error', 'disconnected')
+			status IN ('pending', 'logged_out', 'error', 'disconnected', 'suspended')
 			OR (
 				status IN ('connecting', 'qr_pending')
 				AND (lease_expires_at IS NULL OR lease_expires_at < now())
 			)
 		  )
+		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
+		tenantID, id)
+	return scanDevice(row)
+}
+
+func (r *Repo) MarkDisconnected(ctx context.Context, tenantID, id string) (Device, error) {
+	row := r.pool.QueryRow(ctx, `
+		UPDATE devices
+		SET status = 'disconnected',
+		    engine_instance_id = NULL,
+		    lease_expires_at = NULL,
+		    updated_at = now()
+		WHERE tenant_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
+		  AND status IN ('connected', 'disconnected')
+		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
+		tenantID, id)
+	return scanDevice(row)
+}
+
+func (r *Repo) MarkLoggedOut(ctx context.Context, tenantID, id string) (Device, error) {
+	row := r.pool.QueryRow(ctx, `
+		UPDATE devices
+		SET status = 'logged_out',
+		    phone_number = NULL,
+		    engine_instance_id = NULL,
+		    lease_expires_at = NULL,
+		    updated_at = now()
+		WHERE tenant_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
+		  AND status IN ('connected', 'disconnected')
+		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
+		tenantID, id)
+	return scanDevice(row)
+}
+
+func (r *Repo) MarkSuspended(ctx context.Context, tenantID, id string) (Device, error) {
+	row := r.pool.QueryRow(ctx, `
+		UPDATE devices
+		SET status = 'suspended',
+		    engine_instance_id = NULL,
+		    lease_expires_at = NULL,
+		    updated_at = now()
+		WHERE tenant_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
+		  AND status IN ('connected', 'disconnected', 'suspended')
 		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
 		tenantID, id)
 	return scanDevice(row)

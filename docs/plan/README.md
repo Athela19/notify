@@ -19,4 +19,6 @@ Tidak ada plan aktif di folder ini.
 - Plan 02 WhatsApp engine/store — lihat `docs/feat/03-DEVICE.md`
 - Plan 03 Pairing QR — lihat `docs/feat/03-DEVICE.md`
 
-**Follow-up (belum ada file plan):** disconnect, reconnect otomatis penuh, logout, hapus session saat delete, messaging, limit device, OpenAPI.
+**Selesai (lifecycle Devices):** disconnect, logout, deactivate/activate, hapus session saat logout/delete — lihat `docs/feat/03-DEVICE.md`
+
+**Follow-up (belum ada file plan):** reconnect otomatis penuh, messaging, limit device, OpenAPI.

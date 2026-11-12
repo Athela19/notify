@@ -6,19 +6,50 @@ import type { Device } from '../../types/device.ts'
 type Props = {
   device: Device
   onConnect: (device: Device) => void
+  onDisconnect: (device: Device) => void
+  onLogout: (device: Device) => void
+  onDeactivate: (device: Device) => void
+  onActivate: (device: Device) => void
   onDelete: (device: Device) => void
   align?: 'left' | 'right'
 }
 
-function canConnect(status: Device['status']): boolean {
-  return status !== 'connected' && status !== 'suspended'
+type MenuItem = {
+  label: string
+  onClick: () => void
+  danger?: boolean
 }
 
-export default function DeviceActionsMenu({ device, onConnect, onDelete, align = 'right' }: Props) {
+export default function DeviceActionsMenu({
+  device,
+  onConnect,
+  onDisconnect,
+  onLogout,
+  onDeactivate,
+  onActivate,
+  onDelete,
+  align = 'right',
+}: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const menuId = useId()
-  const connectEnabled = canConnect(device.status)
+  const status = device.status
+
+  const items: MenuItem[] = []
+  if (status !== 'connected' && status !== 'suspended') {
+    items.push({ label: 'Connect', onClick: () => onConnect(device) })
+  }
+  if (status === 'connected') {
+    items.push({ label: 'Disconnect', onClick: () => onDisconnect(device) })
+  }
+  if (status === 'connected' || status === 'disconnected') {
+    items.push({ label: 'Nonaktifkan', onClick: () => onDeactivate(device) })
+    items.push({ label: 'Logout', onClick: () => onLogout(device) })
+  }
+  if (status === 'suspended') {
+    items.push({ label: 'Aktifkan', onClick: () => onActivate(device) })
+  }
+  items.push({ label: 'Hapus', onClick: () => onDelete(device), danger: true })
 
   useEffect(() => {
     if (!open) {
@@ -69,39 +100,25 @@ export default function DeviceActionsMenu({ device, onConnect, onDelete, align =
             align === 'right' ? 'right-0' : 'left-0',
           )}
         >
-          <button
-            role="menuitem"
-            type="button"
-            disabled={!connectEnabled}
-            aria-disabled={!connectEnabled}
-            title={connectEnabled ? undefined : 'Device sudah terhubung atau ditangguhkan'}
-            onClick={() => {
-              if (!connectEnabled) {
-                return
-              }
-              setOpen(false)
-              onConnect(device)
-            }}
-            className={cn(
-              'flex h-10 w-full items-center px-3 text-sm',
-              connectEnabled
-                ? 'text-neutral-800 hover:bg-neutral-50 focus-visible:bg-neutral-50 focus-visible:outline-none'
-                : 'cursor-not-allowed text-neutral-400',
-            )}
-          >
-            Connect
-          </button>
-          <button
-            role="menuitem"
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              onDelete(device)
-            }}
-            className="flex h-10 w-full items-center px-3 text-sm text-danger hover:bg-danger-bg focus-visible:bg-danger-bg focus-visible:outline-none"
-          >
-            Hapus
-          </button>
+          {items.map((entry) => (
+            <button
+              key={entry.label}
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                setOpen(false)
+                entry.onClick()
+              }}
+              className={cn(
+                'flex h-10 w-full items-center px-3 text-sm focus-visible:outline-none',
+                entry.danger
+                  ? 'text-danger hover:bg-danger-bg focus-visible:bg-danger-bg'
+                  : 'text-neutral-800 hover:bg-neutral-50 focus-visible:bg-neutral-50',
+              )}
+            >
+              {entry.label}
+            </button>
+          ))}
         </div>
       )}
     </div>

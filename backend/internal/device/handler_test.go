@@ -71,10 +71,10 @@ func TestFailMapsErrors(t *testing.T) {
 		msg    string
 	}{
 		{invalid("name", "Nama device sudah dipakai."), http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Periksa kembali data Anda."},
-		{ErrEmailNotVerified, http.StatusForbidden, "EMAIL_NOT_VERIFIED", "Email belum diverifikasi. Verifikasi email terlebih dahulu."},
-		{ErrAlreadyConnected, http.StatusUnprocessableEntity, "DEVICE_ALREADY_CONNECTED", "Device sudah terhubung. Putuskan dulu bila ingin pairing ulang."},
-		{ErrInvalidState, http.StatusUnprocessableEntity, "DEVICE_INVALID_STATE", "Status device tidak memungkinkan Connect saat ini."},
-		{ErrNotFound, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan."},
+		{ErrEmailNotVerified, http.StatusForbidden, "EMAIL_NOT_VERIFIED", "Email Anda belum diverifikasi. Verifikasi dulu ya."},
+		{ErrAlreadyConnected, http.StatusUnprocessableEntity, "DEVICE_ALREADY_CONNECTED", "Device ini sudah terhubung."},
+		{ErrInvalidState, http.StatusUnprocessableEntity, "DEVICE_INVALID_STATE", "Aksi ini belum bisa dilakukan untuk status device saat ini."},
+		{ErrNotFound, http.StatusNotFound, "NOT_FOUND", "Data yang dicari tidak ditemukan."},
 		{errors.New("boom"), http.StatusInternalServerError, "INTERNAL_ERROR", httpapi.GenericFailure},
 	}
 

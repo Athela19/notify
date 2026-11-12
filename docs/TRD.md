@@ -12,7 +12,7 @@
 
 **Dokumen terkait:** [PRD](./PRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md)
 
-> **Status implementasi:** API autentikasi, health check, Device CRUD (`/devices`), dan UI auth/dashboard/devices sudah berjalan. Binary `worker`, `engine`, dan `dispatcher` masih placeholder; pairing WhatsApp, queue, Webhook, API Key, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
+> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), dan UI auth/dashboard/devices sudah berjalan. Binary `worker` dan `dispatcher` masih placeholder; messaging, queue, Webhook, API Key, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
 
 ---
 
@@ -214,8 +214,10 @@ Versioning: versi mayor pada path (`/v1`). Breaking change hanya pada versi baru
 | GET | `/devices/:id` | Detail device |
 | POST | `/devices/:id/connect` | Mulai koneksi / pairing |
 | POST | `/devices/:id/disconnect` | Putus sementara (session dipertahankan) |
-| POST | `/devices/:id/reconnect` | Hubungkan ulang |
+| POST | `/devices/:id/reconnect` | Hubungkan ulang dari disconnected |
 | POST | `/devices/:id/logout` | Logout dari WhatsApp (session dihapus) |
+| POST | `/devices/:id/deactivate` | Nonaktifkan device → suspended |
+| POST | `/devices/:id/activate` | Aktifkan kembali dari suspended |
 | DELETE | `/devices/:id` | Hapus device |
 | GET | `/devices/:id/ws` | WebSocket QR & status |
 

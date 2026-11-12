@@ -52,6 +52,7 @@ func setLoggedOut(ctx context.Context, pool *pgxpool.Pool, deviceID string) erro
 	_, err := pool.Exec(ctx, `
 		UPDATE devices
 		SET status = 'logged_out',
+		    phone_number = NULL,
 		    engine_instance_id = NULL,
 		    lease_expires_at = NULL,
 		    updated_at = now()
@@ -63,9 +64,38 @@ func setDisconnected(ctx context.Context, pool *pgxpool.Pool, deviceID string) e
 	_, err := pool.Exec(ctx, `
 		UPDATE devices
 		SET status = 'disconnected',
+		    engine_instance_id = NULL,
+		    lease_expires_at = NULL,
 		    updated_at = now()
 		WHERE id = $1::uuid AND deleted_at IS NULL`, deviceID)
 	return err
+}
+
+func setSuspended(ctx context.Context, pool *pgxpool.Pool, deviceID string) error {
+	_, err := pool.Exec(ctx, `
+		UPDATE devices
+		SET status = 'suspended',
+		    engine_instance_id = NULL,
+		    lease_expires_at = NULL,
+		    updated_at = now()
+		WHERE id = $1::uuid AND deleted_at IS NULL`, deviceID)
+	return err
+}
+
+func setSuspendedIfActive(ctx context.Context, pool *pgxpool.Pool, deviceID string) (bool, error) {
+	tag, err := pool.Exec(ctx, `
+		UPDATE devices
+		SET status = 'suspended',
+		    engine_instance_id = NULL,
+		    lease_expires_at = NULL,
+		    updated_at = now()
+		WHERE id = $1::uuid
+		  AND deleted_at IS NULL
+		  AND status IN ('connected', 'disconnected')`, deviceID)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 func setDisconnectedIfConnected(ctx context.Context, pool *pgxpool.Pool, deviceID string) (bool, error) {
@@ -122,6 +152,14 @@ func publishError(ctx context.Context, pool *pgxpool.Pool, deviceID, code, messa
 		Type:     "error",
 		Code:     code,
 		Message:  message,
+	})
+}
+
+func publishCommand(ctx context.Context, pool *pgxpool.Pool, deviceID, command string) {
+	_ = realtime.Publish(ctx, pool, realtime.Event{
+		DeviceID: deviceID,
+		Type:     "command",
+		Payload:  command,
 	})
 }
 

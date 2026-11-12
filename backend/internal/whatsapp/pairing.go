@@ -62,15 +62,34 @@ func (e *Engine) pair(ctx context.Context, d Dev) error {
 	}
 
 	if cli.IsLoggedIn() {
-		return e.finishExisting(ctx, d, cli)
+		if e.hasPhone(ctx, d.ID) {
+			return e.finishExisting(ctx, d, cli)
+		}
+		e.purgeSession(ctx, d.ID)
+		cli, err = e.clients.Ensure(ctx, d.ID)
+		if err != nil {
+			return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
+		}
 	}
 
 	qrCh, err := cli.GetQRChannel(ctx)
 	if err != nil {
 		if errors.Is(err, whatsmeow.ErrQRStoreContainsID) || errors.Is(err, whatsmeow.ErrQRAlreadyConnected) {
-			return e.finishExisting(ctx, d, cli)
+			if e.hasPhone(ctx, d.ID) {
+				return e.finishExisting(ctx, d, cli)
+			}
+			e.purgeSession(ctx, d.ID)
+			cli, err = e.clients.Ensure(ctx, d.ID)
+			if err != nil {
+				return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
+			}
+			qrCh, err = cli.GetQRChannel(ctx)
+			if err != nil {
+				return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
+			}
+		} else {
+			return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
 		}
-		return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
 	}
 
 	if err := cli.Connect(); err != nil {

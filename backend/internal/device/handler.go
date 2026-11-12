@@ -103,6 +103,71 @@ func (h *Handler) connect(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"device": d}, nil)
 }
 
+func (h *Handler) disconnect(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	d, err := h.svc.Disconnect(r.Context(), user, tenant, r.PathValue("id"), h.meta(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"device": d}, nil)
+}
+
+func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	d, err := h.svc.Logout(r.Context(), user, tenant, r.PathValue("id"), h.meta(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"device": d}, nil)
+}
+
+func (h *Handler) reconnect(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	d, err := h.svc.Reconnect(r.Context(), user, tenant, r.PathValue("id"), h.meta(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"device": d}, nil)
+}
+
+func (h *Handler) deactivate(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	d, err := h.svc.Deactivate(r.Context(), user, tenant, r.PathValue("id"), h.meta(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"device": d}, nil)
+}
+
+func (h *Handler) activate(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	d, err := h.svc.Activate(r.Context(), user, tenant, r.PathValue("id"), h.meta(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"device": d}, nil)
+}
+
 func (h *Handler) actor(w http.ResponseWriter, r *http.Request) (auth.User, auth.Tenant, bool) {
 	user, ok := auth.UserFrom(r.Context())
 	if !ok {
@@ -151,7 +216,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrAlreadyConnected):
 		status, code, message = http.StatusUnprocessableEntity, "DEVICE_ALREADY_CONNECTED", "Device ini sudah terhubung."
 	case errors.Is(err, ErrInvalidState):
-		status, code, message = http.StatusUnprocessableEntity, "DEVICE_INVALID_STATE", "Device belum siap untuk dihubungkan sekarang."
+		status, code, message = http.StatusUnprocessableEntity, "DEVICE_INVALID_STATE", "Aksi ini belum bisa dilakukan untuk status device saat ini."
 	case errors.Is(err, errRealtimeUnavailable):
 		status, code, message = http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "Layanan belum siap. Coba lagi sebentar ya."
 	case errors.Is(err, ErrNotFound):

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"notifwa/internal/auth"
+	"notifwa/internal/platform/realtime"
 )
 
 type Service struct {
@@ -150,6 +151,155 @@ func (s *Service) Connect(ctx context.Context, user auth.User, tenant auth.Tenan
 	return updated, nil
 }
 
+func (s *Service) Disconnect(ctx context.Context, user auth.User, tenant auth.Tenant, id string, meta Meta) (Device, error) {
+	if err := requireVerified(user); err != nil {
+		return Device{}, err
+	}
+	if !validUUID(id) {
+		return Device{}, ErrNotFound
+	}
+	d, err := s.repo.Find(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrNotFound
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	if d.Status == "disconnected" {
+		return d, nil
+	}
+	if d.Status != "connected" {
+		return Device{}, ErrInvalidState
+	}
+	updated, err := s.repo.MarkDisconnected(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrInvalidState
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	s.audit(ctx, tenant.ID, user.ID, "device.disconnect", updated.ID, meta)
+	s.signal(ctx, updated.ID, "disconnect")
+	return updated, nil
+}
+
+func (s *Service) Logout(ctx context.Context, user auth.User, tenant auth.Tenant, id string, meta Meta) (Device, error) {
+	if err := requireVerified(user); err != nil {
+		return Device{}, err
+	}
+	if !validUUID(id) {
+		return Device{}, ErrNotFound
+	}
+	d, err := s.repo.Find(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrNotFound
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	if d.Status != "connected" && d.Status != "disconnected" {
+		return Device{}, ErrInvalidState
+	}
+	updated, err := s.repo.MarkLoggedOut(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrInvalidState
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	s.audit(ctx, tenant.ID, user.ID, "device.logout", updated.ID, meta)
+	s.signal(ctx, updated.ID, "logout")
+	return updated, nil
+}
+
+func (s *Service) Reconnect(ctx context.Context, user auth.User, tenant auth.Tenant, id string, meta Meta) (Device, error) {
+	if err := requireVerified(user); err != nil {
+		return Device{}, err
+	}
+	if !validUUID(id) {
+		return Device{}, ErrNotFound
+	}
+	d, err := s.repo.Find(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrNotFound
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	if d.Status != "disconnected" {
+		return Device{}, ErrInvalidState
+	}
+	updated, err := s.repo.MarkConnecting(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrInvalidState
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	s.audit(ctx, tenant.ID, user.ID, "device.reconnect", updated.ID, meta)
+	return updated, nil
+}
+
+func (s *Service) Deactivate(ctx context.Context, user auth.User, tenant auth.Tenant, id string, meta Meta) (Device, error) {
+	if err := requireVerified(user); err != nil {
+		return Device{}, err
+	}
+	if !validUUID(id) {
+		return Device{}, ErrNotFound
+	}
+	d, err := s.repo.Find(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrNotFound
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	if d.Status == "suspended" {
+		return d, nil
+	}
+	if d.Status != "connected" && d.Status != "disconnected" {
+		return Device{}, ErrInvalidState
+	}
+	updated, err := s.repo.MarkSuspended(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrInvalidState
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	s.audit(ctx, tenant.ID, user.ID, "device.deactivate", updated.ID, meta)
+	s.signal(ctx, updated.ID, "deactivate")
+	return updated, nil
+}
+
+func (s *Service) Activate(ctx context.Context, user auth.User, tenant auth.Tenant, id string, meta Meta) (Device, error) {
+	if err := requireVerified(user); err != nil {
+		return Device{}, err
+	}
+	if !validUUID(id) {
+		return Device{}, ErrNotFound
+	}
+	d, err := s.repo.Find(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrNotFound
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	if d.Status != "suspended" {
+		return Device{}, ErrInvalidState
+	}
+	updated, err := s.repo.MarkConnecting(ctx, tenant.ID, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Device{}, ErrInvalidState
+	}
+	if err != nil {
+		return Device{}, err
+	}
+	s.audit(ctx, tenant.ID, user.ID, "device.activate", updated.ID, meta)
+	return updated, nil
+}
+
 func (s *Service) Delete(ctx context.Context, user auth.User, tenant auth.Tenant, id string, meta Meta) error {
 	if err := requireVerified(user); err != nil {
 		return err
@@ -177,7 +327,16 @@ func (s *Service) Delete(ctx context.Context, user auth.User, tenant auth.Tenant
 	}
 
 	s.audit(ctx, tenant.ID, user.ID, "device.delete", deletedID, meta)
+	s.signal(ctx, deletedID, "logout")
 	return nil
+}
+
+func (s *Service) signal(ctx context.Context, deviceID, command string) {
+	_ = realtime.Publish(ctx, s.pool, realtime.Event{
+		DeviceID: deviceID,
+		Type:     "command",
+		Payload:  command,
+	})
 }
 
 func (s *Service) audit(ctx context.Context, tenantID, actorID, action, resourceID string, meta Meta) {

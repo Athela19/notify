@@ -2,7 +2,7 @@
 
 WhatsApp Notification & Messaging Gateway berbasis SaaS: hubungkan akun WhatsApp, kirim dan terima pesan, lalu integrasikan lewat REST API dan Webhook.
 
-> Status: **Authentication selesai**; **Device CRUD** selesai; **Engine store/lease** (`whatsmeow` di modul `whatsapp`) siap. Pairing QR, messaging, API key, webhook, queue, admin masih plan/spesifikasi di [`docs/feat/`](./docs/feat/) dan [`docs/plan/`](./docs/plan/). Integrasi WhatsApp memakai protokol WhatsApp Web tidak resmi, bukan produk Meta.
+> Status: **Authentication selesai**; **Devices** (CRUD + pairing QR + lifecycle disconnect/logout/nonaktifkan) selesai. Messaging, API key, webhook, queue, admin masih plan/spesifikasi di [`docs/feat/`](./docs/feat/) dan [`docs/plan/`](./docs/plan/). Integrasi WhatsApp memakai protokol WhatsApp Web tidak resmi, bukan produk Meta.
 
 ## Fitur Saat Ini
 
@@ -15,8 +15,8 @@ WhatsApp Notification & Messaging Gateway berbasis SaaS: hubungkan akun WhatsApp
 - Rate limit in-memory untuk register, login, OTP, dan reset password.
 - Audit log untuk aksi autentikasi.
 - UI dashboard Wanot: halaman auth, settings, overview, devices (CRUD), sidebar responsif, dan placeholder modul berikutnya.
-- Device management: daftar / tambah / hapus (menu aksi titik tiga), soft delete, tanpa limit; pairing QR menyusul.
-- Engine WhatsApp: store Postgres (`wa_store`), lease device, prepare client `whatsmeow` (belum Connect/QR).
+- Device management: daftar / tambah / hapus, pairing QR, disconnect, logout, nonaktifkan/aktifkan, soft delete, tanpa limit.
+- Engine WhatsApp: store Postgres (`wa_store`), lease, pairing QR, restore session, event logout/disconnect/ban.
 
 ## Stack
 
@@ -182,10 +182,17 @@ Prefix: `/api/v1`. Semua memakai sesi dashboard + `Cache-Control: no-store`. Mut
 
 | Method | Endpoint | Akses |
 |---|---|---|
-| GET | `/devices` | sesi |
+| GET | `/devices` | sesi (`q`, `status`, `page`, `per_page`) |
 | POST | `/devices` | sesi + CSRF (email terverifikasi) |
 | GET | `/devices/:id` | sesi |
+| POST | `/devices/:id/connect` | sesi + CSRF |
+| POST | `/devices/:id/disconnect` | sesi + CSRF |
+| POST | `/devices/:id/reconnect` | sesi + CSRF |
+| POST | `/devices/:id/logout` | sesi + CSRF |
+| POST | `/devices/:id/deactivate` | sesi + CSRF |
+| POST | `/devices/:id/activate` | sesi + CSRF |
 | DELETE | `/devices/:id` | sesi + CSRF |
+| GET | `/devices/:id/ws` | sesi (WebSocket) |
 
 Cookie:
 

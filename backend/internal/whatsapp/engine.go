@@ -30,8 +30,9 @@ type Engine struct {
 	lease   *Lease
 	clients *Clients
 
-	pairMu  sync.Mutex
-	pairing map[string]*pairJob
+	pairMu    sync.Mutex
+	pairing   map[string]*pairJob
+	cmdCursor int64
 }
 
 type pairJob struct {
@@ -68,6 +69,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 		pairing: map[string]*pairJob{},
 	}
 	eng.clients = newClients(store, log, eng.onClientEvent)
+	eng.initCommandCursor(ctx)
 	return eng, nil
 }
 
@@ -114,6 +116,9 @@ func (e *Engine) Run(ctx context.Context) error {
 }
 
 func (e *Engine) step(ctx context.Context) error {
+	e.processCommands(ctx)
+	e.purgeOrphans(ctx)
+
 	if _, err := e.lease.Renew(ctx); err != nil {
 		return err
 	}
@@ -126,8 +131,10 @@ func (e *Engine) step(ctx context.Context) error {
 		switch d.Status {
 		case "connecting", "qr_pending":
 			e.startPairing(ctx, d)
-		case "connected", "disconnected":
+		case "connected":
 			e.keepAlive(ctx, d)
+		case "disconnected", "suspended", "logged_out":
+			_ = e.lease.Free(ctx, d.ID)
 		default:
 			if _, err := e.clients.Ensure(ctx, d.ID); err != nil {
 				e.log.Error("ensure client failed", "device_id", d.ID, "error", err)
@@ -145,7 +152,7 @@ func (e *Engine) step(ctx context.Context) error {
 		switch claimed.Status {
 		case "connecting", "qr_pending", "pending":
 			e.startPairing(ctx, claimed)
-		case "connected", "disconnected":
+		case "connected":
 			e.keepAlive(ctx, claimed)
 		default:
 			if _, err := e.clients.Ensure(ctx, claimed.ID); err != nil {
@@ -156,7 +163,10 @@ func (e *Engine) step(ctx context.Context) error {
 
 	keep := make(map[string]struct{}, len(held))
 	for _, d := range held {
-		keep[d.ID] = struct{}{}
+		switch d.Status {
+		case "connecting", "qr_pending", "connected", "pending":
+			keep[d.ID] = struct{}{}
+		}
 	}
 	e.stopPairingExcept(keep)
 	e.clients.DropExcept(keep)

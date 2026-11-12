@@ -19,6 +19,11 @@ func NewHTTP(svc *Service, guard *auth.Guard, hub *realtime.Hub, origins []strin
 	mux.HandleFunc("GET /api/v1/devices/{id}", guard.Session(h.get))
 	mux.HandleFunc("DELETE /api/v1/devices/{id}", guard.Session(guard.CSRF(h.remove)))
 	mux.HandleFunc("POST /api/v1/devices/{id}/connect", guard.Session(guard.CSRF(h.connect)))
+	mux.HandleFunc("POST /api/v1/devices/{id}/disconnect", guard.Session(guard.CSRF(h.disconnect)))
+	mux.HandleFunc("POST /api/v1/devices/{id}/logout", guard.Session(guard.CSRF(h.logout)))
+	mux.HandleFunc("POST /api/v1/devices/{id}/reconnect", guard.Session(guard.CSRF(h.reconnect)))
+	mux.HandleFunc("POST /api/v1/devices/{id}/deactivate", guard.Session(guard.CSRF(h.deactivate)))
+	mux.HandleFunc("POST /api/v1/devices/{id}/activate", guard.Session(guard.CSRF(h.activate)))
 	mux.HandleFunc("GET /api/v1/devices/{id}/ws", guard.Session(h.ws))
 	return guard.Wrap(mux)
 }

@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Filter, Plus, Search, Smartphone, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import ConfirmActionDialog from '../components/devices/ConfirmActionDialog.tsx'
 import DeleteDeviceDialog from '../components/devices/DeleteDeviceDialog.tsx'
 import DeviceActionsMenu from '../components/devices/DeviceActionsMenu.tsx'
 import DeviceFormDialog from '../components/devices/DeviceFormDialog.tsx'
@@ -10,7 +11,13 @@ import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
 import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import PageLoader from '../components/PageLoader.tsx'
-import { useDevices } from '../hooks/useDevices.ts'
+import {
+  useActivateDevice,
+  useDeactivateDevice,
+  useDevices,
+  useDisconnectDevice,
+  useLogoutDevice,
+} from '../hooks/useDevices.ts'
 import { useMe } from '../hooks/useMe.ts'
 import { cn } from '../lib/cn.ts'
 import { errorMessage } from '../lib/errors.ts'
@@ -44,6 +51,14 @@ const gridCols =
 
 const PER_PAGE = 10
 
+type ConfirmKind = 'disconnect' | 'logout' | 'deactivate'
+
+type Feedback = {
+  title: string
+  message: string
+  tone: 'success' | 'error' | 'info'
+}
+
 function statusTone(status: DeviceStatus): 'neutral' | 'success' | 'warning' | 'error' | 'info' {
   switch (status) {
     case 'connected':
@@ -62,23 +77,23 @@ function statusTone(status: DeviceStatus): 'neutral' | 'success' | 'warning' | '
   }
 }
 
-type Feedback = {
-  title: string
-  message: string
-  tone: 'success' | 'error' | 'info'
-}
-
 export default function Devices() {
   const { data: session } = useMe()
   const [formOpen, setFormOpen] = useState(false)
   const [verifyOpen, setVerifyOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Device | null>(null)
   const [pairingDevice, setPairingDevice] = useState<Device | null>(null)
+  const [confirm, setConfirm] = useState<{ kind: ConfirmKind; device: Device } | null>(null)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [queryInput, setQueryInput] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'' | DeviceStatus>('')
   const [page, setPage] = useState(1)
+
+  const disconnect = useDisconnectDevice()
+  const logout = useLogoutDevice()
+  const deactivate = useDeactivateDevice()
+  const activate = useActivateDevice()
 
   const verified = Boolean(session?.user.email_verified_at)
   const hasActiveFilter = query.length > 0 || statusFilter !== ''
@@ -113,20 +128,68 @@ export default function Devices() {
     }
   }, [devices.isError, devices.error])
 
-  function onAdd() {
+  function requireVerified(): boolean {
     if (!verified) {
       setVerifyOpen(true)
+      return false
+    }
+    return true
+  }
+
+  function onAdd() {
+    if (!requireVerified()) {
       return
     }
     setFormOpen(true)
   }
 
   function onConnect(device: Device) {
-    if (!verified) {
-      setVerifyOpen(true)
+    if (!requireVerified()) {
       return
     }
     setPairingDevice(device)
+  }
+
+  function onActivate(device: Device) {
+    if (!requireVerified()) {
+      return
+    }
+    activate.mutate(device, {
+      onSuccess: (data) => setPairingDevice(data.device),
+      onError: (err) =>
+        setFeedback({ title: 'Gagal mengaktifkan', message: errorMessage(err), tone: 'error' }),
+    })
+  }
+
+  function runConfirm() {
+    if (!confirm) {
+      return
+    }
+    const { kind, device } = confirm
+    const action =
+      kind === 'disconnect' ? disconnect : kind === 'logout' ? logout : deactivate
+    const okTitle =
+      kind === 'disconnect'
+        ? 'Device diputus'
+        : kind === 'logout'
+          ? 'Logout berhasil'
+          : 'Device dinonaktifkan'
+    const okMessage =
+      kind === 'disconnect'
+        ? `Koneksi “${device.name}” diputus sementara.`
+        : kind === 'logout'
+          ? `Device “${device.name}” sudah keluar dari WhatsApp.`
+          : `Device “${device.name}” dinonaktifkan.`
+    action.mutate(device, {
+      onSuccess: () => {
+        setConfirm(null)
+        setFeedback({ title: 'Berhasil', message: okMessage || okTitle, tone: 'success' })
+      },
+      onError: (err) => {
+        setConfirm(null)
+        setFeedback({ title: 'Gagal', message: errorMessage(err), tone: 'error' })
+      },
+    })
   }
 
   function clearFilters() {
@@ -134,6 +197,25 @@ export default function Devices() {
     setQuery('')
     setStatusFilter('')
     setPage(1)
+  }
+
+  const confirmLoading = disconnect.isPending || logout.isPending || deactivate.isPending
+  const menuProps = {
+    onConnect,
+    onDisconnect: (device: Device) => {
+      if (!requireVerified()) return
+      setConfirm({ kind: 'disconnect', device })
+    },
+    onLogout: (device: Device) => {
+      if (!requireVerified()) return
+      setConfirm({ kind: 'logout', device })
+    },
+    onDeactivate: (device: Device) => {
+      if (!requireVerified()) return
+      setConfirm({ kind: 'deactivate', device })
+    },
+    onActivate,
+    onDelete: setPendingDelete,
   }
 
   return (
@@ -275,11 +357,7 @@ export default function Devices() {
                     {formatDateTime(device.created_at)}
                   </span>
                   <span className="flex justify-end" role="cell">
-                    <DeviceActionsMenu
-                      device={device}
-                      onConnect={onConnect}
-                      onDelete={setPendingDelete}
-                    />
+                    <DeviceActionsMenu device={device} {...menuProps} />
                   </span>
                 </div>
               ))}
@@ -296,11 +374,7 @@ export default function Devices() {
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge tone={statusTone(device.status)}>{statusLabel[device.status]}</Badge>
-                    <DeviceActionsMenu
-                      device={device}
-                      onConnect={onConnect}
-                      onDelete={setPendingDelete}
-                    />
+                    <DeviceActionsMenu device={device} {...menuProps} />
                   </div>
                 </div>
                 <dl className="grid grid-cols-2 gap-2 text-[13px] text-neutral-500">
@@ -366,6 +440,34 @@ export default function Devices() {
           })
         }
         onError={(message) => setFeedback({ title: 'Gagal menghapus', message, tone: 'error' })}
+      />
+      <ConfirmActionDialog
+        open={confirm !== null}
+        title={
+          confirm?.kind === 'disconnect'
+            ? 'Putus koneksi?'
+            : confirm?.kind === 'logout'
+              ? 'Logout device?'
+              : 'Nonaktifkan device?'
+        }
+        description={
+          confirm?.kind === 'disconnect'
+            ? `Koneksi “${confirm.device.name}” akan diputus sementara. Session tetap disimpan.`
+            : confirm?.kind === 'logout'
+              ? `Device “${confirm.device.name}” akan keluar dari WhatsApp dan session dihapus.`
+              : `Device “${confirm?.device.name ?? ''}” akan dinonaktifkan. Session tetap disimpan.`
+        }
+        confirmLabel={
+          confirm?.kind === 'disconnect'
+            ? 'Putus'
+            : confirm?.kind === 'logout'
+              ? 'Logout'
+              : 'Nonaktifkan'
+        }
+        destructive={confirm?.kind === 'logout'}
+        loading={confirmLoading}
+        onConfirm={runConfirm}
+        onClose={() => setConfirm(null)}
       />
       <PairingDialog
         device={pairingDevice}

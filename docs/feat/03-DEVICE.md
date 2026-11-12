@@ -107,6 +107,17 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - Engine claim: `connecting|qr_pending|connected` saja (bukan `disconnected`/`suspended`).
 - Event `Disconnected` bersifat transient: status DB tetap `connected`; `keepAlive` reconnect. Baru `disconnected` setelah 3 gagal reconnect beruntun (atau `StreamReplaced` / logout / ban).
 
+### UI restyle (DESIGN.md)
+
+- Halaman Devices memakai `components/ui/*` (Badge, Button, Card, Dialog, **Input**, **Select**).
+- Page title saja (tanpa subheadline).
+- Layout: shell `h-full` → main `flex-1` (sisa viewport setelah header 72px + padding) → datagrid `flex-1` mengisi sisa area.
+- Datagrid: header kolom (border bawah saja, tanpa background) + body fleksibel + **pagination footer selalu tampil**; loading/empty di dalam body yang sama.
+- `Select` = custom listbox (bukan native `<select>`/OS dropdown); selected `brand-50` + check icon.
+- Toolbar filter: `Input` + `Select` standar.
+- Pola modal Devices: area stage (loading/ikon/QR) di atas; status/error di bawahnya (`ModalStage` / `ModalMessage`) — pairing, confirm, delete, form, verify, feedback.
+- Tidak mengubah kontrak API/hooks/WS.
+
 ### Keputusan
 
 - Connect ulang saat pairing aktif = **idempotent 202**.

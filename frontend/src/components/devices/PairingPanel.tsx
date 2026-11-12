@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useConnectDevice, patchDeviceInLists } from '../../hooks/useDevices.ts'
 import { useDeviceSocket, type DeviceSocketEvent } from '../../hooks/useDeviceSocket.ts'
+import { cn } from '../../lib/cn.ts'
 import { errorMessage } from '../../lib/errors.ts'
 import { devicesApi } from '../../services/devices.ts'
 import type { Device, DeviceStatus } from '../../types/device.ts'
 import Button from '../ui/Button.tsx'
+import { ModalMessage, ModalStage } from '../ui/ModalStage.tsx'
 
 export type PairingPhase = 'initializing' | 'waiting_qr' | 'qr' | 'connected' | 'expired' | 'failed'
 
@@ -172,26 +174,30 @@ export default function PairingPanel({
   }
 
   const loading = phase === 'initializing' || phase === 'waiting_qr' || phase === 'connected'
+  const showQr = Boolean(qrImage) && (phase === 'qr' || phase === 'expired')
+  const isError = phase === 'failed' || phase === 'expired'
 
   return (
     <div className="space-y-4">
-      <p className="text-center text-sm text-neutral-500">{statusCopy(phase)}</p>
+      {showQr ? (
+        <div className="flex justify-center">
+          <img
+            src={qrImage!}
+            alt="Kode QR WhatsApp"
+            className={cn('h-[240px] w-[240px]', phase === 'expired' && 'opacity-40')}
+          />
+        </div>
+      ) : loading ? (
+        <ModalStage>
+          <Loader2 className="h-8 w-8 animate-spin text-brand-500" aria-hidden="true" />
+        </ModalStage>
+      ) : null}
 
-      {message && <p className="text-center text-sm text-danger">{message}</p>}
-
-      <div className="flex justify-center">
-        {qrImage && phase === 'qr' ? (
-          <img src={qrImage} alt="Kode QR WhatsApp" className="h-[240px] w-[240px]" />
-        ) : (
-          <div className="flex h-[240px] w-[240px] items-center justify-center">
-            {loading ? (
-              <Loader2 className="h-8 w-8 animate-spin text-brand-500" aria-hidden="true" />
-            ) : (
-              <p className="text-sm text-neutral-500">QR belum tersedia</p>
-            )}
-          </div>
-        )}
-      </div>
+      <ModalMessage
+        title={isError ? statusCopy(phase) : undefined}
+        detail={isError ? message : statusCopy(phase)}
+        tone={isError ? 'error' : 'neutral'}
+      />
 
       <div className="flex justify-center gap-2">
         {(phase === 'expired' || phase === 'failed') && (

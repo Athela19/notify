@@ -65,7 +65,7 @@ export default function Dialog({ open, title, description, onClose, children, cl
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          'relative z-10 w-full max-w-md rounded-lg border border-neutral-200 bg-white p-5 shadow-lg',
+          'relative z-10 w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown',
           className,
         )}
       >

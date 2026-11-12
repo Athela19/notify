@@ -45,11 +45,11 @@ const sections: { label: string; items: NavItem[] }[] = [
 
 function itemClass(active: boolean) {
   return cn(
-    'flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition duration-hover',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1',
+    'flex h-[42px] items-center gap-3 rounded-nav px-3 text-sm font-medium transition duration-hover',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-0',
     active
-      ? 'bg-brand-50 text-brand-600'
-      : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900',
+      ? 'bg-brand-500 text-white'
+      : 'text-white/70 hover:bg-sidebar-hover hover:text-white',
   )
 }
 
@@ -61,25 +61,25 @@ type Props = {
 
 export default function Sidebar({ onNavigate, onClose, className }: Props) {
   return (
-    <aside className={cn('flex h-full w-full flex-col bg-white', className)}>
-      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-neutral-200 px-4">
-        <Logo />
+    <aside className={cn('flex h-full w-full flex-col bg-sidebar', className)}>
+      <div className="flex h-[76px] shrink-0 items-center justify-between gap-2 px-4">
+        <Logo variant="dark" />
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup navigasi"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-nav text-white/70 hover:bg-sidebar-hover hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 md:hidden"
           >
             <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
           </button>
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Navigasi utama">
+      <nav className="flex-1 overflow-y-auto px-4 py-4" aria-label="Navigasi utama">
         {sections.map((section) => (
           <div key={section.label} className="mb-6 last:mb-0">
-            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-white/40">
               {section.label}
             </p>
             <div className="space-y-1">

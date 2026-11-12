@@ -1,13 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Menu } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useMe } from '../hooks/useMe.ts'
 import { cn } from '../lib/cn.ts'
 import { APP_NAME } from '../lib/env.ts'
 import { authApi } from '../services/auth.ts'
+import Header from './Header.tsx'
 import Sidebar from './Sidebar.tsx'
-import UserMenu from './UserMenu.tsx'
 
 function roleLabel(role?: string): string {
   if (role === 'super_admin') {
@@ -58,8 +57,8 @@ export default function Layout() {
   const closeDrawer = () => setDrawer(false)
 
   return (
-    <div className="min-h-full bg-white">
-      <div className="fixed inset-y-0 left-0 z-30 hidden w-sidebar border-r border-neutral-200 md:flex">
+    <div className="flex h-full flex-col bg-neutral-50">
+      <div className="fixed inset-y-0 left-0 z-30 hidden w-sidebar md:flex">
         <Sidebar />
       </div>
 
@@ -84,7 +83,7 @@ export default function Layout() {
           aria-modal="true"
           aria-label="Navigasi utama"
           className={cn(
-            'absolute inset-y-0 left-0 w-sidebar border-r border-neutral-200 shadow-lg transition-transform duration-sidebar',
+            'absolute inset-y-0 left-0 w-sidebar shadow-lg transition-transform duration-sidebar',
             drawer ? 'translate-x-0' : '-translate-x-full',
           )}
         >
@@ -92,27 +91,15 @@ export default function Layout() {
         </div>
       </div>
 
-      <div className="min-h-full md:pl-sidebar">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-neutral-200 bg-white px-4 sm:px-6">
-          <button
-            type="button"
-            onClick={() => setDrawer(true)}
-            aria-label="Buka navigasi"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:hidden"
-          >
-            <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          </button>
+      <div className="flex min-h-0 flex-1 flex-col md:pl-sidebar">
+        <Header
+          name={name}
+          role={roleLabel(user?.role)}
+          onOpenNav={() => setDrawer(true)}
+          onLogout={() => logout.mutate()}
+        />
 
-          <div className="min-w-0 flex-1" aria-hidden="true" />
-
-          <UserMenu
-            name={name}
-            role={roleLabel(user?.role)}
-            onLogout={() => logout.mutate()}
-          />
-        </header>
-
-        <main className="mx-auto w-full max-w-content p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto flex min-h-0 w-full max-w-content flex-1 flex-col p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

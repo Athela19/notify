@@ -96,7 +96,7 @@ export default function DeviceActionsMenu({
           id={menuId}
           role="menu"
           className={cn(
-            'absolute z-50 mt-1 w-44 overflow-hidden rounded-md border border-neutral-200 bg-white py-1 shadow-md',
+            'absolute z-50 mt-1 w-44 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-dropdown',
             align === 'right' ? 'right-0' : 'left-0',
           )}
         >

@@ -16,7 +16,7 @@ const variants: Record<Variant, string> = {
   primary:
     'bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300',
   secondary:
-    'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 active:bg-neutral-300 disabled:text-neutral-400',
+    'border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 active:bg-neutral-100 disabled:text-neutral-400',
   outline:
     'border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 active:bg-neutral-100 disabled:text-neutral-400',
   ghost:
@@ -47,7 +47,7 @@ export default function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition duration-hover',
+        'inline-flex items-center justify-center gap-2 rounded-md font-medium transition duration-hover',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
         'disabled:cursor-not-allowed',
         variants[variant],

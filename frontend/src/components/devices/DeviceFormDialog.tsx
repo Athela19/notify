@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import Button from '../ui/Button.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import Input from '../ui/Input.tsx'
+import { ModalMessage, ModalStage } from '../ui/ModalStage.tsx'
 import { useCreateDevice } from '../../hooks/useDevices.ts'
 import { cn } from '../../lib/cn.ts'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
@@ -80,37 +81,42 @@ export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
       <StepIndicator step={step} />
 
       {step === 1 && (
-        create.isPending ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-brand-500" aria-hidden="true" />
-            <span className="sr-only">Menyimpan</span>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
-            {create.isError && !Object.keys(fields).length && (
-              <p className="text-sm text-danger">{errorMessage(create.error)}</p>
-            )}
-            <Input
-              label="Nama device"
-              name="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              error={fields.name}
-              maxLength={64}
-              autoComplete="off"
-              placeholder="Nomor Utama"
-              required
-            />
-            <div className="flex justify-end gap-2 pt-1">
-              <Button type="button" variant="outline" onClick={onClose}>
-                Batal
-              </Button>
-              <Button type="submit" disabled={!name.trim()}>
-                Lanjut
-              </Button>
-            </div>
-          </form>
-        )
+        <div className="mt-4 space-y-4">
+          {create.isPending ? (
+            <>
+              <ModalStage>
+                <Loader2 className="h-8 w-8 animate-spin text-brand-500" aria-hidden="true" />
+                <span className="sr-only">Menyimpan</span>
+              </ModalStage>
+              <ModalMessage detail="Menyimpan device…" />
+            </>
+          ) : (
+            <form onSubmit={submit} className="space-y-4" noValidate>
+              <Input
+                label="Nama device"
+                name="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                error={fields.name}
+                maxLength={64}
+                autoComplete="off"
+                placeholder="Nomor Utama"
+                required
+              />
+              {create.isError && !Object.keys(fields).length && (
+                <ModalMessage title="Gagal menyimpan." detail={errorMessage(create.error)} tone="error" />
+              )}
+              <div className="flex justify-end gap-2 pt-1">
+                <Button type="button" variant="outline" onClick={onClose}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={!name.trim()}>
+                  Lanjut
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
       )}
 
       {step === 2 && created && (

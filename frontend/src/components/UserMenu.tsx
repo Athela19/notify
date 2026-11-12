@@ -50,10 +50,10 @@ export default function UserMenu({ name, role, onLogout }: Props) {
           'hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
         )}
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-600">
           {initials(name)}
         </span>
-        <span className="min-w-0 text-left">
+        <span className="hidden min-w-0 text-left sm:block">
           <span className="block truncate text-[13px] font-medium text-neutral-800">{name}</span>
           <span className="block truncate text-xs text-neutral-500">{role}</span>
         </span>
@@ -63,7 +63,7 @@ export default function UserMenu({ name, role, onLogout }: Props) {
         <div
           id={menuId}
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-md border border-neutral-200 bg-white py-1 shadow-md"
+          className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-dropdown"
         >
           <Link
             role="menuitem"

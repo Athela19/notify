@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useId, useState } from 'react'
-import type { InputHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, ReactNode } from 'react'
 import { cn } from '../../lib/cn.ts'
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
@@ -9,7 +9,12 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   hint?: string
   id?: string
   reveal?: boolean
+  hideLabel?: boolean
+  leading?: ReactNode
 }
+
+const fieldClass =
+  'h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 transition duration-hover placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-offset-0 disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500'
 
 export default function Input({
   label,
@@ -18,6 +23,8 @@ export default function Input({
   id,
   className,
   reveal = false,
+  hideLabel = false,
+  leading,
   type,
   ...rest
 }: Props) {
@@ -30,24 +37,33 @@ export default function Input({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="block text-sm font-medium text-neutral-700">
+      <label
+        htmlFor={inputId}
+        className={cn(
+          'block text-sm font-medium text-neutral-700',
+          hideLabel && 'sr-only',
+        )}
+      >
         {label}
       </label>
       <div className="relative">
+        {leading && (
+          <span className="pointer-events-none absolute inset-y-0 left-0 flex w-10 items-center justify-center text-neutral-400">
+            {leading}
+          </span>
+        )}
         <input
           id={inputId}
           type={revealable ? (visible ? 'text' : 'password') : type}
           aria-invalid={error ? true : undefined}
           aria-describedby={message ? messageId : undefined}
           className={cn(
-            'h-10 w-full rounded-md border bg-white px-3 text-sm text-neutral-900 transition duration-hover',
-            'placeholder:text-neutral-400',
-            'focus:outline-none focus:ring-2 focus:ring-offset-0',
+            fieldClass,
             error
-              ? 'border-danger focus:border-danger focus:ring-red-100'
+              ? 'border-danger focus:border-danger focus:ring-danger-bg'
               : 'border-neutral-200 focus:border-brand-500 focus:ring-brand-100',
-            'disabled:cursor-not-allowed disabled:bg-neutral-100 disabled:text-neutral-500',
-            revealable && 'pr-10',
+            leading ? 'pl-9' : undefined,
+            revealable ? 'pr-10' : undefined,
             className,
           )}
           {...rest}

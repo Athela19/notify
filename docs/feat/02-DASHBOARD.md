@@ -51,12 +51,13 @@ Device connected/disconnected, message sent/received/failed.
 
 ## Catatan Implementasi
 
-- Shell dashboard:
-  - `Layout.tsx` — sidebar desktop fixed 248px (tidak bisa ditutup), drawer mobile, header sticky.
-  - `Sidebar.tsx` — menu penuh saja (Utama, Developer, Akun/Settings); tanpa profil/logout.
-  - `UserMenu.tsx` — navbar: foto (inisial), nama, role; dropdown hanya Pengaturan profil + Keluar.
-  - `Logo.tsx` — `/logo.png`.
+- Shell dashboard (DESIGN.md):
+  - `Layout.tsx` — sidebar desktop fixed **240px**, drawer mobile, content bg `#F7F8FA`.
+  - `Sidebar.tsx` — navy `#14233F`; menu Utama / Developer / Akun; tanpa profil/logout.
+  - `Header.tsx` — tinggi 72px; **notifikasi placeholder** + `UserMenu` di kanan (tanpa search global).
+  - `UserMenu.tsx` — avatar inisial, nama, role; dropdown Pengaturan profil + Keluar.
+  - `Logo.tsx` — `/logo.png` (+ variant `dark` di sidebar).
 - Breakpoint: sidebar fixed dari `md` (768px); `<md` memakai drawer (slide, overlay, Escape, kunci scroll body).
-- Header: judul halaman + user menu (tanpa notifikasi; belum ada API).
-- `Overview.tsx` menampilkan status API dari `/api/v1/health/live` dan kartu statistik placeholder.
+- Backlog shell (search header, notifikasi real, toast, restyle halaman lain): lihat [11-APP-SHELL](./11-APP-SHELL.md).
+- `Overview.tsx` menampilkan status API dari `/api/v1/health/live` dan kartu statistik placeholder — **belum** KPI/grafik DESIGN.
 - Endpoint `/dashboard/*`, `/usage`, serta agregasi database belum ada. Tabel `usage_counters` belum dibuat.

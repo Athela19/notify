@@ -11,6 +11,7 @@ import (
 	"notifwa/internal/auth"
 	"notifwa/internal/auth/mailer"
 	"notifwa/internal/broadcast"
+	"notifwa/internal/dashboard"
 	"notifwa/internal/device"
 	"notifwa/internal/messaging"
 	"notifwa/internal/platform/app"
@@ -96,6 +97,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	msgSvc := messaging.New(pool, log)
 	msgHTTP := messaging.NewHTTP(msgSvc, guard, log)
 	broadcastHTTP := broadcast.NewHTTP(broadcast.New(pool, msgSvc), guard, log)
+	dashboardHTTP := dashboard.NewHTTP(dashboard.New(pool), guard, log)
 	realtimeWS := &realtime.WSHandler{
 		Hub:         hub,
 		OriginHosts: realtime.OriginHosts(origins),
@@ -129,7 +131,8 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		Handler: httpapi.New(httpapi.Deps{
 			Log: log, DB: pool, Origins: origins, Auth: authHandler, Devices: deviceHandler,
 			Messages: msgHTTP, Conversations: msgHTTP, Broadcasts: broadcastHTTP,
-			Realtime: http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
+			Dashboard: dashboardHTTP,
+			Realtime:  http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0,

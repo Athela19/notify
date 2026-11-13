@@ -59,5 +59,6 @@ Berlaku per API Key dan per IP (endpoint publik). Nilai awal, dapat dikonfiguras
   - lupa password 10/jam per IP dan 3/jam per email,
   - reset password 20/15 menit per IP.
 - Respons `429` mengirim `Retry-After`. Header `X-RateLimit-*` belum diterapkan.
-- Rate limit per API Key, kuota harian tenant, `usage_counters`, `system_settings`, dan konfigurasi tanpa deploy belum ada.
+- Rate limit per API Key, enforce kuota (`429 DAILY_LIMIT_EXCEEDED`), `system_settings`, dan konfigurasi tanpa deploy belum ada.
+- Tabel `usage_counters` + `GET /usage` sudah ada (modul DASH); counter dinaikkan saat insert pesan. Enforce batas 500 outbound/hari belum ditegakkan di jalur kirim.
 - Rate limit disimpan per proses; deployment multi-instance memerlukan penyimpanan bersama.

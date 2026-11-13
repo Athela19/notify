@@ -18,6 +18,7 @@ type Deps struct {
 	Messages      http.Handler
 	Conversations http.Handler
 	Broadcasts    http.Handler
+	Dashboard     http.Handler
 	Realtime      http.Handler
 }
 
@@ -42,6 +43,10 @@ func New(d Deps) http.Handler {
 	if d.Broadcasts != nil {
 		mux.Handle("/api/v1/broadcasts", d.Broadcasts)
 		mux.Handle("/api/v1/broadcasts/", d.Broadcasts)
+	}
+	if d.Dashboard != nil {
+		mux.Handle("/api/v1/dashboard/", d.Dashboard)
+		mux.Handle("/api/v1/usage", d.Dashboard)
 	}
 	if d.Realtime != nil {
 		mux.Handle("/api/v1/realtime/ws", d.Realtime)

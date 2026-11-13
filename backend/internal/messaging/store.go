@@ -81,6 +81,30 @@ func (s *Store) InsertMessage(ctx context.Context, tx txish, m Message) (Message
 	return m, err
 }
 
+// BumpUsage increments daily usage_counters for the tenant date in tenant timezone.
+func (s *Store) BumpUsage(ctx context.Context, tx txish, tenantID, direction string) error {
+	outbound := 0
+	inbound := 0
+	switch direction {
+	case "outbound":
+		outbound = 1
+	case "inbound":
+		inbound = 1
+	default:
+		return nil
+	}
+	_, err := tx.Exec(ctx, `
+		INSERT INTO usage_counters (tenant_id, date, outbound_count, inbound_count)
+		SELECT t.id, (now() AT TIME ZONE t.timezone)::date, $2, $3
+		FROM tenants t
+		WHERE t.id = $1::uuid
+		ON CONFLICT (tenant_id, date) DO UPDATE SET
+			outbound_count = usage_counters.outbound_count + EXCLUDED.outbound_count,
+			inbound_count = usage_counters.inbound_count + EXCLUDED.inbound_count`,
+		tenantID, outbound, inbound)
+	return err
+}
+
 func (s *Store) TouchConversation(ctx context.Context, tx txish, convID, msgID string, at time.Time, unreadDelta int) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE conversations
@@ -413,6 +437,9 @@ func (s *Store) SaveInbound(ctx context.Context, tenantID, deviceID, jid string,
 		if isUnique(err, "messages_provider_uq") {
 			return nil
 		}
+		return err
+	}
+	if err := s.BumpUsage(ctx, tx, tenantID, direction); err != nil {
 		return err
 	}
 	if err := s.AppendStatus(ctx, tx, m.ID, status, at, nil); err != nil {

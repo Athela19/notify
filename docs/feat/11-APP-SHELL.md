@@ -38,7 +38,7 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 
 ### Restyle halaman lain ke DESIGN
 
-- [ ] Overview
+- [x] Overview — KPI, grafik periode, aktivitas, kuota (data API)
 - [x] Messages — toolbar `Input`/`Select`/`Button`; modal pilih nomor terpisah dari modal tulis pesan
 - [x] Broadcast — datagrid seperti Devices; wizard tambah 3 step (Penerima → Konten → Konfirmasi)
 - [x] Tenant realtime WS (`/api/v1/realtime/ws`) untuk Devices + Broadcast; polling jadi fallback
@@ -50,7 +50,7 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 
 | Fitur | Status | File |
 |---|---|---|
-| Dashboard overview + stats API | Belum | [02-DASHBOARD](./02-DASHBOARD.md) |
+| Dashboard overview + stats API | Selesai MVP | [02-DASHBOARD](./02-DASHBOARD.md) |
 | API Documentation di nav | Belum | [02-DASHBOARD](./02-DASHBOARD.md) |
 | Admin (Super Admin) | Belum | [09-ADMIN](./09-ADMIN.md) |
 | Light/dark mode | Belum (P1) | [02-DASHBOARD](./02-DASHBOARD.md) |

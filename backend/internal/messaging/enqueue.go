@@ -70,6 +70,9 @@ func (s *Service) EnqueueInTx(ctx context.Context, tx pgx.Tx, tenantID, country 
 	if err != nil {
 		return Message{}, err
 	}
+	if err := s.store.BumpUsage(ctx, tx, tenantID, "outbound"); err != nil {
+		return Message{}, err
+	}
 	now := msg.CreatedAt
 	if err := s.store.AppendStatus(ctx, tx, msg.ID, "queued", now, nil); err != nil {
 		return Message{}, err

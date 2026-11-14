@@ -321,6 +321,9 @@ func (s *Service) Delete(ctx context.Context, user auth.User, tenant auth.Tenant
 	if err != nil {
 		return err
 	}
+	if err := s.repo.CancelPendingForDevice(ctx, tx, tenant.ID, deletedID); err != nil {
+		return err
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return err

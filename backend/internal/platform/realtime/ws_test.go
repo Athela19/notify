@@ -28,6 +28,15 @@ func TestWriteTenantEventShapes(t *testing.T) {
 			},
 			want: "broadcast.updated",
 		},
+		{
+			name: "message.created",
+			ev: Event{
+				Type:     "message.created",
+				DeviceID: "d1",
+				Payload:  `{"message_id":"m1","conversation_id":"c1","device_id":"d1","msg_type":"text","status":"queued"}`,
+			},
+			want: "message.created",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -35,8 +44,8 @@ func TestWriteTenantEventShapes(t *testing.T) {
 			switch tc.ev.Type {
 			case "status":
 				payload["type"] = "device.status"
-			case "broadcast.updated":
-				payload["type"] = "broadcast.updated"
+			case "broadcast.updated", "message.created", "message.status", "conversation.updated":
+				payload["type"] = tc.ev.Type
 				_ = json.Unmarshal([]byte(tc.ev.Payload), &payload)
 			}
 			if payload["type"] != tc.want {

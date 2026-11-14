@@ -95,6 +95,79 @@ func (r *Repo) SoftDelete(ctx context.Context, db DBTX, tenantID, id string) (st
 	return deletedID, err
 }
 
+func (r *Repo) CancelPendingForDevice(ctx context.Context, db DBTX, tenantID, deviceID string) error {
+	if _, err := db.Exec(ctx, `
+		UPDATE jobs
+		SET status = 'cancelled',
+		    stage = 'done',
+		    locked_by = NULL,
+		    locked_until = NULL,
+		    last_error = 'DEVICE_DELETED',
+		    updated_at = now()
+		WHERE tenant_id = $1::uuid
+		  AND status IN ('queued', 'processing')
+		  AND payload->>'device_id' = $2`, tenantID, deviceID); err != nil {
+		return err
+	}
+
+	if _, err := db.Exec(ctx, `
+		UPDATE messages
+		SET status = 'cancelled',
+		    failure_code = 'DEVICE_DELETED',
+		    failure_reason = 'Device sudah dihapus.'
+		WHERE tenant_id = $1::uuid
+		  AND device_id = $2::uuid
+		  AND status IN ('queued', 'processing')`, tenantID, deviceID); err != nil {
+		return err
+	}
+
+	rows, err := db.Query(ctx, `
+		SELECT id::text FROM broadcasts
+		WHERE tenant_id = $1::uuid AND device_id = $2::uuid
+		  AND status IN ('queued', 'running')`, tenantID, deviceID)
+	if err != nil {
+		return err
+	}
+	var broadcastIDs []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		broadcastIDs = append(broadcastIDs, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	for _, bid := range broadcastIDs {
+		tag, err := db.Exec(ctx, `
+			UPDATE broadcast_recipients
+			SET status = 'skipped',
+			    failure_code = 'DEVICE_DELETED',
+			    failure_reason = 'Device sudah dihapus.',
+			    updated_at = now()
+			WHERE tenant_id = $1::uuid AND broadcast_id = $2::uuid
+			  AND status IN ('pending', 'queued')`, tenantID, bid)
+		if err != nil {
+			return err
+		}
+		if _, err := db.Exec(ctx, `
+			UPDATE broadcasts
+			SET status = 'cancelled',
+			    queued = 0,
+			    skipped = skipped + $3,
+			    finished_at = now()
+			WHERE tenant_id = $1::uuid AND id = $2::uuid
+			  AND status IN ('queued', 'running')`, tenantID, bid, tag.RowsAffected()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r *Repo) MarkConnecting(ctx context.Context, tenantID, id string) (Device, error) {
 	row := r.pool.QueryRow(ctx, `
 		UPDATE devices
@@ -115,17 +188,19 @@ func (r *Repo) MarkConnecting(ctx context.Context, tenantID, id string) (Device,
 	return scanDevice(row)
 }
 
+const userPausedInstance = "user-paused"
+
 func (r *Repo) MarkDisconnected(ctx context.Context, tenantID, id string) (Device, error) {
 	row := r.pool.QueryRow(ctx, `
 		UPDATE devices
 		SET status = 'disconnected',
-		    engine_instance_id = NULL,
-		    lease_expires_at = NULL,
+		    engine_instance_id = $3,
+		    lease_expires_at = now() + interval '100 years',
 		    updated_at = now()
 		WHERE tenant_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
 		  AND status IN ('connected', 'disconnected')
 		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
-		tenantID, id)
+		tenantID, id, userPausedInstance)
 	return scanDevice(row)
 }
 

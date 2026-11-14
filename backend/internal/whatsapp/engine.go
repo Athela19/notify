@@ -37,7 +37,14 @@ type Engine struct {
 	pairing   map[string]*pairJob
 	failMu    sync.Mutex
 	fails     map[string]int
+	reconnMu  sync.Mutex
+	reconn    map[string]*reconnState
 	cmdCursor int64
+}
+
+type reconnState struct {
+	fails int
+	next  time.Time
 }
 
 type pairJob struct {
@@ -74,6 +81,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 		lease:   NewLease(pool, opts.InstanceID, opts.LeaseTTL),
 		pairing: map[string]*pairJob{},
 		fails:   map[string]int{},
+		reconn:  map[string]*reconnState{},
 	}
 	eng.clients = newClients(store, log, eng.onClientEvent)
 	eng.initCommandCursor(ctx)
@@ -141,7 +149,10 @@ func (e *Engine) step(ctx context.Context) error {
 			e.startPairing(ctx, d)
 		case "connected":
 			e.keepAlive(ctx, d)
-		case "disconnected", "suspended", "logged_out":
+		case "disconnected":
+			e.autoReconnect(ctx, d)
+		case "suspended", "logged_out":
+			e.clearReconn(d.ID)
 			_ = e.lease.Free(ctx, d.ID)
 		default:
 			if _, err := e.clients.Ensure(ctx, d.ID); err != nil {
@@ -165,6 +176,8 @@ func (e *Engine) step(ctx context.Context) error {
 			e.startPairing(ctx, claimed)
 		case "connected":
 			e.keepAlive(ctx, claimed)
+		case "disconnected":
+			e.autoReconnect(ctx, claimed)
 		default:
 			if _, err := e.clients.Ensure(ctx, claimed.ID); err != nil {
 				e.log.Error("ensure client failed", "device_id", claimed.ID, "error", err)
@@ -175,7 +188,7 @@ func (e *Engine) step(ctx context.Context) error {
 	keep := make(map[string]struct{}, len(held))
 	for _, d := range held {
 		switch d.Status {
-		case "connecting", "qr_pending", "connected", "pending":
+		case "connecting", "qr_pending", "connected", "pending", "disconnected":
 			keep[d.ID] = struct{}{}
 		}
 	}

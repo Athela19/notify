@@ -155,7 +155,7 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 		if err != nil {
 			continue
 		}
-		if st == "done" || st == "failed" {
+		if st == "done" || st == "failed" || st == "cancelled" {
 			time.Sleep(w.pace)
 			return nil
 		}

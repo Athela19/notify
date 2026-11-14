@@ -33,6 +33,7 @@ Worker klaim job → `stage=dispatching` → publish command ke `device_bus_even
 
 - Paket `internal/queue`, binary `cmd/worker`.
 - Hanya tipe job `send_message` di MVP.
+- Hapus device membatalkan job `queued`/`processing` untuk `payload.device_id` tersebut; worker menghentikan poll bila status jadi `cancelled`.
 - Webhook delivery jobs: belum (dispatcher masih placeholder).
 
 ### Verifikasi

@@ -297,7 +297,11 @@ func (s *Service) ResendVerification(ctx context.Context, rawEmail string, meta 
 
 	latest, err := latestToken(ctx, s.pool, acc.User.ID, purpose)
 	if err == nil && time.Since(latest.CreatedAt) < time.Minute {
-		return RateLimitError{RetryAfter: time.Minute - time.Since(latest.CreatedAt)}
+		return RateLimitError{
+			RetryAfter: time.Minute - time.Since(latest.CreatedAt),
+			Limit:      1,
+			Remaining:  0,
+		}
 	}
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return err
@@ -333,7 +337,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput, meta Meta) (Result, 
 
 	key := "login:" + meta.IP + "|" + email
 	if s.limiter.count(key, 15*time.Minute) >= 5 {
-		return Result{}, RateLimitError{RetryAfter: 15 * time.Minute}
+		return Result{}, RateLimitError{RetryAfter: 15 * time.Minute, Limit: 5, Remaining: 0}
 	}
 
 	acc, err := findAccountByEmail(ctx, s.pool, email)
@@ -771,11 +775,11 @@ func (s *Service) sendOTP(ctx context.Context, to, code string, purpose Purpose)
 }
 
 func (s *Service) checkLimit(key string, limit int, window time.Duration) error {
-	ok, _, retry := s.limiter.hit(key, limit, window)
+	ok, remaining, retry := s.limiter.hit(key, limit, window)
 	if ok {
 		return nil
 	}
-	return RateLimitError{RetryAfter: retry}
+	return RateLimitError{RetryAfter: retry, Limit: limit, Remaining: remaining}
 }
 
 func (s *Service) audit(ctx context.Context, db DBTX, tenantID, actorID, action, resourceType, resourceID string, meta Meta, reason string) {

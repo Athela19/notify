@@ -323,6 +323,19 @@ func (h *Handler) decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 
 const genericFailure = httpapi.GenericFailure
 
+func setRateLimitHeaders(w http.ResponseWriter, limit, remaining, retryAfterSec int) {
+	if limit > 0 {
+		w.Header().Set("X-RateLimit-Limit", strconv.Itoa(limit))
+	}
+	if remaining < 0 {
+		remaining = 0
+	}
+	w.Header().Set("X-RateLimit-Remaining", strconv.Itoa(remaining))
+	reset := time.Now().Add(time.Duration(retryAfterSec) * time.Second).Unix()
+	w.Header().Set("X-RateLimit-Reset", strconv.FormatInt(reset, 10))
+	w.Header().Set("Retry-After", strconv.Itoa(retryAfterSec))
+}
+
 func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	status, code, message := http.StatusInternalServerError, "INTERNAL_ERROR", genericFailure
 	var details []any
@@ -341,7 +354,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 			if seconds < 1 {
 				seconds = 1
 			}
-			w.Header().Set("Retry-After", strconv.Itoa(seconds))
+			setRateLimitHeaders(w, rate.Limit, rate.Remaining, seconds)
 			status, code, message = http.StatusTooManyRequests, "RATE_LIMITED", "Terlalu banyak percobaan. Coba lagi nanti."
 		} else {
 			switch {
@@ -356,7 +369,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 			case errors.Is(err, ErrInvalidOTP):
 				status, code, message = http.StatusUnprocessableEntity, "INVALID_OTP", "Kode OTP salah atau kedaluwarsa."
 			case errors.Is(err, ErrTooManyAttempts):
-				w.Header().Set("Retry-After", "60")
+				setRateLimitHeaders(w, 5, 0, 60)
 				status, code, message = http.StatusTooManyRequests, "OTP_TOO_MANY_ATTEMPTS", "Terlalu banyak percobaan. Minta kode baru."
 			case errors.Is(err, ErrUnauthorized):
 				status, code, message = http.StatusUnauthorized, "UNAUTHORIZED", "Sesi tidak valid. Silakan masuk kembali."

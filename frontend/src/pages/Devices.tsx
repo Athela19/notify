@@ -13,6 +13,7 @@ import Card from '../components/ui/Card.tsx'
 import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import Input from '../components/ui/Input.tsx'
 import Select from '../components/ui/Select.tsx'
+import { useToast } from '../components/ui/Toast.tsx'
 import {
   useActivateDevice,
   useDeactivateDevice,
@@ -129,6 +130,7 @@ function GridEmpty({
 
 export default function Devices() {
   const { data: session } = useMe()
+  const toast = useToast()
   const [formOpen, setFormOpen] = useState(false)
   const [verifyOpen, setVerifyOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Device | null>(null)
@@ -238,7 +240,7 @@ export default function Devices() {
       onSuccess: () => {
         setConfirm(null)
         setConfirmError(null)
-        setFeedback({ title: 'Berhasil', message: okMessage || okTitle, tone: 'success' })
+        toast.push({ title: okTitle, message: okMessage, tone: 'success' })
       },
       onError: (err) => {
         setConfirmError(errorMessage(err))
@@ -498,7 +500,7 @@ export default function Devices() {
       <DeviceFormDialog
         open={formOpen}
         onClose={() => setFormOpen(false)}
-        onFinished={(message) => setFeedback({ title: 'Berhasil', message, tone: 'success' })}
+        onFinished={(message) => toast.push({ title: 'Berhasil', message, tone: 'success' })}
       />
       <VerifyEmailAlert
         open={verifyOpen}
@@ -509,7 +511,7 @@ export default function Devices() {
         device={pendingDelete}
         onClose={() => setPendingDelete(null)}
         onDeleted={(name) =>
-          setFeedback({
+          toast.push({
             title: 'Berhasil',
             message: `Device “${name}” berhasil dihapus.`,
             tone: 'success',
@@ -552,7 +554,7 @@ export default function Devices() {
         device={pairingDevice}
         onClose={() => setPairingDevice(null)}
         onConnected={() =>
-          setFeedback({
+          toast.push({
             title: 'Berhasil',
             message: 'Device berhasil terhubung.',
             tone: 'success',
@@ -560,10 +562,10 @@ export default function Devices() {
         }
       />
       <FeedbackDialog
-        open={feedback !== null}
+        open={feedback !== null && feedback.tone === 'error'}
         title={feedback?.title ?? ''}
         message={feedback?.message ?? ''}
-        tone={feedback?.tone}
+        tone="error"
         onClose={() => setFeedback(null)}
       />
     </section>

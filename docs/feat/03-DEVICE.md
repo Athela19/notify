@@ -49,7 +49,7 @@ any ──unrecoverable──► error
 | Disconnect / logout / deactivate / activate API + UI | Selesai |
 | Hapus session store saat logout & delete | Selesai (engine purge orphan) |
 | Restore session setelah restart engine | Selesai (claim `connected` + keepAlive) |
-| Reconnect otomatis penuh (advanced) | Follow-up |
+| Reconnect otomatis penuh (advanced) | Selesai: reclaim `disconnected` + backoff; Disconnect manual = `user-paused` |
 | Limit device | Ditunda |
 | Webhook `device.*` | Ditunda |
 
@@ -93,7 +93,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - [x] Session pulih setelah restart tanpa scan ulang (claim `connected` + keepAlive).
 - [x] Disconnect mempertahankan session; Logout menghapusnya + clear phone.
 - [x] Nonaktifkan → `suspended`; ban WhatsApp (`TemporaryBan`) → `suspended`.
-- [x] Delete menghapus kredensial session (engine orphan purge). Cancel job: N/A sampai messaging.
+- [x] Delete menghapus kredensial session (engine orphan purge) dan membatalkan job/pesan/broadcast tertunda.
 - [x] QR dan session tidak muncul di log (redaction + `qr issued` tanpa payload).
 
 ## Catatan Implementasi
@@ -105,7 +105,8 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - List API: filter `q`/`status` + pagination page-based.
 - UI: wizard tambah device (Detail → Connect → Konfirmasi), search/filter, pagination, modal feedback.
 - Engine claim: `connecting|qr_pending|connected` saja (bukan `disconnected`/`suspended`).
-- Event `Disconnected` bersifat transient: status DB tetap `connected`; `keepAlive` reconnect. Baru `disconnected` setelah 3 gagal reconnect beruntun (atau `StreamReplaced` / logout / ban).
+- Event `Disconnected` bersifat transient: status DB tetap `connected`; `keepAlive` reconnect. Baru `disconnected` setelah **10** gagal reconnect beruntun (atau `StreamReplaced` / logout / ban).
+- Engine meng-claim `disconnected` (kecuali Disconnect manual `engine_instance_id=user-paused`) dan `autoReconnect` dengan backoff+jitter; sukses → `connected`. `POST /reconnect` tetap untuk trigger manual.
 
 ### UI restyle (DESIGN.md)
 
@@ -129,8 +130,8 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 
 ### Deviasi
 
-- **FR-DEV-001 / PRD §3.3:** tidak ada batas jumlah device.
-- Cancel job tertunda saat delete: ditunda sampai modul messaging.
+- **FR-DEV-001 / PRD §3.3:** tidak ada batas jumlah device (limit paket ditunda).
+- Hapus device membatalkan `jobs`/`messages` queued|processing dan broadcast queued|running pada device yang sama (`CancelPendingForDevice`).
 
 ### Verifikasi
 

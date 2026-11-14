@@ -2,6 +2,8 @@ package whatsapp
 
 import (
 	"context"
+	"math/rand"
+	"time"
 
 	"go.mau.fi/whatsmeow/types/events"
 )
@@ -126,6 +128,95 @@ func (e *Engine) keepAlive(ctx context.Context, d Dev) {
 	}
 	e.clearFails(d.ID)
 	e.log.Info("whatsapp reconnected", "device_id", d.ID)
+}
+
+func (e *Engine) autoReconnect(ctx context.Context, d Dev) {
+	if d.Status != "disconnected" {
+		return
+	}
+	if !e.reconnDue(d.ID) {
+		return
+	}
+
+	cli, err := e.clients.Ensure(ctx, d.ID)
+	if err != nil {
+		e.log.Error("auto-reconnect ensure failed", "device_id", d.ID, "error", err)
+		e.scheduleReconn(d.ID)
+		return
+	}
+	if !cli.IsLoggedIn() {
+		e.clearReconn(d.ID)
+		e.handleLoggedOut(d.ID)
+		return
+	}
+	if cli.IsConnected() {
+		e.finishAutoReconnect(ctx, d.ID)
+		return
+	}
+	if err := cli.Connect(); err != nil {
+		e.log.Warn("auto-reconnect connect failed", "device_id", d.ID, "error", err)
+		e.scheduleReconn(d.ID)
+		return
+	}
+	e.finishAutoReconnect(ctx, d.ID)
+}
+
+func (e *Engine) finishAutoReconnect(ctx context.Context, deviceID string) {
+	e.clearReconn(deviceID)
+	e.clearFails(deviceID)
+	changed, err := setConnectedIfDisconnected(ctx, e.pool, deviceID)
+	if err != nil {
+		e.log.Error("auto-reconnect set connected failed", "device_id", deviceID, "error", err)
+		return
+	}
+	if !changed {
+		return
+	}
+	e.log.Info("whatsapp auto-reconnected", "device_id", deviceID)
+	publishStatus(ctx, e.pool, deviceID, "connected")
+}
+
+func (e *Engine) reconnDue(deviceID string) bool {
+	e.reconnMu.Lock()
+	defer e.reconnMu.Unlock()
+	st := e.reconn[deviceID]
+	if st == nil {
+		return true
+	}
+	return !time.Now().Before(st.next)
+}
+
+func (e *Engine) scheduleReconn(deviceID string) {
+	e.reconnMu.Lock()
+	defer e.reconnMu.Unlock()
+	st := e.reconn[deviceID]
+	if st == nil {
+		st = &reconnState{}
+		e.reconn[deviceID] = st
+	}
+	st.fails++
+	st.next = time.Now().Add(reconnBackoff(st.fails))
+}
+
+func (e *Engine) clearReconn(deviceID string) {
+	e.reconnMu.Lock()
+	delete(e.reconn, deviceID)
+	e.reconnMu.Unlock()
+}
+
+func reconnBackoff(fails int) time.Duration {
+	shift := fails
+	if shift < 1 {
+		shift = 1
+	}
+	if shift > 8 {
+		shift = 8
+	}
+	base := time.Second * time.Duration(1<<uint(shift-1))
+	if base > 5*time.Minute {
+		base = 5 * time.Minute
+	}
+	return base + time.Duration(rand.Intn(1000))*time.Millisecond
 }
 
 func (e *Engine) bumpFails(deviceID string) int {

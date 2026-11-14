@@ -4,7 +4,7 @@
 |---|---|
 | Modul | SHELL |
 | Prioritas | P1 |
-| Status | Sebagian — token + sidebar navy + header (notif + user) + Devices datagrid |
+| Status | Sebagian — toast + skeleton Overview/Messages/Broadcast/Settings; Devices sukses via toast |
 | Dokumen acuan | [DESIGN](../DESIGN.md) · [02-DASHBOARD](./02-DASHBOARD.md) · [03-DEVICE](./03-DEVICE.md) |
 
 ## Tujuan
@@ -32,9 +32,9 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 
 ### Feedback & loading (DESIGN §9)
 
-- [ ] **Toast system** — belum ada komponen toast; feedback Devices masih dialog.
+- [x] **Toast system** — `ToastProvider` + `useToast`; sukses Devices memakai toast (error tetap dialog).
 - [x] **Skeleton datagrid Devices** — skeleton baris dalam tinggi tetap (lihat [03-DEVICE](./03-DEVICE.md)).
-- [ ] **Skeleton loaders halaman lain** — Overview, Messages, dll.
+- [x] **Skeleton loaders halaman lain** — Overview KPI, Messages, Broadcast, Settings.
 
 ### Restyle halaman lain ke DESIGN
 
@@ -42,8 +42,8 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 - [x] Messages — toolbar `Input`/`Select`/`Button`; modal pilih nomor terpisah dari modal tulis pesan
 - [x] Broadcast — datagrid seperti Devices; wizard tambah 3 step (Penerima → Konten → Konfirmasi)
 - [x] Tenant realtime WS (`/api/v1/realtime/ws`) untuk Devices + Broadcast; polling jadi fallback
-- [ ] Settings
-- [ ] Auth pages (login/register/dll.)
+- [x] Settings — skeleton loading + Card/Input token
+- [x] Auth pages — AuthLayout background `bg-background` + card shadow
 - [ ] API Keys / Webhooks (saat halaman ada)
 
 ### Fitur produk terkait shell (cross-link)

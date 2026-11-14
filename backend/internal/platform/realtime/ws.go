@@ -99,8 +99,8 @@ func WriteTenantEvent(ctx context.Context, conn *websocket.Conn, ev Event) error
 		payload["device_id"] = ev.DeviceID
 		payload["code"] = ev.Code
 		payload["message"] = ev.Message
-	case "broadcast.updated":
-		payload["type"] = "broadcast.updated"
+	case "broadcast.updated", "message.created", "message.status", "conversation.updated":
+		payload["type"] = ev.Type
 		if ev.Payload != "" {
 			var body map[string]any
 			if err := json.Unmarshal([]byte(ev.Payload), &body); err == nil {
@@ -109,7 +109,7 @@ func WriteTenantEvent(ctx context.Context, conn *websocket.Conn, ev Event) error
 				}
 			}
 		}
-		if _, ok := payload["device_id"]; !ok {
+		if _, ok := payload["device_id"]; !ok && ev.DeviceID != "" {
 			payload["device_id"] = ev.DeviceID
 		}
 	default:

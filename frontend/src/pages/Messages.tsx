@@ -10,7 +10,7 @@ import Card from '../components/ui/Card.tsx'
 import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import Input from '../components/ui/Input.tsx'
 import Select from '../components/ui/Select.tsx'
-import PageLoader from '../components/PageLoader.tsx'
+import Skeleton from '../components/ui/Skeleton.tsx'
 import { useDevices } from '../hooks/useDevices.ts'
 import {
   useConvMessages,
@@ -103,7 +103,29 @@ export default function Messages() {
   }
 
   if (devices.isLoading) {
-    return <PageLoader label="Memuat messages…" />
+    return (
+      <section className="flex h-[calc(100vh-7rem)] flex-col gap-6">
+        <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Messages</h1>
+        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <Card className="space-y-3 p-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="flex gap-3">
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-2/3" />
+                  <Skeleton className="h-3 w-full" />
+                </div>
+              </div>
+            ))}
+          </Card>
+          <Card className="flex flex-col gap-3 p-4">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-full min-h-[240px] w-full flex-1" />
+            <Skeleton className="h-10 w-full" />
+          </Card>
+        </div>
+      </section>
+    )
   }
 
   return (
@@ -157,7 +179,24 @@ export default function Messages() {
       </header>
 
       {convs.isLoading ? (
-        <PageLoader label="Memuat percakapan…" />
+        <div className="grid min-h-0 flex-1 gap-0 overflow-hidden rounded-lg border border-neutral-200 bg-white lg:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="space-y-3 border-r border-neutral-200 p-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="flex gap-3">
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-3.5 w-2/3" />
+                  <Skeleton className="h-3 w-full" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden flex-col gap-3 p-4 lg:flex">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="min-h-[200px] flex-1 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        </div>
       ) : (
         <div className="flex min-h-0 flex-1 overflow-hidden rounded-lg border border-neutral-200 bg-white">
           <aside className="flex w-full max-w-sm flex-col border-r border-neutral-200">

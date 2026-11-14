@@ -160,7 +160,7 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 | Fase | Fokus | Exit Criteria | Status |
 |---|---|---|---|
 | 1 | Foundation | Register, verifikasi email OTP, login, refresh/logout, profil, reset password, dashboard shell | Sebagian selesai: auth + device CRUD; overview KPI/stats/usage dari DB |
-| 2 | WhatsApp Integration | Pairing, session persistence, reconnect, WebSocket, pulih setelah restart | Selesai dasar: store + lease + pairing + lifecycle; reconnect otomatis penuh follow-up |
+| 2 | WhatsApp Integration | Pairing, session persistence, reconnect, WebSocket, pulih setelah restart | Selesai: store + lease + pairing + lifecycle + auto-reclaim `disconnected` (bukan user-paused) |
 | 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, chat, broadcast | Selesai MVP teks 1:1 + broadcast |
 | 4 | Developer Integration | API Key, OpenAPI docs, Webhook + signature + retry, idempotency, rate limit | Belum |
 | 5 | Stabilization | Security review, tenant-isolation test, load test, backup/restore, monitoring | Belum |

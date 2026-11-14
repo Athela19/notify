@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import {
   AlertCircle,
   Inbox,
@@ -12,16 +11,14 @@ import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
 import Dialog from '../components/ui/Dialog.tsx'
 import Select from '../components/ui/Select.tsx'
+import Skeleton from '../components/ui/Skeleton.tsx'
 import {
   useDashboardActivities,
   useDashboardStats,
   useOverview,
 } from '../hooks/useDashboard.ts'
 import { formatDateTime } from '../lib/format.ts'
-import { apiRequest } from '../services/http.ts'
 import type { Activity, StatsPeriod } from '../types/dashboard.ts'
-
-type Health = { status: string }
 
 const periodOptions = [
   { value: 'today', label: 'Hari ini' },
@@ -172,18 +169,9 @@ export default function Overview() {
   const [period, setPeriod] = useState<StatsPeriod>('today')
   const [activityOpen, setActivityOpen] = useState(false)
 
-  const health = useQuery({
-    queryKey: ['health'],
-    queryFn: () => apiRequest<Health>('/health/live'),
-    refetchInterval: 30_000,
-  })
-
   const overview = useOverview()
   const stats = useDashboardStats(period)
   const activities = useDashboardActivities()
-
-  const tone = health.isSuccess ? 'success' : health.isError ? 'error' : 'neutral'
-  const statusLabel = health.isSuccess ? 'Online' : health.isError ? 'Offline' : 'Memeriksa'
 
   const o = overview.data
   const kpi = [
@@ -200,19 +188,6 @@ export default function Overview() {
     <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Overview</h1>
-        <div className="flex items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-2">
-          <span className="text-[13px] text-neutral-500">Status API</span>
-          <Badge tone={tone}>
-            <span
-              className={[
-                'h-1.5 w-1.5 rounded-full',
-                health.isSuccess ? 'bg-success' : health.isError ? 'bg-danger' : 'bg-neutral-400',
-              ].join(' ')}
-              aria-hidden="true"
-            />
-            {statusLabel}
-          </Badge>
-        </div>
       </header>
 
       <div className="grid shrink-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -230,7 +205,7 @@ export default function Overview() {
                 <p className="mt-1 text-xs text-neutral-400">Belum tersedia</p>
               </>
             ) : overview.isLoading && !o ? (
-              <div className="mt-3 h-8 w-20 animate-pulse rounded bg-neutral-100" />
+              <Skeleton className="mt-3 h-8 w-20" />
             ) : (
               <p className="tabular mt-3 text-[30px] font-bold leading-9 text-neutral-900">
                 {formatCount(item.value)}

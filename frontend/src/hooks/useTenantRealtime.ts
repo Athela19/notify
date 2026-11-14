@@ -17,6 +17,35 @@ export type TenantRealtimeEvent =
       failed: number
       skipped: number
     }
+  | {
+      type: 'message.created'
+      message_id: string
+      conversation_id: string
+      device_id: string
+      direction: 'inbound' | 'outbound'
+      msg_type: string
+      status: string
+      content?: { text?: string; note?: string; media_name?: string }
+      created_at: string
+      to?: string | null
+    }
+  | {
+      type: 'message.status'
+      message_id: string
+      conversation_id: string
+      device_id: string
+      status: string
+      failure_code?: string
+      failure_reason?: string
+    }
+  | {
+      type: 'conversation.updated'
+      conversation_id: string
+      device_id: string
+      unread_count: number
+      preview?: string
+      last_message_at: string
+    }
 
 type Options = {
   enabled: boolean

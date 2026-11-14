@@ -41,10 +41,10 @@ Berlaku per API Key dan per IP (endpoint publik). Nilai awal, dapat dikonfiguras
 ## Acceptance Criteria
 
 - [ ] Rate limit per API Key dan per IP ditegakkan.
-- [ ] Header rate limit selalu benar dan `429` memuat `Retry-After`.
-- [ ] Kuota harian dihitung per zona waktu tenant.
-- [ ] Melebihi kuota → `429 DAILY_LIMIT_EXCEEDED`.
-- [ ] Antrean penuh → `429 QUEUE_LIMIT_EXCEEDED`.
+- [x] Header rate limit auth (`X-RateLimit-*` + `Retry-After`) pada `429`.
+- [ ] Kuota harian dihitung per zona waktu tenant (tampil di `/usage`; enforce ditunda).
+- [ ] Melebihi kuota → `429 DAILY_LIMIT_EXCEEDED` (ditunda).
+- [x] Antrean penuh → `429 QUEUE_LIMIT_EXCEEDED`.
 - [ ] Limit dapat diubah lewat konfigurasi tanpa deploy.
 - [ ] Counter tidak dapat dilewati dengan request paralel (atomic).
 
@@ -58,7 +58,7 @@ Berlaku per API Key dan per IP (endpoint publik). Nilai awal, dapat dikonfiguras
   - ubah email 5/jam per user,
   - lupa password 10/jam per IP dan 3/jam per email,
   - reset password 20/15 menit per IP.
-- Respons `429` mengirim `Retry-After`. Header `X-RateLimit-*` belum diterapkan.
+- Respons `429` mengirim `Retry-After` plus `X-RateLimit-Limit` / `Remaining` / `Reset` pada rate limit auth.
 - Rate limit per API Key, enforce kuota (`429 DAILY_LIMIT_EXCEEDED`), `system_settings`, dan konfigurasi tanpa deploy belum ada.
 - Tabel `usage_counters` + `GET /usage` sudah ada (modul DASH); counter dinaikkan saat insert pesan. Enforce batas 500 outbound/hari belum ditegakkan di jalur kirim.
 - Rate limit disimpan per proses; deployment multi-instance memerlukan penyimpanan bersama.

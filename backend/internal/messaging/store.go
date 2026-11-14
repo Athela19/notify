@@ -201,6 +201,9 @@ func (s *Store) FinishSend(ctx context.Context, messageID, jobID, providerID str
 		return err
 	}
 	publishBroadcastProgress(ctx, s.pool, progress)
+	if tag.RowsAffected() > 0 {
+		s.publishStatusByID(ctx, messageID)
+	}
 	return nil
 }
 
@@ -235,6 +238,9 @@ func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason str
 		return err
 	}
 	publishBroadcastProgress(ctx, s.pool, progress)
+	if tag.RowsAffected() > 0 {
+		s.publishStatusByID(ctx, messageID)
+	}
 	return nil
 }
 
@@ -354,7 +360,13 @@ func (s *Store) MarkProcessing(ctx context.Context, messageID string) error {
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if tag.RowsAffected() > 0 {
+		s.publishStatusByID(ctx, messageID)
+	}
+	return nil
 }
 
 func (s *Store) AdvanceByProvider(ctx context.Context, deviceID, providerID, status string, at time.Time) error {
@@ -392,7 +404,11 @@ func (s *Store) AdvanceByProvider(ctx context.Context, deviceID, providerID, sta
 	if err := s.AppendStatus(ctx, tx, id, status, at, nil); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	s.publishStatusByID(ctx, id)
+	return nil
 }
 
 func (s *Store) SaveInbound(ctx context.Context, tenantID, deviceID, jid string, phone, lid, name *string, providerID, msgType string, content json.RawMessage, fromMe bool, at time.Time) error {
@@ -448,7 +464,14 @@ func (s *Store) SaveInbound(ctx context.Context, tenantID, deviceID, jid string,
 	if err := s.TouchConversation(ctx, tx, conv.ID, m.ID, at, unread); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	publishMessageCreated(ctx, s.pool, m)
+	var unreadTotal int
+	_ = s.pool.QueryRow(ctx, `SELECT unread_count FROM conversations WHERE id = $1::uuid`, conv.ID).Scan(&unreadTotal)
+	publishConversationUpdated(ctx, s.pool, tenantID, deviceID, conv.ID, unreadTotal, previewFromContent(content, msgType), at)
+	return nil
 }
 
 func (s *Store) TenantDevice(ctx context.Context, deviceID string) (tenantID string, err error) {

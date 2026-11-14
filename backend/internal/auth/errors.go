@@ -39,6 +39,8 @@ func invalid(field, message string) error {
 
 type RateLimitError struct {
 	RetryAfter time.Duration
+	Limit      int
+	Remaining  int
 }
 
 func (e RateLimitError) Error() string {

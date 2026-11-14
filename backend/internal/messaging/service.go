@@ -204,6 +204,9 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 	if err := tx.Commit(ctx); err != nil {
 		return Message{}, err
 	}
+	msg.To = &phone
+	publishMessageCreated(ctx, s.pool, msg)
+	publishConversationUpdated(ctx, s.pool, tenant.ID, in.DeviceID, conv.ID, 0, previewFromContent(msg.Content, msg.Type), msg.CreatedAt)
 	return msg, nil
 }
 

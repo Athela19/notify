@@ -7,13 +7,34 @@ import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
 import Input from '../components/ui/Input.tsx'
+import Skeleton from '../components/ui/Skeleton.tsx'
 import { authKeys, useMe } from '../hooks/useMe.ts'
 import { errorMessage, fieldErrors } from '../lib/errors.ts'
 import { authApi } from '../services/auth.ts'
 import type { SessionData, User } from '../types/auth.ts'
 
 export default function Settings() {
-  const { data } = useMe()
+  const { data, isLoading } = useMe()
+
+  if (isLoading && !data) {
+    return (
+      <section className="max-w-3xl space-y-6">
+        <header>
+          <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Settings</h1>
+        </header>
+        <Card className="space-y-4 p-6">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-64" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </Card>
+        <Card className="space-y-4 p-6">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-10 w-full" />
+        </Card>
+      </section>
+    )
+  }
 
   if (!data) {
     return null

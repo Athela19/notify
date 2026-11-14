@@ -2,13 +2,13 @@ import { ChevronLeft, ChevronRight, Megaphone, Plus, Search } from 'lucide-react
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import BroadcastDetailDialog from '../components/broadcast/BroadcastDetailDialog.tsx'
 import CreateBroadcastDialog from '../components/broadcast/CreateBroadcastDialog.tsx'
-import PageLoader from '../components/PageLoader.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
 import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import Input from '../components/ui/Input.tsx'
 import Select from '../components/ui/Select.tsx'
+import Skeleton from '../components/ui/Skeleton.tsx'
 import {
   useBroadcast,
   useBroadcastRecipients,
@@ -203,7 +203,23 @@ export default function BroadcastPage() {
   )
 
   if (devices.isLoading && !devices.data) {
-    return <PageLoader label="Memuat broadcast…" />
+    return (
+      <section className="flex min-h-0 flex-1 flex-col gap-4">
+        <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Broadcast</h1>
+        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
+          <div className="space-y-0">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="flex h-12 items-center gap-3 border-b border-neutral-200 px-5">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+                <Skeleton className="ml-auto h-4 w-28" />
+              </div>
+            ))}
+          </div>
+        </Card>
+      </section>
+    )
   }
 
   return (
@@ -293,13 +309,22 @@ export default function BroadcastPage() {
           aria-label="Daftar broadcast"
           aria-busy={loading || undefined}
         >
-          {loading && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70">
-              <PageLoader label="Memuat broadcast…" className="min-h-0 flex-none" />
-            </div>
-          )}
+          {loading &&
+            Array.from({ length: 8 }).map((_, i) => (
+              <div
+                key={`sk-${i}`}
+                className={cn(gridCols, 'h-12 items-center border-b border-neutral-200 px-5')}
+              >
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-5 w-20 rounded-full" />
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="ml-auto h-8 w-16" />
+              </div>
+            ))}
 
-          {showEmpty && emptyContent}
+          {!loading && showEmpty && emptyContent}
 
           {!loading &&
             !showEmpty &&
@@ -348,13 +373,16 @@ export default function BroadcastPage() {
       <div className="flex min-h-0 flex-1 flex-col md:hidden">
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
           <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4 [scrollbar-width:thin]">
-            {loading && (
-              <div className="flex min-h-[240px] items-center justify-center">
-                <PageLoader label="Memuat broadcast…" className="min-h-0 flex-none" />
-              </div>
-            )}
+            {loading &&
+              Array.from({ length: 6 }).map((_, i) => (
+                <div key={`msk-${i}`} className="space-y-3 rounded-lg border border-neutral-200 p-4">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                </div>
+              ))}
 
-            {showEmpty && emptyContent}
+            {!loading && showEmpty && emptyContent}
 
             {!loading &&
               !showEmpty &&

@@ -9,9 +9,28 @@ Folder ini berisi test HTTP/integration yang memakai beberapa package sekaligus.
 
 Menjalankan:
 
+Go **tidak** baca `.env` otomatis. Ekspor ke shell atau set inline:
+
 ```bash
 cd backend
+# Opsi 1: Ekspor dari .env (Linux/macOS)
+export $(grep -v '^#' ../../.env | xargs) 2>/dev/null
+go test ./tests/... -count=1 -v
+
+# Opsi 2: Set inline
 TEST_DATABASE_URL='postgres://user:pass@host:5432/db_test?sslmode=require' go test ./tests/... -count=1 -v
+```
+
+PowerShell:
+```powershell
+cd backend
+# Opsi 1: Muat dari .env
+Get-Content ..\..\.env | Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*=' } | ForEach-Object { $n,$v = $_ -split '=',2; [Environment]::SetEnvironmentVariable($n,$v.Trim().Trim("'").Trim('"'),'Process') }
+go test ./tests/... -count=1 -v
+
+# Opsi 2: Set inline
+$env:TEST_DATABASE_URL = 'postgres://user:pass@host:5432/db_test?sslmode=require'
+go test ./tests/... -count=1 -v
 ```
 
 Tanpa `TEST_DATABASE_URL`, semua test di folder ini di-skip.

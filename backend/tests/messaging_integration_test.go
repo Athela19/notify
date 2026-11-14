@@ -68,12 +68,14 @@ func TestMessagingMediaHTTPIntegration(t *testing.T) {
 	origins := []string{"http://localhost:5173"}
 	guard := auth.NewGuard(authSvc, log, origins)
 	msgSvc := messaging.New(pool, log)
+	msgHTTP := messaging.NewHTTP(msgSvc, guard, log)
 	handler := httpapi.New(httpapi.Deps{
-		Log:      log,
-		DB:       pool,
-		Origins:  origins,
-		Auth:     auth.NewHandler(authSvc, auth.HTTPConfig{Origins: origins, AccessTTL: 15 * time.Minute, RefreshTTL: time.Hour}, log),
-		Messages: messaging.NewHTTP(msgSvc, guard, log),
+		Log:           log,
+		DB:            pool,
+		Origins:       origins,
+		Auth:          auth.NewHandler(authSvc, auth.HTTPConfig{Origins: origins, AccessTTL: 15 * time.Minute, RefreshTTL: time.Hour}, log),
+		Messages:      msgHTTP,
+		Conversations: msgHTTP,
 	})
 
 	meta := auth.Meta{IP: "198.51.100.30", UserAgent: "messaging-integration"}

@@ -1,10 +1,8 @@
-package device
+package tests
 
 import (
 	"context"
 	"fmt"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"notifwa/internal/auth"
+	"notifwa/internal/device"
 	"notifwa/internal/platform/httpapi"
 	"notifwa/internal/platform/realtime"
 )
@@ -35,8 +34,8 @@ func TestDeviceWSIsolation(t *testing.T) {
 	}
 	defer pool.Close()
 
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mail := &captureMailer{}
+	log := discardLogger()
+	mail := newCaptureMailer()
 	authSvc, err := auth.New(pool, mail, auth.Options{
 		Pepper:         "test-pepper",
 		OTPTTL:         10 * time.Minute,
@@ -57,7 +56,7 @@ func TestDeviceWSIsolation(t *testing.T) {
 		DB:      pool,
 		Origins: origins,
 		Auth:    auth.NewHandler(authSvc, auth.HTTPConfig{Origins: origins, AccessTTL: 15 * time.Minute, RefreshTTL: time.Hour}, log),
-		Devices: NewHTTP(New(pool, log), guard, hub, origins, log),
+		Devices: device.NewHTTP(device.New(pool, log), guard, hub, origins, log),
 	})
 	srv := httptest.NewServer(handler)
 	defer srv.Close()
@@ -78,11 +77,11 @@ func TestDeviceWSIsolation(t *testing.T) {
 	}
 	defer cleanupTenant(pool, userB.TenantID)
 
-	verifiedA, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: emailA, Code: mail.codes[emailA]}, meta)
+	verifiedA, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: emailA, Code: mail.code(emailA)}, meta)
 	if err != nil {
 		t.Fatal(err)
 	}
-	verifiedB, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: emailB, Code: mail.codes[emailB]}, meta)
+	verifiedB, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: emailB, Code: mail.code(emailB)}, meta)
 	if err != nil {
 		t.Fatal(err)
 	}

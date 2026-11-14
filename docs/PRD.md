@@ -14,7 +14,7 @@
 
 **Dokumen terkait:** [TRD](./TRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md) · [Spesifikasi fitur](./feat/)
 
-> **Status implementasi:** modul `AUTH` sudah berjalan end-to-end. Modul `DEV` tahap CRUD metadata (`pending`) sudah ada (tanpa limit device dan tanpa pairing). Modul DASH, MSG, API, WEB, QUEUE, RATE, ADM, dan AUDIT lanjutan masih spesifikasi. Dashboard menampilkan shell, Devices CRUD, status API, dan placeholder modul lain.
+> **Status implementasi:** modul `AUTH` sudah berjalan end-to-end. Modul `DEV` (CRUD + pairing QR + lifecycle) sudah ada tanpa limit device. Modul `MSG` (chat teks & media, riwayat, detail, resend, broadcast) dan `QUEUE` (worker + engine) sudah berjalan. `API`, `WEB`, `RATE`, `ADM`, dan `AUDIT` lanjutan masih spesifikasi. Dashboard menampilkan auth, settings akun, overview, devices, messages, dan broadcast; modul lain masih placeholder.
 
 ---
 

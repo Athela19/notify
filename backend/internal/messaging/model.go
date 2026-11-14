@@ -67,6 +67,12 @@ type StatusEvent struct {
 	CreatedAt  time.Time       `json:"created_at"`
 }
 
+type MediaFile struct {
+	Path string
+	MIME string
+	Name string
+}
+
 type SendInput struct {
 	DeviceID        string
 	To              string
@@ -76,7 +82,15 @@ type SendInput struct {
 	MsgType         string
 	MediaPath       string
 	MediaMIME       string
-	MediaName      string
+	MediaName       string
+}
+
+type ReplyInput struct {
+	Text      string
+	MsgType   string
+	MediaPath string
+	MediaMIME string
+	MediaName string
 }
 
 type ListFilter struct {

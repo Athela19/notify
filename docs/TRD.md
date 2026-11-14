@@ -12,7 +12,7 @@
 
 **Dokumen terkait:** [PRD](./PRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md)
 
-> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks MVP (enqueue + worker + engine send/inbound/receipt + Messages chat + Broadcast) sudah berjalan. Binary `dispatcher` masih placeholder; Webhook, API Key, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
+> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks & media MVP (enqueue + worker + engine send/inbound/receipt + Messages chat + riwayat + detail/resend + media + Broadcast) sudah berjalan. Binary `dispatcher` masih placeholder; Webhook, API Key, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
 
 ---
 

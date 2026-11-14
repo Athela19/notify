@@ -14,9 +14,8 @@ Folder ini hanya berisi **rencana yang belum dikerjakan**.
 
 | No | Plan | Fokus | Prasyarat |
 |---|---|---|---|
-| 04 | [messages-history](./04-messages-history.md) | Riwayat pesan global, detail, resend, media | — |
 | 05 | [tenant-enforcement](./05-tenant-enforcement.md) | Suspend tenant berlaku di worker dan engine | — |
-| 06 | [inbound-media](./06-inbound-media.md) | Unduh dan simpan media masuk | 04 |
+| 06 | [inbound-media](./06-inbound-media.md) | Unduh dan simpan media masuk | 04 (selesai) |
 | 07 | [workspace-settings](./07-workspace-settings.md) | Ubah workspace, kelola sesi, ekstrak audit | — |
 | 08 | [broadcast-pagination](./08-broadcast-pagination.md) | Pagination dan pencarian broadcast/penerima | — |
 | 09 | [api-keys](./09-api-keys.md) | API key, Bearer auth, scope, rate limit | 07 |
@@ -27,7 +26,7 @@ Folder ini hanya berisi **rencana yang belum dikerjakan**.
 
 Ketergantungan penting:
 
-- **04 → 06**: endpoint dan paket `internal/media` dibuat di 04, dipakai ulang di 06.
+- **04 → 06**: endpoint media dan paket `internal/media` sudah dibuat di plan 04; plan 06 tinggal memakai ulang.
 - **07 → 09/10/11**: `internal/audit` diekstrak di 07; 09, 10, dan 11 memakainya.
 - **10 → 12**: retensi menghapus tabel webhook.
 - **09 + 10**: keduanya menyentuh guard/aktor; kerjakan 09 lebih dulu agar pola auth stabil.
@@ -47,8 +46,6 @@ Dokumen berikut masih tidak sesuai kode dan perlu diperbarui saat plan terkait d
 
 | Dokumen | Masalah | Dikerjakan di |
 |---|---|---|
-| `PRD.md`, `TRD.md` | Sebagian status masih menyatakan messaging belum selesai | 04 |
-| `README.md` | Menyebut messaging/queue sebagai placeholder | 04 |
 | `AGENT.md` §2 | Menyebut `worker`/`engine`/`dispatcher` placeholder | 05/10 |
 | `AGENT.md` §5 | Belum memuat `MEDIA_DIR` dan variabel retensi | 06/12 |
 | `AGENT.md` §8 | Tabel fase belum mencerminkan modul baru | setelah 13 |
@@ -60,6 +57,7 @@ Dokumen berikut masih tidak sesuai kode dan perlu diperbarui saat plan terkait d
 - Plan 01 Device CRUD — lihat `docs/feat/03-DEVICE.md`
 - Plan 02 WhatsApp engine/store — lihat `docs/feat/03-DEVICE.md`
 - Plan 03 Pairing QR — lihat `docs/feat/03-DEVICE.md`
+- Plan 04 Messages history, detail, resend, media — lihat `docs/feat/04-MESSAGING.md`
 
 **Selesai (lifecycle Devices):** disconnect, logout, deactivate/activate, hapus session saat logout/delete — lihat `docs/feat/03-DEVICE.md`
 

@@ -4,7 +4,7 @@
 |---|---|
 | Modul | MSG |
 | Prioritas | P0 (scheduler P2) |
-| Status | Selesai MVP teks 1:1 + broadcast massal + Messages/Broadcast UI |
+| Status | Selesai MVP teks & media 1:1 + broadcast massal + Messages (chat, riwayat, detail, resend) |
 | Dokumen acuan | [PRD](../PRD.md) · [TRD §3.4–3.13](../TRD.md) · [ERD §3.9–3.11](../ERD.md) |
 
 ## Tujuan
@@ -15,7 +15,7 @@ Mengirim dan menerima pesan WhatsApp dua arah, menyimpan riwayat, menyajikan cha
 
 | Route | Fungsi |
 |---|---|
-| `/messages` | Chat 1:1 (ex-Inbox): daftar percakapan + thread + balas |
+| `/messages` | Chat 1:1 (ex-Inbox): tab **Percakapan** (daftar percakapan + thread + balas + lampiran) dan tab **Riwayat** (filter global) |
 | `/broadcast` | Kirim massal + progress batch |
 | `/inbox` | Redirect ke `/messages` |
 
@@ -50,6 +50,7 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 | POST | `/messages` | Kirim pesan (`202`) |
 | GET | `/messages` | Riwayat (cursor) |
 | GET | `/messages/:id` | Detail + riwayat status |
+| GET | `/messages/:id/media` | Stream media pesan (sesi, tenant-scoped) |
 | POST | `/messages/:id/resend` | Kirim ulang pesan `failed` |
 | GET | `/conversations` | Daftar percakapan |
 | GET | `/conversations/:id/messages` | Pesan dalam percakapan |
@@ -69,6 +70,9 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - [x] Status bergerak sesuai receipt dan tidak pernah mundur.
 - [x] Riwayat dapat difilter dan dipaginasi cursor.
 - [x] Messages (chat) menampilkan percakapan, unread count, dan dapat membalas.
+- [x] Tab Riwayat global: filter device/status/arah/rentang waktu + muat halaman berikutnya.
+- [x] Detail pesan menampilkan timeline status dan alasan gagal; resend hanya untuk pesan `failed`.
+- [x] Media keluar dapat dilihat lewat endpoint media; lampiran bisa dikirim dari composer. Media masuk menampilkan placeholder aman sampai unduhan file dikerjakan di plan 06.
 - [x] Idempotency mencegah pesan ganda; payload berbeda ditolak.
 - [x] Pesan grup/channel/Status tidak disimpan.
 - [x] Broadcast multi-nomor/CSV/file dengan progress dan cancel.
@@ -88,7 +92,14 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Broadcast progress realtime via tenant WS event `broadcast.updated` (emit dari create/cancel + `FinishSend`/`FailSend`). List/detail/recipients **tanpa poll** saat WS connected; fallback 30s (list) / 3s (detail aktif) saat WS putus; list tetap **dijeda** saat modal tambah terbuka.
 - Upload multipart: API max ~20 MiB; nginx `client_max_body_size 20m` (web). Lampiran media max 16 MiB; CSV max 2 MiB.
 - Media store: `MEDIA_DIR` (default `/app/data/media` di Compose) + volume `media_data` dishare api/worker/engine. Image backend membuat `/app/data` writable untuk user `app` (hindari `mkdir data: permission denied`).
+- Paket `internal/media`: `Abs` (path relatif terhadap `MEDIA_DIR`, absolut lama tetap didukung), `SaveUpload`, `Open` (cek containment tenant + symlink), `CanInline`, `FormatDisposition`.
+- Path media baru disimpan **relatif** di `messages.content`; payload job tetap absolut agar engine bisa membaca file langsung.
 - Kirim file: multipart `file` → simpan `MEDIA_DIR` (default `data/media`) → engine upload whatsmeow.
+- `GET /api/v1/messages/{id}/media`: sesi + tenant-scoped, `X-Content-Type-Options: nosniff`, `Content-Disposition` aman, `Cache-Control: private, max-age=300`; hanya allowlist aman (JPEG/PNG/WebP/GIF, audio, MP4/WebM, PDF) yang `inline`, SVG/HTML selalu `attachment`. `http.ServeContent` mendukung Range untuk audio/video.
+- Balasan percakapan menerima JSON teks atau multipart `text` + `file`; minimal salah satu terisi.
+- UI `/messages`: tab **Percakapan** dan **Riwayat**; riwayat memakai infinite query dengan filter server (device, status, arah, rentang waktu); klik pesan membuka detail (timeline status, alasan gagal, resend untuk `failed`); thread memakai **Muat pesan sebelumnya** dengan cursor; composer mendukung lampiran + preview gambar.
+- Realtime `message.created` di-*prepend* ke halaman pertama cache thread (API mengembalikan DESC) agar pesan baru tampil di bawah, bukan di atas.
+- Media masuk: engine baru menyimpan metadata (`note`/caption); unduhan file ke `MEDIA_DIR` adalah scope plan 06 (`inbound-media`). UI menampilkan **Media tidak tersedia** tanpa merusak layout.
 - Realtime dashboard: `GET /api/v1/realtime/ws` — Devices, Broadcast, dan chat 1:1 (`message.created`, `message.status`, `conversation.updated`). Polling Messages hanya fallback saat WS putus.
 - Engine reconnect: event Disconnected non-terminal; claim multi-device per tick; mark dead setelah 10 gagal.
 
@@ -97,13 +108,16 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Device tidak connected → tolak enqueue (`409`).
 - Worker poll hasil job (timeout → `OUTCOME_UNKNOWN`).
 - Broadcast memakai antrean `send_message` yang sama; engine tidak perlu tahu broadcast.
+- Media diakses lewat endpoint sesi (`/messages/:id/media`), bukan signed URL.
 - Webhook message.* / API Key / scheduler: di luar scope MVP.
 
 ### Verifikasi
 
 ```bash
-cd backend && go test ./internal/broadcast ./internal/messaging ./internal/queue ./internal/whatsapp ./internal/platform/realtime -count=1
-cd frontend && npx tsc --noEmit
+cd backend && go test ./internal/media ./internal/broadcast ./internal/messaging ./internal/queue ./internal/whatsapp ./internal/platform/realtime -count=1
+TEST_DATABASE_URL='postgres://...' go test ./tests/... -run TestMessagingMediaHTTPIntegration -count=1 -v
+cd frontend && npm run build
 # jalankan migrate up, lalu api + worker + engine
 # Manual: buka Devices/Broadcast → Network harus ada WS /api/v1/realtime/ws; progress broadcast tanpa GET spam tiap 4s
+# Manual: kirim teks + file dari chat, buka tab Riwayat, filter failed, buka detail, resend, buka media
 ```

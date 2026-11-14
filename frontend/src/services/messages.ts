@@ -1,4 +1,4 @@
-import { apiRequest, apiRequestWithMeta } from './http.ts'
+import { API_BASE, apiRequest, apiRequestWithMeta } from './http.ts'
 import type {
   Conversation,
   CursorMeta,
@@ -33,6 +33,15 @@ function qs(params: Record<string, string | number | undefined>): string {
   }
   const raw = query.toString()
   return raw ? `?${raw}` : ''
+}
+
+export type ReplyInput = {
+  text?: string
+  file?: File | null
+}
+
+export function messageMediaUrl(id: string): string {
+  return `${API_BASE}/messages/${id}/media`
 }
 
 export const messagesApi = {
@@ -84,11 +93,21 @@ export const conversationsApi = {
     apiRequestWithMeta<{ messages: Message[] }, CursorMeta>(
       `/conversations/${id}/messages${qs(params)}`,
     ),
-  reply: (id: string, text: string) =>
-    apiRequest<{ message: Message }>(`/conversations/${id}/messages`, {
+  reply: (id: string, input: ReplyInput) => {
+    if (input.file) {
+      const form = new FormData()
+      form.set('text', input.text ?? '')
+      form.set('file', input.file)
+      return apiRequest<{ message: Message }>(`/conversations/${id}/messages`, {
+        method: 'POST',
+        formData: form,
+      })
+    }
+    return apiRequest<{ message: Message }>(`/conversations/${id}/messages`, {
       method: 'POST',
-      body: { text },
-    }),
+      body: { text: input.text ?? '' },
+    })
+  },
   read: (id: string) =>
     apiRequest<void>(`/conversations/${id}/read`, { method: 'POST' }),
 }

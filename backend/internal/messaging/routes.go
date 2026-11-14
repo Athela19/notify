@@ -13,6 +13,7 @@ func NewHTTP(svc *Service, guard *auth.Guard, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST /api/v1/messages", guard.Session(guard.CSRF(h.send)))
 	mux.HandleFunc("GET /api/v1/messages", guard.Session(h.list))
 	mux.HandleFunc("GET /api/v1/messages/{id}", guard.Session(h.get))
+	mux.HandleFunc("GET /api/v1/messages/{id}/media", guard.Session(h.media))
 	mux.HandleFunc("POST /api/v1/messages/{id}/resend", guard.Session(guard.CSRF(h.resend)))
 	mux.HandleFunc("GET /api/v1/conversations", guard.Session(h.listConversations))
 	mux.HandleFunc("GET /api/v1/conversations/{id}/messages", guard.Session(h.convMessages))

@@ -14,12 +14,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"notifwa/internal/auth"
+	"notifwa/internal/media"
 )
 
 const (
-	maxTextLen   = 4096
-	queueLimit   = 1000
-	idempoTTL    = 24 * time.Hour
+	maxTextLen = 4096
+	queueLimit = 1000
+	idempoTTL  = 24 * time.Hour
 )
 
 type Service struct {
@@ -189,7 +190,7 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 		"msg_type":   msgType,
 	}
 	if hasMedia {
-		jobPayload["media_path"] = in.MediaPath
+		jobPayload["media_path"] = media.Abs(in.MediaPath)
 		jobPayload["media_mime"] = in.MediaMIME
 		jobPayload["media_name"] = in.MediaName
 	}
@@ -240,6 +241,26 @@ func (s *Service) Get(ctx context.Context, user auth.User, tenantID, id string) 
 	return msg, events, err
 }
 
+func (s *Service) Media(ctx context.Context, tenantID, id string) (MediaFile, error) {
+	if !validUUID(id) {
+		return MediaFile{}, ErrNotFound
+	}
+	msg, err := s.repo.GetMessage(ctx, tenantID, id)
+	if err != nil {
+		return MediaFile{}, err
+	}
+	var body struct {
+		MediaPath string `json:"media_path"`
+		MediaMIME string `json:"media_mime"`
+		MediaName string `json:"media_name"`
+	}
+	_ = json.Unmarshal(msg.Content, &body)
+	if strings.TrimSpace(body.MediaPath) == "" {
+		return MediaFile{}, ErrNotFound
+	}
+	return MediaFile{Path: body.MediaPath, MIME: body.MediaMIME, Name: body.MediaName}, nil
+}
+
 func (s *Service) Resend(ctx context.Context, user auth.User, tenant auth.Tenant, id string) (Message, error) {
 	if err := requireVerified(user); err != nil {
 		return Message{}, err
@@ -255,14 +276,28 @@ func (s *Service) Resend(ctx context.Context, user auth.User, tenant auth.Tenant
 		return Message{}, ErrInvalidState
 	}
 	var body struct {
-		Text string `json:"text"`
+		Text      string `json:"text"`
+		MediaPath string `json:"media_path"`
+		MediaMIME string `json:"media_mime"`
+		MediaName string `json:"media_name"`
 	}
 	_ = json.Unmarshal(msg.Content, &body)
 	return s.Send(ctx, user, tenant, SendInput{
-		DeviceID: msg.DeviceID,
-		To:       mustContactPhone(ctx, s, tenant.ID, msg),
-		Text:     body.Text,
+		DeviceID:  msg.DeviceID,
+		To:        mustContactPhone(ctx, s, tenant.ID, msg),
+		Text:      body.Text,
+		MsgType:   msg.Type,
+		MediaPath: body.MediaPath,
+		MediaMIME: body.MediaMIME,
+		MediaName: body.MediaName,
 	})
+}
+
+func validateReply(in ReplyInput) error {
+	if strings.TrimSpace(in.Text) == "" && strings.TrimSpace(in.MediaPath) == "" {
+		return invalid("text", "Pesan tidak boleh kosong.")
+	}
+	return nil
 }
 
 func mustContactPhone(ctx context.Context, s *Service, tenantID string, msg Message) string {
@@ -309,12 +344,15 @@ func (s *Service) ConvMessages(ctx context.Context, user auth.User, tenantID, co
 	return msgs, CursorMeta{NextCursor: next, Limit: limit}, nil
 }
 
-func (s *Service) Reply(ctx context.Context, user auth.User, tenant auth.Tenant, convID, text string) (Message, error) {
+func (s *Service) Reply(ctx context.Context, user auth.User, tenant auth.Tenant, convID string, in ReplyInput) (Message, error) {
 	if err := requireVerified(user); err != nil {
 		return Message{}, err
 	}
 	if !validUUID(convID) {
 		return Message{}, ErrNotFound
+	}
+	if err := validateReply(in); err != nil {
+		return Message{}, err
 	}
 	conv, err := s.repo.GetConversation(ctx, tenant.ID, convID)
 	if err != nil {
@@ -325,9 +363,13 @@ func (s *Service) Reply(ctx context.Context, user auth.User, tenant auth.Tenant,
 		return Message{}, err
 	}
 	return s.Send(ctx, user, tenant, SendInput{
-		DeviceID: conv.DeviceID,
-		To:       phone,
-		Text:     text,
+		DeviceID:  conv.DeviceID,
+		To:        phone,
+		Text:      in.Text,
+		MsgType:   in.MsgType,
+		MediaPath: in.MediaPath,
+		MediaMIME: in.MediaMIME,
+		MediaName: in.MediaName,
 	})
 }
 

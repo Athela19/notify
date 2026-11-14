@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"notifwa/internal/media"
 )
 
 // EnqueueInTx inserts outbound message + job inside an existing transaction.
@@ -88,7 +90,7 @@ func (s *Service) EnqueueInTx(ctx context.Context, tx pgx.Tx, tenantID, country 
 		"msg_type":   msgType,
 	}
 	if hasMedia {
-		jobPayload["media_path"] = in.MediaPath
+		jobPayload["media_path"] = media.Abs(in.MediaPath)
 		jobPayload["media_mime"] = in.MediaMIME
 		jobPayload["media_name"] = in.MediaName
 	}

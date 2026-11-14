@@ -1,14 +1,11 @@
-package device
+package tests
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"testing"
 	"time"
@@ -16,22 +13,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"notifwa/internal/auth"
-	"notifwa/internal/auth/mailer"
+	"notifwa/internal/device"
 	"notifwa/internal/platform/httpapi"
 	"notifwa/internal/platform/realtime"
 )
-
-type captureMailer struct {
-	codes map[string]string
-}
-
-func (m *captureMailer) SendOTP(_ context.Context, to, code string, _ mailer.Kind, _ time.Duration) error {
-	if m.codes == nil {
-		m.codes = map[string]string{}
-	}
-	m.codes[to] = code
-	return nil
-}
 
 func TestDeviceHTTPIntegration(t *testing.T) {
 	dsn := os.Getenv("TEST_DATABASE_URL")
@@ -51,8 +36,8 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mail := &captureMailer{}
+	log := discardLogger()
+	mail := newCaptureMailer()
 	authSvc, err := auth.New(pool, mail, auth.Options{
 		Pepper:         "test-pepper",
 		OTPTTL:         10 * time.Minute,
@@ -66,7 +51,7 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 
 	origins := []string{"http://localhost:5173"}
 	guard := auth.NewGuard(authSvc, log, origins)
-	deviceSvc := New(pool, log)
+	deviceSvc := device.New(pool, log)
 	hub := realtime.NewHub(pool, log)
 	go func() { _ = hub.Run(ctx) }()
 	handler := httpapi.New(httpapi.Deps{
@@ -74,7 +59,7 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 		DB:      pool,
 		Origins: origins,
 		Auth:    auth.NewHandler(authSvc, auth.HTTPConfig{Origins: origins, AccessTTL: 15 * time.Minute, RefreshTTL: time.Hour}, log),
-		Devices: NewHTTP(deviceSvc, guard, hub, origins, log),
+		Devices: device.NewHTTP(deviceSvc, guard, hub, origins, log),
 	})
 
 	meta := auth.Meta{IP: "198.51.100.20", UserAgent: "device-integration"}
@@ -94,11 +79,11 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	}
 	defer cleanupTenant(pool, userB.TenantID)
 
-	verifiedA, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: emailA, Code: mail.codes[emailA]}, meta)
+	verifiedA, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: emailA, Code: mail.code(emailA)}, meta)
 	if err != nil {
 		t.Fatalf("verify A: %v", err)
 	}
-	verifiedB, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: emailB, Code: mail.codes[emailB]}, meta)
+	verifiedB, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: emailB, Code: mail.code(emailB)}, meta)
 	if err != nil {
 		t.Fatalf("verify B: %v", err)
 	}
@@ -106,7 +91,7 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	csrfA, cookieA := sessionCookies(verifiedA.Tokens)
 	csrfB, cookieB := sessionCookies(verifiedB.Tokens)
 
-	createRec := do(handler, http.MethodPost, "/api/v1/devices", `{"name":"Nomor Utama"}`, cookieA, csrfA, origins[0])
+	createRec := doJSON(handler, http.MethodPost, "/api/v1/devices", `{"name":"Nomor Utama"}`, cookieA, csrfA, origins[0])
 	if createRec.Code != http.StatusCreated {
 		t.Fatalf("create status=%d body=%s", createRec.Code, createRec.Body.String())
 	}
@@ -115,7 +100,7 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	}
 	var created struct {
 		Data struct {
-			Device Device `json:"device"`
+			Device device.Device `json:"device"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(createRec.Body.Bytes(), &created); err != nil {
@@ -126,22 +111,22 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	}
 	deviceID := created.Data.Device.ID
 
-	dup := do(handler, http.MethodPost, "/api/v1/devices", `{"name":"nomor utama"}`, cookieA, csrfA, origins[0])
+	dup := doJSON(handler, http.MethodPost, "/api/v1/devices", `{"name":"nomor utama"}`, cookieA, csrfA, origins[0])
 	if dup.Code != http.StatusUnprocessableEntity || !bytes.Contains(dup.Body.Bytes(), []byte("VALIDATION_ERROR")) {
 		t.Fatalf("dup status=%d body=%s", dup.Code, dup.Body.String())
 	}
 
-	badBody := do(handler, http.MethodPost, "/api/v1/devices", `{"name":"X","extra":true}`, cookieA, csrfA, origins[0])
+	badBody := doJSON(handler, http.MethodPost, "/api/v1/devices", `{"name":"X","extra":true}`, cookieA, csrfA, origins[0])
 	if badBody.Code != http.StatusBadRequest {
 		t.Fatalf("unknown field status=%d", badBody.Code)
 	}
 
-	noCSRF := do(handler, http.MethodPost, "/api/v1/devices", `{"name":"Tanpa CSRF"}`, cookieA, "", origins[0])
+	noCSRF := doJSON(handler, http.MethodPost, "/api/v1/devices", `{"name":"Tanpa CSRF"}`, cookieA, "", origins[0])
 	if noCSRF.Code != http.StatusForbidden {
 		t.Fatalf("csrf status=%d", noCSRF.Code)
 	}
 
-	listRec := do(handler, http.MethodGet, "/api/v1/devices", "", cookieA, "", "")
+	listRec := doJSON(handler, http.MethodGet, "/api/v1/devices", "", cookieA, "", "")
 	if listRec.Code != http.StatusOK {
 		t.Fatalf("list status=%d body=%s", listRec.Code, listRec.Body.String())
 	}
@@ -150,9 +135,9 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	}
 	var listed struct {
 		Data struct {
-			Devices []Device `json:"devices"`
+			Devices []device.Device `json:"devices"`
 		} `json:"data"`
-		Meta ListMeta `json:"meta"`
+		Meta device.ListMeta `json:"meta"`
 	}
 	if err := json.Unmarshal(listRec.Body.Bytes(), &listed); err != nil {
 		t.Fatal(err)
@@ -161,48 +146,48 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 		t.Fatalf("list=%+v meta=%+v", listed.Data.Devices, listed.Meta)
 	}
 
-	getRec := do(handler, http.MethodGet, "/api/v1/devices/"+deviceID, "", cookieA, "", "")
+	getRec := doJSON(handler, http.MethodGet, "/api/v1/devices/"+deviceID, "", cookieA, "", "")
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("get status=%d", getRec.Code)
 	}
 
-	cross := do(handler, http.MethodGet, "/api/v1/devices/"+deviceID, "", cookieB, "", "")
+	cross := doJSON(handler, http.MethodGet, "/api/v1/devices/"+deviceID, "", cookieB, "", "")
 	if cross.Code != http.StatusNotFound {
 		t.Fatalf("cross tenant get status=%d", cross.Code)
 	}
-	crossDel := do(handler, http.MethodDelete, "/api/v1/devices/"+deviceID, "", cookieB, csrfB, origins[0])
+	crossDel := doJSON(handler, http.MethodDelete, "/api/v1/devices/"+deviceID, "", cookieB, csrfB, origins[0])
 	if crossDel.Code != http.StatusNotFound {
 		t.Fatalf("cross tenant delete status=%d", crossDel.Code)
 	}
 
-	noOrigin := do(handler, http.MethodPost, "/api/v1/devices", `{"name":"Tanpa Origin"}`, cookieA, csrfA, "")
+	noOrigin := doJSON(handler, http.MethodPost, "/api/v1/devices", `{"name":"Tanpa Origin"}`, cookieA, csrfA, "")
 	if noOrigin.Code != http.StatusForbidden {
 		t.Fatalf("empty origin status=%d body=%s", noOrigin.Code, noOrigin.Body.String())
 	}
 
-	badID := do(handler, http.MethodGet, "/api/v1/devices/bukan-uuid", "", cookieA, "", "")
+	badID := doJSON(handler, http.MethodGet, "/api/v1/devices/bukan-uuid", "", cookieA, "", "")
 	if badID.Code != http.StatusNotFound {
 		t.Fatalf("bad uuid status=%d", badID.Code)
 	}
 
-	conn := do(handler, http.MethodPost, "/api/v1/devices/"+deviceID+"/connect", "", cookieA, csrfA, origins[0])
+	conn := doJSON(handler, http.MethodPost, "/api/v1/devices/"+deviceID+"/connect", "", cookieA, csrfA, origins[0])
 	if conn.Code != http.StatusAccepted {
 		t.Fatalf("connect status=%d body=%s", conn.Code, conn.Body.String())
 	}
 	var connectedBody struct {
 		Data struct {
-			Device Device `json:"device"`
+			Device device.Device `json:"device"`
 		} `json:"data"`
 	}
 	_ = json.Unmarshal(conn.Body.Bytes(), &connectedBody)
 	if connectedBody.Data.Device.Status != "connecting" {
 		t.Fatalf("connect status field=%q", connectedBody.Data.Device.Status)
 	}
-	conn2 := do(handler, http.MethodPost, "/api/v1/devices/"+deviceID+"/connect", "", cookieA, csrfA, origins[0])
+	conn2 := doJSON(handler, http.MethodPost, "/api/v1/devices/"+deviceID+"/connect", "", cookieA, csrfA, origins[0])
 	if conn2.Code != http.StatusAccepted {
 		t.Fatalf("connect idempotent status=%d", conn2.Code)
 	}
-	crossConn := do(handler, http.MethodPost, "/api/v1/devices/"+deviceID+"/connect", "", cookieB, csrfB, origins[0])
+	crossConn := doJSON(handler, http.MethodPost, "/api/v1/devices/"+deviceID+"/connect", "", cookieB, csrfB, origins[0])
 	if crossConn.Code != http.StatusNotFound {
 		t.Fatalf("cross connect status=%d", crossConn.Code)
 	}
@@ -220,14 +205,14 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	del := do(handler, http.MethodDelete, "/api/v1/devices/"+deviceID, "", cookieA, csrfA, origins[0])
+	del := doJSON(handler, http.MethodDelete, "/api/v1/devices/"+deviceID, "", cookieA, csrfA, origins[0])
 	if del.Code != http.StatusNoContent {
 		t.Fatalf("delete status=%d body=%s", del.Code, del.Body.String())
 	}
-	listAfter := do(handler, http.MethodGet, "/api/v1/devices", "", cookieA, "", "")
+	listAfter := doJSON(handler, http.MethodGet, "/api/v1/devices", "", cookieA, "", "")
 	var listedAfter struct {
 		Data struct {
-			Devices []Device `json:"devices"`
+			Devices []device.Device `json:"devices"`
 		} `json:"data"`
 	}
 	_ = json.Unmarshal(listAfter.Body.Bytes(), &listedAfter)
@@ -248,13 +233,13 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 		t.Fatalf("soft delete must clear lease: engine=%v lease=%v", engineID, leaseExp)
 	}
 
-	recreate := do(handler, http.MethodPost, "/api/v1/devices", `{"name":"Nomor Utama"}`, cookieA, csrfA, origins[0])
+	recreate := doJSON(handler, http.MethodPost, "/api/v1/devices", `{"name":"Nomor Utama"}`, cookieA, csrfA, origins[0])
 	if recreate.Code != http.StatusCreated {
 		t.Fatalf("recreate status=%d body=%s", recreate.Code, recreate.Body.String())
 	}
 	var recreated struct {
 		Data struct {
-			Device Device `json:"device"`
+			Device device.Device `json:"device"`
 		} `json:"data"`
 	}
 	_ = json.Unmarshal(recreate.Body.Bytes(), &recreated)
@@ -264,18 +249,18 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	already := do(handler, http.MethodPost, "/api/v1/devices/"+recreateID+"/connect", "", cookieA, csrfA, origins[0])
+	already := doJSON(handler, http.MethodPost, "/api/v1/devices/"+recreateID+"/connect", "", cookieA, csrfA, origins[0])
 	if already.Code != http.StatusUnprocessableEntity || !bytes.Contains(already.Body.Bytes(), []byte("DEVICE_ALREADY_CONNECTED")) {
 		t.Fatalf("already connected status=%d body=%s", already.Code, already.Body.String())
 	}
 
-	createB := do(handler, http.MethodPost, "/api/v1/devices", `{"name":"Device B"}`, cookieB, csrfB, origins[0])
+	createB := doJSON(handler, http.MethodPost, "/api/v1/devices", `{"name":"Device B"}`, cookieB, csrfB, origins[0])
 	if createB.Code != http.StatusCreated {
 		t.Fatalf("create B status=%d body=%s", createB.Code, createB.Body.String())
 	}
 	var createdB struct {
 		Data struct {
-			Device Device `json:"device"`
+			Device device.Device `json:"device"`
 		} `json:"data"`
 	}
 	_ = json.Unmarshal(createB.Body.Bytes(), &createdB)
@@ -284,15 +269,15 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unverified := do(handler, http.MethodPost, "/api/v1/devices", `{"name":"Unverified"}`, cookieB, csrfB, origins[0])
+	unverified := doJSON(handler, http.MethodPost, "/api/v1/devices", `{"name":"Unverified"}`, cookieB, csrfB, origins[0])
 	if unverified.Code != http.StatusForbidden || !bytes.Contains(unverified.Body.Bytes(), []byte("EMAIL_NOT_VERIFIED")) {
 		t.Fatalf("unverified create status=%d body=%s", unverified.Code, unverified.Body.String())
 	}
-	unverifiedList := do(handler, http.MethodGet, "/api/v1/devices", "", cookieB, "", "")
+	unverifiedList := doJSON(handler, http.MethodGet, "/api/v1/devices", "", cookieB, "", "")
 	if unverifiedList.Code != http.StatusForbidden || !bytes.Contains(unverifiedList.Body.Bytes(), []byte("EMAIL_NOT_VERIFIED")) {
 		t.Fatalf("unverified list status=%d body=%s", unverifiedList.Code, unverifiedList.Body.String())
 	}
-	unverifiedConn := do(handler, http.MethodPost, "/api/v1/devices/"+createdB.Data.Device.ID+"/connect", "", cookieB, csrfB, origins[0])
+	unverifiedConn := doJSON(handler, http.MethodPost, "/api/v1/devices/"+createdB.Data.Device.ID+"/connect", "", cookieB, csrfB, origins[0])
 	if unverifiedConn.Code != http.StatusForbidden || !bytes.Contains(unverifiedConn.Body.Bytes(), []byte("EMAIL_NOT_VERIFIED")) {
 		t.Fatalf("unverified connect status=%d body=%s", unverifiedConn.Code, unverifiedConn.Body.String())
 	}
@@ -303,44 +288,4 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	if createCount < 2 || deleteCount < 1 {
 		t.Fatalf("audit create=%d delete=%d", createCount, deleteCount)
 	}
-}
-
-func sessionCookies(tokens auth.Tokens) (csrf, cookieHeader string) {
-	return tokens.CSRF, auth.AccessCookie + "=" + tokens.Access + "; " + auth.CSRFCookie + "=" + tokens.CSRF
-}
-
-func do(h http.Handler, method, path, body, cookie, csrf, origin string) *httptest.ResponseRecorder {
-	var rdr io.Reader
-	if body != "" {
-		rdr = bytes.NewBufferString(body)
-	}
-	req := httptest.NewRequest(method, path, rdr)
-	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if cookie != "" {
-		req.Header.Set("Cookie", cookie)
-	}
-	if csrf != "" {
-		req.Header.Set("X-CSRF-Token", csrf)
-	}
-	if origin != "" {
-		req.Header.Set("Origin", origin)
-	}
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	return rec
-}
-
-func cleanupTenant(pool *pgxpool.Pool, tenantID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM devices WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `
-		DELETE FROM auth_tokens WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`, tenantID)
-	_, _ = pool.Exec(ctx, `
-		DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM users WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM tenants WHERE id = $1::uuid`, tenantID)
 }

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"notifwa/internal/auth"
+	"notifwa/internal/media"
 	"notifwa/internal/platform/httpapi"
 )
 
@@ -43,8 +44,8 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 	in := SendInput{IdempotencyKey: strings.TrimSpace(r.Header.Get("Idempotency-Key"))}
 	ct := r.Header.Get("Content-Type")
 	if strings.HasPrefix(ct, "multipart/form-data") {
-		r.Body = http.MaxBytesReader(w, r.Body, maxMediaBytes+1<<20)
-		if err := r.ParseMultipartForm(maxMediaBytes + 1<<20); err != nil {
+		r.Body = http.MaxBytesReader(w, r.Body, media.MaxBytes+1<<20)
+		if err := r.ParseMultipartForm(media.MaxBytes + 1<<20); err != nil {
 			h.fail(w, r, invalid("file", "File terlalu besar atau tidak valid."))
 			return
 		}
@@ -56,7 +57,7 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 			in.IdempotencyKey = strings.TrimSpace(r.FormValue("idempotency_key"))
 		}
 		if _, fh, err := r.FormFile("file"); err == nil && fh != nil {
-			path, mime, name, saveErr := SaveUpload(tenant.ID, fh)
+			path, mime, name, saveErr := media.SaveUpload(tenant.ID, fh)
 			if saveErr != nil {
 				h.fail(w, r, saveErr)
 				return
@@ -187,16 +188,69 @@ func (h *Handler) reply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var body replyBody
-	if !h.decode(w, r, &body) {
-		return
+	in := ReplyInput{}
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		r.Body = http.MaxBytesReader(w, r.Body, media.MaxBytes+1<<20)
+		if err := r.ParseMultipartForm(media.MaxBytes + 1<<20); err != nil {
+			h.fail(w, r, invalid("file", "File terlalu besar atau tidak valid."))
+			return
+		}
+		in.Text = r.FormValue("text")
+		if _, fh, err := r.FormFile("file"); err == nil && fh != nil {
+			path, mimeType, name, saveErr := media.SaveUpload(tenant.ID, fh)
+			if saveErr != nil {
+				h.fail(w, r, saveErr)
+				return
+			}
+			in.MediaPath = path
+			in.MediaMIME = mimeType
+			in.MediaName = name
+		}
+	} else {
+		var body replyBody
+		if !h.decode(w, r, &body) {
+			return
+		}
+		in.Text = body.Text
 	}
-	msg, err := h.svc.Reply(r.Context(), user, tenant, r.PathValue("id"), body.Text)
+	msg, err := h.svc.Reply(r.Context(), user, tenant, r.PathValue("id"), in)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"message": msg}, nil)
+}
+
+func (h *Handler) media(w http.ResponseWriter, r *http.Request) {
+	_, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	file, err := h.svc.Media(r.Context(), tenant.ID, r.PathValue("id"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	f, info, err := media.Open(tenant.ID, file.Path)
+	if err != nil {
+		if errors.Is(err, media.ErrNotFound) || errors.Is(err, media.ErrInvalidPath) {
+			h.fail(w, r, ErrNotFound)
+			return
+		}
+		h.fail(w, r, err)
+		return
+	}
+	defer f.Close()
+
+	contentType := file.MIME
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, max-age=300")
+	w.Header().Set("Content-Disposition", media.FormatDisposition(media.CanInline(contentType), file.Name))
+	http.ServeContent(w, r, file.Name, info.ModTime(), f)
 }
 
 func (h *Handler) markRead(w http.ResponseWriter, r *http.Request) {
@@ -265,11 +319,13 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, message = http.StatusConflict, "IDEMPOTENCY_IN_PROGRESS", "Permintaan dengan kunci yang sama masih diproses."
 	case errors.Is(err, ErrMessageTooLong):
 		status, code, message = http.StatusUnprocessableEntity, "MESSAGE_TOO_LONG", "Pesan terlalu panjang."
+	case errors.Is(err, media.ErrTooLarge):
+		status, code, message = http.StatusUnprocessableEntity, "MEDIA_TOO_LARGE", "Ukuran file maksimal 16 MB."
 	case errors.Is(err, ErrInvalidState):
 		status, code, message = http.StatusUnprocessableEntity, "INVALID_STATE", "Aksi ini belum bisa dilakukan untuk status pesan saat ini."
 	case errors.Is(err, ErrNotFound):
 		status, code, message = http.StatusNotFound, "NOT_FOUND", "Data yang dicari tidak ditemukan."
-	case errors.Is(err, ErrMediaStorage):
+	case errors.Is(err, media.ErrStorage):
 		status, code, message = http.StatusServiceUnavailable, "MEDIA_STORAGE_UNAVAILABLE", "Penyimpanan file sedang bermasalah. Coba lagi nanti atau hubungi admin."
 	case errors.Is(err, auth.ErrUnauthorized):
 		status, code, message = http.StatusUnauthorized, "UNAUTHORIZED", "Sesi Anda sudah berakhir. Silakan masuk lagi."

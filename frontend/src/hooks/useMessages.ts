@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import {
@@ -11,7 +11,7 @@ import {
   type ConversationListParams,
   type MessageListParams,
 } from '../services/messages.ts'
-import type { Conversation, Message, MessageStatus } from '../types/message.ts'
+import type { Conversation, CursorMeta, Message, MessageStatus } from '../types/message.ts'
 
 type ConversationListResponse = {
   data: { conversations: Conversation[] }
@@ -20,7 +20,12 @@ type ConversationListResponse = {
 
 type ConvMessagesResponse = {
   data: { messages: Message[] }
-  meta?: unknown
+  meta?: CursorMeta | null
+}
+
+export type InfiniteConvMessages = {
+  pages: ConvMessagesResponse[]
+  pageParams: unknown[]
 }
 
 export function patchMessageCaches(
@@ -80,24 +85,45 @@ export function patchMessageCaches(
   }
 
   if (event.kind === 'status') {
-    queryClient.setQueriesData<ConvMessagesResponse>(
+    queryClient.setQueriesData<InfiniteConvMessages>(
       { queryKey: ['conversation-messages', event.conversation_id] },
       (prev) => {
-        if (!prev?.data?.messages) {
+        if (!prev?.pages) {
           return prev
         }
-        const messages = prev.data.messages.map((m) =>
-          m.id === event.message_id
-            ? {
-                ...m,
-                status: event.status as MessageStatus,
-                failure_code: event.failure_code ?? m.failure_code,
-                failure_reason: event.failure_reason ?? m.failure_reason,
-              }
-            : m,
-        )
-        return { ...prev, data: { ...prev.data, messages } }
+        const pages = prev.pages.map((page) => ({
+          ...page,
+          data: {
+            ...page.data,
+            messages: page.data.messages.map((m) =>
+              m.id === event.message_id
+                ? {
+                    ...m,
+                    status: event.status as MessageStatus,
+                    failure_code: event.failure_code ?? m.failure_code,
+                    failure_reason: event.failure_reason ?? m.failure_reason,
+                  }
+                : m,
+            ),
+          },
+        }))
+        return { ...prev, pages }
       },
+    )
+    queryClient.setQueryData<{ message: Message; status_events: unknown[] }>(
+      ['message', event.message_id],
+      (prev) =>
+        prev
+          ? {
+              ...prev,
+              message: {
+                ...prev.message,
+                status: event.status as MessageStatus,
+                failure_code: event.failure_code ?? prev.message.failure_code,
+                failure_reason: event.failure_reason ?? prev.message.failure_reason,
+              },
+            }
+          : prev,
     )
     return
   }
@@ -116,19 +142,25 @@ export function patchMessageCaches(
     to: event.to,
   }
 
-  queryClient.setQueriesData<ConvMessagesResponse>(
+  queryClient.setQueriesData<InfiniteConvMessages>(
     { queryKey: ['conversation-messages', event.conversation_id] },
     (prev) => {
-      if (!prev?.data?.messages) {
-        void queryClient.invalidateQueries({ queryKey: ['conversation-messages', event.conversation_id] })
+      if (!prev?.pages?.length) {
+        void queryClient.invalidateQueries({
+          queryKey: ['conversation-messages', event.conversation_id],
+        })
         return prev
       }
-      if (prev.data.messages.some((m) => m.id === created.id)) {
+      if (prev.pages.some((page) => page.data.messages.some((m) => m.id === created.id))) {
         return prev
       }
+      const [first, ...rest] = prev.pages
       return {
         ...prev,
-        data: { ...prev.data, messages: [...prev.data.messages, created] },
+        pages: [
+          { ...first, data: { ...first.data, messages: [created, ...first.data.messages] } },
+          ...rest,
+        ],
       }
     },
   )
@@ -145,12 +177,12 @@ function useRealtimePollInterval(fallbackMs: number) {
   return realtimeConnected ? false : fallbackMs
 }
 
-export function useMessages(params: MessageListParams) {
-  const refetchInterval = useRealtimePollInterval(5000)
-  return useQuery({
+export function useMessageHistory(params: MessageListParams) {
+  return useInfiniteQuery({
     queryKey: ['messages', params],
-    queryFn: () => messagesApi.list(params),
-    refetchInterval,
+    queryFn: ({ pageParam }) => messagesApi.list({ ...params, cursor: pageParam ?? undefined }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.meta?.next_cursor ?? undefined,
   })
 }
 
@@ -180,6 +212,7 @@ export function useResendMessage() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['messages'] })
       void qc.invalidateQueries({ queryKey: ['message'] })
+      void qc.invalidateQueries({ queryKey: ['conversation-messages'] })
     },
   })
 }
@@ -196,9 +229,12 @@ export function useConversations(params: ConversationListParams, enabled = true)
 
 export function useConvMessages(id: string | null) {
   const refetchInterval = useRealtimePollInterval(3000)
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['conversation-messages', id],
-    queryFn: () => conversationsApi.messages(id!, { limit: 50 }),
+    queryFn: ({ pageParam }) =>
+      conversationsApi.messages(id!, { limit: 50, cursor: pageParam ?? undefined }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.meta?.next_cursor ?? undefined,
     enabled: !!id,
     refetchInterval,
   })
@@ -207,7 +243,8 @@ export function useConvMessages(id: string | null) {
 export function useReply() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, text }: { id: string; text: string }) => conversationsApi.reply(id, text),
+    mutationFn: ({ id, text, file }: { id: string; text?: string; file?: File | null }) =>
+      conversationsApi.reply(id, { text, file }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['conversation-messages'] })
       void qc.invalidateQueries({ queryKey: ['conversations'] })

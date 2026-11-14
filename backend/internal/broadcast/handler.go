@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"notifwa/internal/auth"
+	"notifwa/internal/media"
 	"notifwa/internal/messaging"
 	"notifwa/internal/platform/httpapi"
 )
@@ -64,7 +65,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 			in.Recipients = append(in.Recipients, parseCSV(string(data))...)
 		}
 		if _, fh, err := r.FormFile("file"); err == nil && fh != nil {
-			path, mime, name, saveErr := messaging.SaveUpload(tenant.ID, fh)
+			path, mime, name, saveErr := media.SaveUpload(tenant.ID, fh)
 			if saveErr != nil {
 				h.fail(w, r, saveErr)
 				return
@@ -215,7 +216,9 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, message = http.StatusUnprocessableEntity, "INVALID_STATE", "Broadcast ini sudah tidak bisa dibatalkan."
 	case errors.Is(err, ErrNotFound):
 		status, code, message = http.StatusNotFound, "NOT_FOUND", "Data yang dicari tidak ditemukan."
-	case errors.Is(err, messaging.ErrMediaStorage):
+	case errors.Is(err, media.ErrTooLarge):
+		status, code, message = http.StatusUnprocessableEntity, "MEDIA_TOO_LARGE", "Ukuran file maksimal 16 MB."
+	case errors.Is(err, media.ErrStorage):
 		status, code, message = http.StatusServiceUnavailable, "MEDIA_STORAGE_UNAVAILABLE", "Penyimpanan file sedang bermasalah. Coba lagi nanti atau hubungi admin."
 	case errors.Is(err, auth.ErrUnauthorized):
 		status, code, message = http.StatusUnauthorized, "UNAUTHORIZED", "Sesi Anda sudah berakhir. Silakan masuk lagi."

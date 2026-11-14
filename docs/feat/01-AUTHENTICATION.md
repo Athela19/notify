@@ -136,7 +136,7 @@ go test ./...
 
 # integrasi memakai database terpisah/Neon (membuat lalu membersihkan data uji)
 # PowerShell: $env:TEST_DATABASE_URL="postgresql://..."
-TEST_DATABASE_URL="postgresql://..." go test ./internal/auth -run TestAuthFlowIntegration -v
+TEST_DATABASE_URL="postgresql://..." go test ./tests/... -run TestAuthFlowIntegration -v
 
 cd ../frontend
 npm run build

@@ -15,7 +15,15 @@ export type Message = {
   conversation_id: string
   direction: 'inbound' | 'outbound'
   type: string
-  content: { text?: string; note?: string; media_name?: string }
+  content: {
+    text?: string
+    note?: string
+    media_name?: string
+    media_mime?: string
+    media_path?: string
+    media_size?: number
+    media_error?: string
+  }
   status: MessageStatus
   provider_message_id?: string | null
   client_reference?: string | null

@@ -1,79 +1,377 @@
 # Wanot
 
-WhatsApp Notification & Messaging Gateway berbasis SaaS: hubungkan akun WhatsApp, kirim dan terima pesan, lalu integrasikan lewat REST API dan Webhook.
+WhatsApp Notification & Messaging Gateway multi-tenant: hubungkan akun WhatsApp, kelola device, kirim dan terima pesan, jalankan broadcast, lalu pantau semuanya dari dashboard.
 
-> Status: **Authentication selesai**; **Devices** (CRUD + pairing QR + lifecycle disconnect/logout/nonaktifkan) selesai. Messaging, API key, webhook, queue, admin masih plan/spesifikasi di [`docs/feat/`](./docs/feat/) dan [`docs/plan/`](./docs/plan/). Integrasi WhatsApp memakai protokol WhatsApp Web tidak resmi, bukan produk Meta.
+Wanot terdiri dari backend Go, database PostgreSQL, engine WhatsApp berbasis `whatsmeow`, queue worker, dan dashboard React. API saat ini memakai autentikasi cookie sesi dashboard. Integrasi server-ke-server (API key/Bearer) dan webhook **belum tersedia** dan masih berada di backlog.
 
-## Fitur Saat Ini
+> **Status:** MVP aktif. Authentication, Google SSO, Devices (CRUD + pairing QR + lifecycle), Messaging 1:1 (teks & media keluar, riwayat, detail, resend), Broadcast (multi-nomor/CSV/file), Dashboard, Queue/Worker, dan Engine sudah berjalan.
+>
+> **Penting:** Integrasi WhatsApp memakai protokol WhatsApp Web tidak resmi melalui `whatsmeow`, **bukan** WhatsApp Business Platform resmi milik Meta. Penggunaan berisiko terkena pembatasan atau banned. Gunakan nomor khusus, patuhi ketentuan WhatsApp, dan jangan menganggap ini jalur resmi untuk notifikasi bisnis kritikal.
+>
+> Repo ini masih berupa MVP. Sebelum dipakai sebagai layanan publik, selesaikan item di [Batasan & Roadmap](#batasan-dan-roadmap), terutama API key, webhook, enforcement tenant, retensi data, dan observability.
 
-- Registrasi dengan pembuatan tenant otomatis.
-- Verifikasi email dan perubahan email memakai OTP 6 digit.
-- Login, refresh token rotasi, deteksi reuse, logout server-side.
-- Profil, ganti nama, ganti email, ganti password.
-- Lupa dan reset password.
-- Cookie HttpOnly + proteksi CSRF double-submit + validasi Origin.
-- Rate limit in-memory untuk register, login, OTP, dan reset password.
-- Audit log untuk aksi autentikasi.
-- UI dashboard Wanot: halaman auth, settings, overview, devices (CRUD), sidebar responsif, dan placeholder modul berikutnya.
-- Device management: daftar / tambah / hapus, pairing QR, disconnect, logout, nonaktifkan/aktifkan, soft delete, tanpa limit.
-- Engine WhatsApp: store Postgres (`wa_store`), lease, pairing QR, restore session, event logout/disconnect/ban.
+## Daftar Isi
+
+- [Ringkasan](#ringkasan)
+- [Status Implementasi](#status-implementasi)
+- [Fitur](#fitur)
+- [Arsitektur](#arsitektur)
+- [Stack](#stack)
+- [Struktur Repositori](#struktur-repositori)
+- [Prasyarat](#prasyarat)
+- [Quick Start](#quick-start)
+- [Konfigurasi Environment](#konfigurasi-environment)
+- [Database & Migrasi](#database--migrasi)
+- [Menjalankan Service](#menjalankan-service)
+- [API](#api)
+- [Contoh Penggunaan](#contoh-penggunaan)
+- [Media](#media)
+- [WebSocket](#websocket)
+- [Error dan Status](#error-dan-status)
+- [Testing](#testing)
+- [Troubleshooting](#troubleshooting)
+- [Keamanan](#keamanan)
+- [Batasan dan Roadmap](#batasan-dan-roadmap)
+- [Dokumentasi](#dokumentasi)
+- [Kontribusi](#kontribusi)
+
+## Ringkasan
+
+Wanot menyediakan satu workspace per tenant untuk:
+
+1. Menghubungkan satu atau beberapa nomor WhatsApp sebagai **device**.
+2. Mengirim pesan teks dan lampiran ke kontak WhatsApp.
+3. Menerima pesan masuk dan menampilkannya sebagai percakapan.
+4. Mengirim broadcast ke banyak penerima sekaligus.
+5. Memantau status device, pesan, broadcast, dan aktivitas dari dashboard.
+
+Setiap user yang mendaftar otomatis mendapat tenant sendiri. Saat ini satu tenant efektif dimiliki satu user; multi-user dan role management belum diimplementasikan.
+
+Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README ini menjelaskan kondisi implementasi saat ini, bukan hanya rencana.
+
+## Status Implementasi
+
+| Area | Status | Keterangan |
+|---|---|---|
+| Authentication & akun | Selesai | Register, verifikasi email OTP, login, refresh rotasi, logout, profil, ganti email/password, lupa/reset password. |
+| Google SSO | Selesai (opsional) | Login OAuth Google; membuat tenant otomatis untuk email baru. |
+| Dashboard | Selesai dasar | Overview, statistik, aktivitas, usage, settings profil. |
+| Device management | Selesai | CRUD, pairing QR, disconnect/reconnect, logout, nonaktifkan/aktifkan, soft delete. |
+| WhatsApp engine | Selesai dasar | Session store PostgreSQL, lease device, pairing, restore session, reconnect, deteksi logout/ban. |
+| Messaging 1:1 | Selesai untuk teks & media keluar | Media masuk baru dicatat sebagai metadata/placeholder; file masuk belum diunduh (plan 06). |
+| Broadcast | Selesai untuk kirim langsung | Penerima manual/CSV, teks dan/atau file, progress realtime, cancel sisa antrean. |
+| Queue & worker | Selesai | Queue PostgreSQL, serial per device, pacing, lease, reaper, retry terbatas. |
+| Realtime WebSocket | Selesai | Device pairing/status dan event tenant (device, broadcast, chat). |
+| API key / Bearer auth | Belum | Belum ada endpoint `/api-keys`; integrasi eksternal belum bisa memakai API key. |
+| Webhook | Belum | `cmd/dispatcher` masih placeholder; belum ada outbox, signature, atau retry webhook. |
+| Broadcast terjadwal | Belum | Broadcast langsung dikirim; scheduler belum ada. |
+| Admin / super admin | Belum | Role `super_admin` ada di skema, tetapi belum ada endpoint, guard, atau UI. |
+| Retensi & pembersihan media | Belum | Belum ada job retensi; file media tidak otomatis dihapus. |
+| Multi-user tenant | Belum | Efektif satu user per tenant. |
+| Observability | Sebagian | Health check, request ID, JSON log, dan audit terbatas. Metrik/dashboard operasional belum ada. |
+
+## Fitur
+
+### Autentikasi dan Akun
+
+- Registrasi dengan nama, email, dan password; tenant dibuat otomatis.
+- Verifikasi email memakai OTP 6 digit yang berlaku 10 menit.
+- OTP disimpan sebagai HMAC dengan `OTP_PEPPER`, bukan plaintext.
+- Jumlah percobaan OTP per token dibatasi `OTP_MAX_ATTEMPTS` (default 5).
+- Kirim ulang verifikasi dan ganti email; kode perubahan email dikirim ke alamat baru.
+- Endpoint verifikasi yang sama dipakai untuk menyelesaikan perubahan email.
+- Login dengan email/password; akun yang belum terverifikasi tidak bisa login.
+- Access token opaque 15 menit dan refresh token 30 hari dengan rotasi.
+- Deteksi reuse refresh token; sesi terkait dicabut dan kejadian dicatat.
+- Logout server-side; cookie dan sesi dihapus.
+- Profil: ganti nama, ganti email, ganti password dengan verifikasi password saat ini.
+- Lupa password dan reset password memakai OTP.
+- Google SSO opsional. Email baru otomatis mendapat tenant; akun unverified dengan email yang sama akan diverifikasi melalui Google.
+- Cookie `HttpOnly`, `SameSite=Lax`, dan `Secure` mengikuti `APP_ENV`/`COOKIE_SECURE`.
+- CSRF double-submit untuk request mutasi terautentikasi.
+- Validasi `Origin` untuk semua request non-GET/HEAD/OPTIONS.
+- Rate limit in-memory untuk register, login, OTP, reset password, perubahan email, dan Google callback.
+- Audit log untuk aksi autentikasi dan device.
+- Pesan error 4xx spesifik dan aman; error 5xx memakai pesan generik.
+
+### Dashboard
+
+- Halaman login, register, verifikasi email, lupa password, dan reset password.
+- Overview berisi jumlah device, device terhubung, pesan terkirim, gagal, dan diterima.
+- Statistik harian dengan periode `today`, `7d`, atau `30d`, mengikuti timezone tenant (default `Asia/Jakarta`).
+- Feed aktivitas terbaru (device + pesan) dengan batas maksimum 50 item.
+- Usage harian masuk/keluar; kuota keluar 500 pesan/hari ditampilkan sebagai informasi (belum di-enforce di jalur kirim).
+- Halaman Devices: daftar, pencarian/filter status, pagination, create, pairing QR, dan aksi lifecycle.
+- Halaman Messages: tab Percakapan dan Riwayat; balas, lampiran, detail, timeline status, resend, dan media.
+- Halaman Broadcast: buat broadcast, progres, detail penerima, dan cancel.
+- Settings untuk profil/akun.
+- Realtime WebSocket untuk memperbarui device, broadcast, percakapan, dan status pesan.
+- Halaman API Keys dan Webhooks masih placeholder.
+
+### Devices dan Pairing
+
+- Daftar, buat, detail, dan hapus device (soft delete).
+- Nama device unik per tenant (case-insensitive, hanya untuk device yang belum dihapus).
+- Nomor telepon yang berhasil dipasangkan unik di seluruh platform.
+- Tidak ada limit jumlah device saat ini.
+- Pairing via QR:
+  - `POST /devices/{id}/connect` memulai koneksi dan pairing.
+  - QR dikirim lewat WebSocket device.
+  - QR tidak disimpan permanen dan tidak ditulis ke log.
+  - Sesi pairing dibatasi `PAIRING_TIMEOUT` (default 5 menit), lalu kembali ke `pending`.
+- Status device: `pending`, `connecting`, `qr_pending`, `connected`, `disconnected`, `logged_out`, `error`, `suspended`.
+- Lifecycle:
+  - `disconnect`: memutus koneksi sementara, session WhatsApp tetap disimpan.
+  - `reconnect`: menghubungkan kembali device yang terputus.
+  - `logout`: logout WhatsApp, menghapus session, dan mengosongkan nomor.
+  - `deactivate`: menonaktifkan device menjadi `suspended`; session tetap.
+  - `activate`: mengaktifkan kembali dari `suspended` dan memulai koneksi.
+  - `delete`: soft delete, membatalkan pekerjaan tertunda, dan engine membersihkan session.
+- Disconnect manual bersifat `user-paused`; auto-reconnect tidak langsung mengambil alih sampai diminta.
+- Engine mengembalikan session `connected` setelah restart tanpa perlu scan ulang.
+- Ban WhatsApp atau logout dari sisi WhatsApp akan membuat device tersuspensi/terputus sesuai event yang diterima engine.
+- Semua akses device dibatasi tenant; device tenant lain menghasilkan `404`.
+
+### Messaging 1:1
+
+- Kirim pesan teks maksimum 4096 karakter.
+- Kirim lampiran maksimum 16 MB dengan caption opsional.
+- Tipe lampiran keluar: image, document, video, audio (ditentukan dari MIME/hint).
+- Nomor penerima dinormalisasi ke E.164 tanpa `+`; default kode negara tenant `62`.
+- Device harus milik tenant dan berstatus `connected` saat enqueue.
+- Pengiriman asynchronous; API membalas `202 Accepted`.
+- `Idempotency-Key` berlaku 24 jam:
+  - payload sama mengembalikan pesan yang sama;
+  - payload berbeda dengan key sama menghasilkan `IDEMPOTENCY_KEY_REUSED`;
+  - permintaan yang masih diproses menghasilkan `IDEMPOTENCY_IN_PROGRESS`.
+- `client_reference` opsional disimpan dan dikembalikan untuk kebutuhan tracking.
+- Antrean maksimum 1000 pesan per tenant; di atas itu `QUEUE_LIMIT_EXCEEDED`.
+- Pesan diserialkan per device oleh worker, dengan pacing sekitar 1,5 detik antar pesan.
+- Worker memakai lease 2 menit, menunggu hasil engine hingga 60 detik, dan reaper berjalan tiap 15 detik.
+- Jika device tidak tersedia, job ditunda dan dicoba ulang; setelah terlalu lama pesan ditandai gagal `DEVICE_UNAVAILABLE`.
+- Jika hasil pengiriman tidak diketahui dalam batas waktu, pesan ditandai `OUTCOME_UNKNOWN` dan dapat dikirim ulang.
+- Status pesan: `queued`, `processing`, `sent`, `delivered`, `read`, `failed`, `cancelled`; pesan masuk memakai `received`.
+- Receipt `delivered` dan `read` dari WhatsApp memperbarui status pesan keluar.
+- Pesan masuk teks disimpan ke percakapan; media masuk (image/document/video/audio) baru disimpan sebagai metadata/placeholder, file aslinya belum diunduh.
+- Daftar percakapan dengan unread count, pencarian kontak, dan cursor pagination.
+- Riwayat global dengan filter device, arah, status, dan rentang waktu (RFC3339), cursor pagination.
+- Detail pesan menyertakan `status_events` dan alasan gagal.
+- Resend hanya untuk pesan `failed`; lampiran ikut dikirim ulang.
+- Media pesan disajikan lewat endpoint terautentikasi dan tenant-scoped.
+- Realtime `message.created`, `message.status`, dan `conversation.updated` untuk dashboard.
+
+### Broadcast
+
+- Penerima maksimum 500 per broadcast.
+- Penerima dapat berasal dari:
+  - JSON array `recipients`;
+  - field multipart `recipients` (JSON array atau dipisah baris/koma/titik koma);
+  - file CSV pada field `csv` (maksimum 2 MB, kolom pertama, header `phone`/`to`/`nomor`/`number` diabaikan);
+  - upload file media pada field `file`.
+- Nomor duplikat dihapus sambil mempertahankan urutan.
+- Nomor tidak valid menjadi penerima `skipped`; broadcast tetap dibuat.
+- Broadcast teks bisa memakai JSON; media/CSV memakai multipart.
+- Satu file media dipakai untuk seluruh penerima.
+- Broadcast langsung di-enqueue; tidak ada penjadwalan.
+- Status broadcast: `draft`, `queued`, `running`, `completed`, `cancelled`, `failed`.
+- Counter total/queued/sent/failed/skipped diperbarui dan dipublikasikan realtime.
+- Cancel bersifat best-effort untuk sisa antrean; pesan yang sudah terkirim tidak bisa ditarik.
+- Daftar broadcast memakai pagination `page`/`per_page`; pencarian lanjutan belum ada.
+
+### Queue, Worker, dan Engine
+
+- Queue durable di PostgreSQL menggunakan tabel `jobs` dan `SELECT ... FOR UPDATE SKIP LOCKED`.
+- Satu job diproses serial per device.
+- Worker mengklaim job, publish command ke `device_bus_events`, lalu menunggu status terminal.
+- Engine mengirim melalui `whatsmeow`, memperbarui status pesan, dan menerbitkan receipt.
+- Lease dan reaper mencegah job menggantung setelah proses mati.
+- Pacing per device membatasi laju pengiriman.
+- Engine memakai lease device untuk mencegah dua instance menangani device yang sama.
+- Session WhatsApp disimpan di PostgreSQL (skema `wa_store`), sehingga restart engine tidak selalu memerlukan pairing ulang.
+- `cmd/dispatcher` saat ini hanya placeholder; webhook belum diproses.
+
+## Arsitektur
+
+```text
+┌──────────────┐      HTTP / WebSocket       ┌────────────────────┐
+│   Browser    │ ──────────────────────────► │  Nginx (web) /     │
+│  React SPA   │                             │  Vite dev server   │
+└──────────────┘                             └─────────┬──────────┘
+                                                       │ /api, /health, /ws
+                                                       ▼
+                                             ┌────────────────────┐
+                                             │        API         │
+                                             │ auth, dashboard,   │
+                                             │ devices, messages, │
+                                             │ broadcast, WS hub  │
+                                             └───┬────────────┬───┘
+                                                 │            │
+                                   SQL (pgx)     │            │ media files
+                                                 ▼            ▼
+                                       ┌────────────────┐  ┌──────────────┐
+                                       │  PostgreSQL    │  │ media volume │
+                                       │ data + queue   │  │ (MEDIA_DIR)  │
+                                       │ + bus events   │  └──────────────┘
+                                       └───┬────────┬───┘
+                                           │        │
+                              claim jobs   │        │  claim device / sessions
+                                           ▼        ▼
+                                  ┌─────────────┐  ┌──────────────┐
+                                  │   Worker    │  │    Engine    │
+                                  │ queue loop  │  │  whatsmeow   │
+                                  └──────┬──────┘  └──────┬───────┘
+                                         │ command via    │ WhatsApp Web
+                                         │ bus events     ▼
+                                         └──────────►  WhatsApp
+```
+
+### Komponen
+
+| Komponen | Fungsi |
+|---|---|
+| `frontend` | Dashboard React; di dev memakai Vite, di Compose dilayani Nginx. |
+| `api` | HTTP API, autentikasi, CRUD, enqueue pesan/broadcast, penyajian media, dan WebSocket hub. |
+| `worker` | Mengklaim job `send_message`, memublikasikan command ke engine, memantau hasil, dan menjalankan reaper. |
+| `engine` | Mengelola koneksi WhatsApp (`whatsmeow`), pairing QR, session, pengiriman, pesan masuk, dan receipt. |
+| `dispatcher` | Placeholder untuk webhook dispatcher; belum memproses webhook. |
+| `web` | Container Nginx yang menyajikan SPA dan mem-proxy `/api`, `/health`, serta WebSocket ke API. |
+| PostgreSQL | Sumber kebenaran data, queue, idempotency, audit, usage, bus event, dan session WhatsApp. |
+| Media volume | File lampiran yang ditulis API dan dibaca engine. |
+
+### Alur Pengiriman Pesan
+
+1. Dashboard/API memanggil `POST /api/v1/messages`.
+2. API memvalidasi sesi, tenant, device `connected`, nomor, ukuran teks/media, dan kedalaman antrean.
+3. Dalam satu transaksi, API membuat/meng-update contact dan conversation, menyimpan pesan berstatus `queued`, menulis status event, membuat job, dan menyimpan idempotency key bila ada.
+4. API membalas `202` dengan objek `message`.
+5. Worker mengklaim job, menandai pesan `processing`, dan memublikasikan command `send` ke `device_bus_events`.
+6. Engine mengambil command, mengunggah media bila ada, mengirim ke WhatsApp, lalu memperbarui status dan job.
+7. Worker melihat job selesai/gagal dan menerapkan pacing per device.
+8. Receipt `delivered`/`read` dari WhatsApp memperbarui pesan dan dipublikasikan ke dashboard melalui WebSocket.
+
+### Alur Pesan Masuk
+
+1. Engine menerima event pesan dari WhatsApp.
+2. Engine menyimpan/menemukan contact dan conversation.
+3. Pesan masuk disimpan dengan status `received`; unread count bertambah.
+4. Dashboard menerima `message.created` dan `conversation.updated`.
+5. Untuk media masuk, engine saat ini hanya menyimpan metadata/caption. File media belum diunduh dan belum bisa disajikan.
+
+### Isolasi Tenant
+
+- Setiap tabel bisnis memiliki `tenant_id`.
+- Query API selalu dibatasi tenant dari sesi.
+- Akses lintas tenant dikembalikan sebagai `404` agar keberadaan resource tidak bocor.
+- Media disimpan di subdirektori tenant dan diverifikasi berada di dalam root tenant.
+- WebSocket device memvalidasi kepemilikan device; WebSocket tenant hanya menerima event tenant tersebut.
+- Worker dan engine memakai tenant dari data job/device, bukan input klien.
 
 ## Stack
 
 | Bagian | Teknologi |
 |---|---|
-| Backend | Go 1.26, `net/http`, pgx v5 |
+| Backend | Go 1.26, `net/http`, pgx v5, `coder/websocket` |
+| WhatsApp | `go.mau.fi/whatsmeow` (protokol WhatsApp Web tidak resmi) |
 | Database | PostgreSQL 15+ (dikembangkan dengan Neon PostgreSQL 18) |
-| Frontend | React 19, Vite, TypeScript, TanStack Query, Tailwind CSS 3 |
+| Queue | Tabel PostgreSQL + `SKIP LOCKED` (tanpa Redis) |
+| Frontend | React 19, Vite, TypeScript, TanStack Query, React Router, Tailwind CSS 3 |
 | Email | SMTP (Gmail App Password, STARTTLS atau implicit TLS) |
-| Deployment | Docker Compose (API, worker, engine, dispatcher, web) |
+| Deployment | Docker Compose; database eksternal di luar Compose |
+| Observability | JSON log ke stdout, request ID, health check |
 
-## Struktur
+## Struktur Repositori
 
-```
-notif-wa/
+```text
+notify/
 ├── backend/
 │   ├── cmd/
-│   │   ├── api/          # HTTP API
-│   │   ├── migrate/      # runner migrasi SQL
-│   │   ├── worker/       # placeholder queue worker
-│   │   ├── engine/       # placeholder WhatsApp engine
-│   │   └── dispatcher/   # placeholder webhook dispatcher
+│   │   ├── api/                 # HTTP API + WebSocket hub
+│   │   ├── migrate/             # runner migrasi SQL
+│   │   ├── worker/              # queue worker
+│   │   ├── engine/              # WhatsApp engine
+│   │   └── dispatcher/          # placeholder webhook dispatcher
 │   ├── internal/
-│   │   ├── auth/         # autentikasi, sesi, OTP, rate limit, mailer
-│   │   └── platform/     # app, config, db, httpapi, logger
-│   └── migrations/       # migrasi SQL yang di-embed ke binary
+│   │   ├── auth/                # sesi, OTP, Google SSO, guard, mailer, rate limit
+│   │   ├── device/              # CRUD, pairing, lifecycle, WS device
+│   │   ├── messaging/           # pesan, conversation, status, media, realtime
+│   │   ├── broadcast/           # broadcast, recipient, progress
+│   │   ├── dashboard/           # overview, stats, activities, usage
+│   │   ├── media/               # penyimpanan, path safety, inline policy
+│   │   ├── queue/               # job, worker, reaper
+│   │   ├── whatsapp/            # engine whatsmeow, store, send, inbound
+│   │   └── platform/
+│   │       ├── app/             # bootstrap service
+│   │       ├── config/          # environment
+│   │       ├── db/              # pgx pool
+│   │       ├── httpapi/         # router, envelope, middleware, CORS
+│   │       ├── logger/          # JSON slog
+│   │       └── realtime/        # bus event, hub, WebSocket
+│   ├── migrations/              # migrasi SQL yang di-embed
+│   ├── tests/                   # integration test lintas package
+│   ├── Dockerfile
+│   ├── go.mod
+│   └── go.sum
 ├── frontend/
-│   └── src/              # pages, components, hooks, services, types
-├── docs/                 # PRD, TRD, ERD, design system, catatan fitur
+│   ├── src/
+│   │   ├── pages/               # auth, Overview, Devices, Messages, Broadcast, Settings
+│   │   ├── components/          # layout, UI, devices, messages, broadcast
+│   │   ├── hooks/               # TanStack Query hooks
+│   │   ├── services/            # pemanggilan API
+│   │   ├── lib/                 # helper
+│   │   └── types/               # tipe TypeScript
+│   ├── nginx.conf
+│   ├── Dockerfile
+│   ├── package.json
+│   └── vite.config.ts
+├── docs/
+│   ├── feat/                    # catatan fitur yang sudah dikerjakan
+│   ├── plan/                    # backlog yang belum dikerjakan
+│   ├── PRD.md
+│   ├── TRD.md
+│   ├── ERD.md
+│   ├── DESIGN.md
+│   ├── AGENT.md
+│   └── CLAUDE.md
 ├── docker-compose.yml
-└── .env.example
+├── .env.example
+└── README.md
 ```
+
+Catatan:
+
+- Unit test berada di samping kode package (`backend/internal/<paket>/*_test.go`).
+- Integration test HTTP/WebSocket lintas package berada di [`backend/tests/`](./backend/tests/README.md).
+- Frontend belum memiliki test runner atau test suite.
 
 ## Prasyarat
 
-- Go sesuai `backend/go.mod` (1.26).
-- Node.js 22 LTS (minimal 20.19) dan npm.
-- PostgreSQL 15+ yang dapat diakses dari mesin pengembangan (lokal, Neon, atau server lain).
-- Docker + Docker Compose (opsional, untuk menjalankan stack).
-- Akun Gmail dengan App Password bila ingin menguji pengiriman OTP.
+- **Go** sesuai `backend/go.mod` (Go 1.26).
+- **Node.js** 22 LTS (minimal 20.19) dan npm.
+- **PostgreSQL** 15+ yang bisa diakses dari mesin pengembangan (lokal, Neon, atau server lain).
+- **SMTP** (opsional tetapi diperlukan untuk alur OTP email).
+- **Google OAuth** (opsional untuk SSO).
+- **Docker + Docker Compose** (opsional untuk menjalankan stack).
+- Akses internet keluar ke server WhatsApp untuk engine.
+- Port lokal yang tersedia: `8080` (API), `5173` (Vite), `3000` (web Compose).
 
-Database **tidak** dijalankan oleh Docker Compose. Compose hanya menjalankan aplikasi dan menghubungkannya ke database eksternal.
+Database **tidak** dijalankan oleh Docker Compose. Compose hanya menjalankan aplikasi dan menghubungkannya ke database eksternal. Redis juga tidak diperlukan.
 
-## Setup
+## Quick Start
+
+### 1. Siapkan environment
 
 ```bash
 cp .env.example .env
 ```
 
-Isi variabel wajib di `.env`:
+Isi nilai wajib berikut:
 
 ```dotenv
 DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DBNAME?sslmode=require
 OTP_PEPPER=<hasil openssl rand -base64 32>
 ```
 
-Untuk Gmail:
+Contoh untuk Gmail:
 
 ```dotenv
 SMTP_HOST=smtp.gmail.com
@@ -84,13 +382,21 @@ SMTP_PASSWORD=app-password-16-digit
 SMTP_FROM=Wanot <akun@gmail.com>
 ```
 
-Tanpa konfigurasi SMTP, API tetap berjalan tetapi endpoint yang mengirim OTP membalas `503 EMAIL_UNAVAILABLE` dengan pesan generik `Ada gangguan server, silakan hubungi admin.`. Biarkan `SMTP_*` kosong bila belum ingin mengaktifkan email.
+Tanpa SMTP, API tetap berjalan, tetapi endpoint yang mengirim OTP membalas `503 EMAIL_UNAVAILABLE` dengan pesan generik. OTP disimpan sebagai hash, jadi kode tidak bisa dibaca dari database. Untuk pengembangan tanpa SMTP, gunakan Google SSO bila dikonfigurasi, atau siapkan SMTP.
 
-### Migrasi Database
+> Go **tidak** membaca `.env` otomatis. Binary Go hanya membaca environment proses. File `.env` dibaca oleh Docker Compose dan Vite. Untuk menjalankan binary langsung, ekspor variabel ke shell terlebih dahulu.
 
-`cmd/migrate` membaca `DATABASE_URL` dari environment, bukan otomatis dari `.env`.
+### 2. Jalankan migrasi
 
-PowerShell:
+Dari direktori `backend`:
+
+```bash
+cd backend
+go run ./cmd/migrate up
+go run ./cmd/migrate status
+```
+
+`cmd/migrate` membaca `DATABASE_URL` dari environment. Jika memakai PowerShell, muat `.env` terlebih dahulu:
 
 ```powershell
 cd backend
@@ -106,7 +412,7 @@ go run ./cmd/migrate up
 go run ./cmd/migrate status
 ```
 
-Bash:
+Jika memakai Bash, ekspor minimal:
 
 ```bash
 cd backend
@@ -115,21 +421,36 @@ go run ./cmd/migrate up
 go run ./cmd/migrate status
 ```
 
-Perintah yang tersedia: `up` dan `status`. Migrasi memakai advisory lock dan mencatat versi di `schema_migrations`.
+### 3. Jalankan backend
 
-### Menjalankan Development
+Jalankan di terminal terpisah, semuanya dari `backend` dan dengan environment yang sama:
 
-Backend (terminal 1):
-
-```powershell
-cd backend
-# muat variabel .env seperti pada langkah migrasi
+```bash
+# Terminal 1 — HTTP API
 go run ./cmd/api
+
+# Terminal 2 — queue worker
+go run ./cmd/worker
+
+# Terminal 3 — WhatsApp engine
+go run ./cmd/engine
 ```
 
-API tersedia di `http://localhost:8080`. Health check: `GET /health/live` dan `GET /health/ready` (juga tersedia di bawah `/api/v1`).
+API tersedia di `http://localhost:8080`.
 
-Frontend (terminal 2):
+- Tanpa `worker`, pesan akan tetap `queued`.
+- Tanpa `engine`, pairing dan pengiriman WhatsApp tidak berjalan.
+- `dispatcher` tidak perlu dijalankan untuk fitur saat ini karena masih placeholder.
+- Untuk uji lokal tanpa mengirim WhatsApp, API dan frontend tetap bisa dipakai untuk auth, device list, dan bagian dashboard.
+
+Health check:
+
+```bash
+curl http://localhost:8080/health/live
+curl http://localhost:8080/health/ready
+```
+
+### 4. Jalankan frontend
 
 ```bash
 cd frontend
@@ -137,134 +458,1081 @@ npm install
 npm run dev
 ```
 
-Frontend berjalan di `http://localhost:5173` dan mem-proxy `/api` serta `/health` ke `http://localhost:8080`.
+Frontend berjalan di `http://localhost:5173` dan mem-proxy `/api`, `/health`, serta WebSocket ke `http://localhost:8080`.
 
-### Menjalankan dengan Docker Compose
+Untuk pengembangan lokal:
+
+- `APP_BASE_URL` sebaiknya `http://localhost:5173`.
+- `CORS_ORIGINS` harus memuat `http://localhost:5173` dan/atau origin yang dipakai.
+- Google OAuth redirect URI harus `http://localhost:5173/api/v1/auth/google/callback` bila memakai Vite.
+
+### 5. Akses dashboard
+
+1. Buka `http://localhost:5173`.
+2. Daftar akun baru.
+3. Verifikasi email dengan OTP yang dikirim SMTP (atau login dengan Google jika SSO aktif).
+4. Buat device, lalu klik Connect dan scan QR.
+5. Setelah device `connected`, buka Messages atau Broadcast.
+
+## Konfigurasi Environment
+
+Tabel berikut merangkum variabel yang dibaca backend/frontend. Default mengikuti kode di `backend/internal/platform/config/config.go`; Compose dapat memberi default berbeda seperti yang dicatat.
+
+### Runtime dan Jaringan
+
+| Variabel | Default | Wajib | Keterangan |
+|---|---|---|---|
+| `APP_ENV` | `development` | tidak | `production` membuat cookie Secure secara default dan menolak `ENGINE_SMOKE_DEVICE_IDS`. |
+| `HTTP_ADDR` | `:8080` | tidak | Alamat listen API saat dijalankan langsung. |
+| `API_PORT` | `8080` | tidak | Hanya Compose: port host yang dipetakan ke API `8080`. Compose mengikat ke `127.0.0.1`. |
+| `WEB_PORT` | `3000` | tidak | Hanya Compose: port host untuk web Nginx. |
+| `APP_BASE_URL` | `http://localhost:5173` | tidak | Origin dashboard, redirect OAuth, dan basis URL aset email. Compose biasanya `http://localhost:3000`. |
+| `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | tidak | Daftar origin dipisah koma. `APP_BASE_URL` otomatis ditambahkan. |
+| `TRUSTED_PROXIES` | kosong | tidak | CIDR/IP proxy yang boleh meneruskan `X-Forwarded-For`. Kosong = abaikan XFF (aman untuk API langsung). Compose default mengisi private ranges. |
+| `LOG_LEVEL` | `info` | tidak | `debug`, `info`, `warn`, atau `error`. Log JSON ke stdout. |
+| `SHUTDOWN_TIMEOUT` | `10s` | tidak | Batas waktu graceful shutdown. |
+
+### Database dan WhatsApp Engine
+
+| Variabel | Default | Wajib | Keterangan |
+|---|---|---|---|
+| `DATABASE_URL` | — | **ya** | DSN PostgreSQL untuk semua service. |
+| `WA_STORE_DSN` | kosong | tidak | DSN khusus session store WhatsApp. Kosong = pakai `DATABASE_URL` + skema `wa_store`. |
+| `ENGINE_INSTANCE_ID` | kosong | tidak | Identitas instance engine; kosong = dibuat otomatis. |
+| `ENGINE_LEASE_TTL` | `60s` | tidak | Lease device agar tidak diklaim dua engine. |
+| `ENGINE_SMOKE_DEVICE_IDS` | kosong | tidak | UUID device untuk smoke test development; ditolak saat `APP_ENV=production`. |
+| `PAIRING_TIMEOUT` | `5m` | tidak | Batas total sesi pairing QR sebelum kembali `pending`. |
+| `MEDIA_DIR` | `data/media` | tidak | Direktori media. Compose memakai `/app/data/media`; **semua service harus memakai path yang sama**. |
+
+### Autentikasi, Cookie, dan OTP
+
+| Variabel | Default | Wajib | Keterangan |
+|---|---|---|---|
+| `COOKIE_SECURE` | mengikuti `APP_ENV` | tidak | Kosong = `true` saat production, `false` saat development. Set `false` untuk HTTP lokal dengan `APP_ENV=production`. |
+| `COOKIE_DOMAIN` | kosong | tidak | Isi hanya bila memakai subdomain. |
+| `ACCESS_TTL` | `15m` | tidak | Umur access token/cookie. |
+| `REFRESH_TTL` | `720h` | tidak | Umur refresh token/cookie (30 hari). |
+| `OTP_PEPPER` | — | **ya** untuk API | Kunci HMAC OTP. Jangan diubah setelah ada OTP aktif; rotasi membutuhkan rencana. |
+| `OTP_TTL` | `10m` | tidak | Masa berlaku OTP. |
+| `OTP_MAX_ATTEMPTS` | `5` | tidak | Percobaan per token OTP. |
+
+### SMTP
+
+| Variabel | Default | Wajib | Keterangan |
+|---|---|---|---|
+| `SMTP_HOST` | kosong | tidak | Dianggap terkonfigurasi bila `SMTP_HOST` dan `SMTP_FROM` terisi. |
+| `SMTP_PORT` | `587` | tidak | Port SMTP. |
+| `SMTP_TLS` | `starttls` | tidak | `starttls` untuk port 587; `tls` untuk implicit TLS/port 465. |
+| `SMTP_USERNAME` | kosong | tidak | Biasanya alamat email Gmail. |
+| `SMTP_PASSWORD` | kosong | tidak | Gmail memakai App Password, bukan password akun. |
+| `SMTP_FROM` | kosong | tidak | Contoh: `Wanot <akun@gmail.com>`. |
+
+### Google SSO
+
+| Variabel | Default | Wajib | Keterangan |
+|---|---|---|---|
+| `GOOGLE_CLIENT_ID` | kosong | tidak | Client ID OAuth. |
+| `GOOGLE_CLIENT_SECRET` | kosong | tidak | Client Secret OAuth. |
+| `GOOGLE_REDIRECT_URL` | `{APP_BASE_URL}/api/v1/auth/google/callback` | tidak | Harus sama persis dengan Authorized redirect URI di Google Cloud Console. |
+
+### Frontend
+
+| Variabel | Default | Wajib | Keterangan |
+|---|---|---|---|
+| `VITE_API_URL` | `/api/v1` | tidak | Base URL API. Biarkan relatif agar memakai origin yang sama. |
+| `VITE_APP_NAME` | `wanot` | tidak | Nama aplikasi di UI/email. Nilai frontend dibaca saat build; rebuild setelah diubah. |
+
+Catatan environment:
+
+- `VITE_*` dibaca Vite dari root repo karena `envDir: '..'`.
+- Nilai `VITE_APP_NAME` juga dipakai backend sebagai nama aplikasi.
+- `CORS_ORIGINS` harus memuat origin yang benar-benar dipakai browser. Origin yang tidak cocok ditolak `403 FORBIDDEN`.
+- `TRUSTED_PROXIES` sebaiknya kosong jika API diakses langsung. Jangan percaya `X-Forwarded-For` dari internet tanpa proxy tepercaya.
+- Compose membaca `.env` di root. Compose memberikan default production untuk `APP_ENV` bila tidak diisi, jadi untuk HTTP lokal pastikan `COOKIE_SECURE=false` atau `APP_ENV=development`.
+
+## Database & Migrasi
+
+### Perintah Migrasi
+
+`cmd/migrate` menyediakan:
 
 ```bash
+go run ./cmd/migrate up
+go run ./cmd/migrate status
+```
+
+- `up`: menerapkan migrasi yang belum tercatat.
+- `status`: menampilkan status versi.
+- Runner memakai advisory lock PostgreSQL.
+- Versi tercatat di tabel `schema_migrations`.
+- Migrasi di-embed ke binary dari folder `backend/migrations`.
+- Tidak ada perintah rollback.
+- Migrasi tidak dijalankan otomatis saat API/worker/engine start.
+
+Jalankan migrasi sebelum deploy. Untuk production, backup database terlebih dahulu.
+
+### Daftar Migrasi
+
+| Versi | Isi |
+|---|---|
+| `0001_auth.sql` | `tenants`, `users`, `auth_sessions`, `auth_tokens`, `audit_logs`. |
+| `0002_devices.sql` | `devices`, status device, lease, indeks unik nama/nomor. |
+| `0003_messaging.sql` | `contacts`, `conversations`, `messages`, `message_status_events`, `idempotency_keys`, `jobs`. |
+| `0004_broadcasts.sql` | `broadcasts`, `broadcast_recipients`. |
+| `0005_usage_counters.sql` | `usage_counters` harian per tenant. |
+
+Tabel runtime tambahan:
+
+- `schema_migrations` — versi migrasi.
+- `device_bus_events` — bus event internal untuk command engine dan event realtime; dibuat oleh `realtime.Ensure`.
+- Skema `wa_store` — session WhatsApp yang dikelola `whatsmeow`; bukan bagian dari migrasi aplikasi.
+
+### Ringkasan Tabel
+
+| Tabel | Fungsi |
+|---|---|
+| `tenants` | Workspace; timezone dan default country code. |
+| `users` | User, status verifikasi, role, password hash, pending email. |
+| `auth_sessions` | Access/refresh hash, family rotasi, expiry, revoke, IP/UA. |
+| `auth_tokens` | OTP verifikasi, perubahan email, reset password. |
+| `audit_logs` | Jejak aksi auth/device dan kegagalan HTTP tertentu. |
+| `devices` | Device WhatsApp, status, nomor, engine lease, soft delete. |
+| `contacts` | Kontak per device (JID/LID, nomor, nama). |
+| `conversations` | Percakapan per device+contact, last message, unread. |
+| `messages` | Pesan masuk/keluar, tipe, konten JSON, status, receipt. |
+| `message_status_events` | Timeline status per pesan. |
+| `idempotency_keys` | Idempotency 24 jam untuk pengiriman. |
+| `jobs` | Queue durable `send_message`. |
+| `broadcasts` | Header broadcast dan counter. |
+| `broadcast_recipients` | Penerima, status, message ID, alasan gagal. |
+| `usage_counters` | Counter harian masuk/keluar per tenant. |
+
+Tidak ada seed data. Tenant pertama dibuat saat registrasi atau login Google pertama.
+
+## Menjalankan Service
+
+### Mode Development Tanpa Docker
+
+Prasyarat: PostgreSQL aktif, migrasi sudah dijalankan, dan environment sudah diekspor.
+
+| Service | Perintah | Peran |
+|---|---|---|
+| API | `go run ./cmd/api` | HTTP API dan WebSocket. |
+| Worker | `go run ./cmd/worker` | Memproses queue pengiriman. |
+| Engine | `go run ./cmd/engine` | Pairing dan koneksi WhatsApp. |
+| Migrate | `go run ./cmd/migrate up` | Menjalankan migrasi. |
+| Dispatcher | `go run ./cmd/dispatcher` | Placeholder; hanya heartbeat. |
+
+Disarankan menjalankan API, worker, dan engine bersamaan. Jika `MEDIA_DIR` relatif, jalankan semuanya dari direktori kerja yang sama (biasanya `backend`) atau gunakan path absolut.
+
+### Docker Compose
+
+Compose menjalankan `api`, `worker`, `engine`, `dispatcher`, dan `web`. Database tetap eksternal.
+
+Karena image backend tidak memuat binary `migrate`, jalankan migrasi dari host terlebih dahulu:
+
+```bash
+cd backend
+# pastikan DATABASE_URL tersedia di environment
+go run ./cmd/migrate up
+cd ..
 docker compose up -d --build
 ```
 
-- Web: `http://localhost:3000`
-- API: `http://localhost:8080`
-- Port dapat diubah lewat `API_PORT` dan `WEB_PORT`. Jika `WEB_PORT` berubah, sesuaikan juga `APP_BASE_URL` dan `CORS_ORIGINS`.
-- Compose membaca `.env` di root. `DATABASE_URL` dan `OTP_PEPPER` wajib diisi.
-- Bila database berada di host Windows dan Docker berjalan di WSL, gunakan `host.docker.internal` pada `DATABASE_URL`.
-- Untuk akses HTTP lokal dengan `APP_ENV=production`, set `COOKIE_SECURE=false`.
-- Untuk produksi, set `APP_ENV=production`, `COOKIE_SECURE=true`, dan `CORS_ORIGINS` ke domain asli.
+Akses:
 
-Untuk menguji tanpa bentrok port:
+- Web: `http://localhost:3000`
+- API: `http://localhost:8080` (hanya di-bind ke `127.0.0.1` oleh Compose)
+- Health via web: `http://localhost:3000/health/ready`
+
+Perilaku Compose:
+
+- Web Nginx mem-proxy `/api`, `/health`, dan WebSocket ke API.
+- Port API tidak terbuka ke jaringan luar secara default; akses dari mesin lain melalui web/Nginx atau ubah binding dengan sadar.
+- `MEDIA_DIR` default `/app/data/media` dan volume `media_data` dibagi ke api/worker/engine.
+- `DATABASE_URL` dan `OTP_PEPPER` wajib diisi.
+- Default `APP_ENV` Compose adalah `production`; untuk HTTP lokal set `COOKIE_SECURE=false` atau `APP_ENV=development`.
+- `TRUSTED_PROXIES` default Compose berisi private ranges agar API memercayai Nginx.
+- Jika `WEB_PORT` berubah, sesuaikan `APP_BASE_URL` dan `CORS_ORIGINS`.
+- Jika database berada di host Windows dan Docker berjalan di WSL, gunakan `host.docker.internal` pada `DATABASE_URL`.
+
+Uji dengan port alternatif:
 
 ```bash
 API_PORT=18080 WEB_PORT=13000 docker compose up -d --build
 ```
 
-## Endpoint Autentikasi
+Perintah operasional:
 
-Semua path berada di bawah `/api/v1`.
+```bash
+docker compose ps
+docker compose logs -f api
+docker compose logs -f worker engine
+docker compose down
+```
 
-| Method | Endpoint | Akses |
-|---|---|---|
-| POST | `/auth/register` | publik |
-| POST | `/auth/verify-email` | publik |
-| POST | `/auth/resend-verification` | publik |
-| POST | `/auth/login` | publik |
-| POST | `/auth/refresh` | refresh cookie |
-| POST | `/auth/logout` | sesi + CSRF |
-| GET | `/auth/me` | sesi |
-| PATCH | `/auth/me` | sesi + CSRF |
-| POST | `/auth/forgot-password` | publik |
-| POST | `/auth/reset-password` | publik |
+> `docker compose down -v` juga menghapus volume media. Gunakan hanya jika memang ingin menghapus data media.
 
-## Endpoint Devices
+### Production
 
-Prefix: `/api/v1`. Semua memakai sesi dashboard + `Cache-Control: no-store`. Mutasi wajib CSRF + Origin.
+Checklist minimum:
 
-| Method | Endpoint | Akses |
-|---|---|---|
-| GET | `/devices` | sesi (`q`, `status`, `page`, `per_page`) |
-| POST | `/devices` | sesi + CSRF (email terverifikasi) |
-| GET | `/devices/:id` | sesi |
-| POST | `/devices/:id/connect` | sesi + CSRF |
-| POST | `/devices/:id/disconnect` | sesi + CSRF |
-| POST | `/devices/:id/reconnect` | sesi + CSRF |
-| POST | `/devices/:id/logout` | sesi + CSRF |
-| POST | `/devices/:id/deactivate` | sesi + CSRF |
-| POST | `/devices/:id/activate` | sesi + CSRF |
-| DELETE | `/devices/:id` | sesi + CSRF |
-| GET | `/devices/:id/ws` | sesi (WebSocket) |
+- Jalankan di belakang reverse proxy TLS (Nginx/Caddy) atau tambahkan TLS ke deployment.
+- Set `APP_ENV=production`, `COOKIE_SECURE=true`, `COOKIE_DOMAIN` bila perlu, dan origin asli di `CORS_ORIGINS`/`APP_BASE_URL`.
+- Set `TRUSTED_PROXIES` hanya untuk jaringan proxy yang tepercaya.
+- Ganti `OTP_PEPPER` dengan nilai acak kuat dan simpan di secret manager.
+- Backup PostgreSQL dan volume media secara terjadwal.
+- Pantau health check API, log worker/engine, dan kapasitas disk media.
+- Batasi akses langsung ke database dan port internal.
+- Pastikan engine memiliki koneksi keluar stabil ke WhatsApp.
 
-Cookie:
+MVP ini belum memiliki HA, metrik, retensi, atau webhook production. Baca [Batasan & Roadmap](#batasan-dan-roadmap).
 
-| Cookie | Masa berlaku | Path | HttpOnly |
+## API
+
+### Base URL dan Versioning
+
+- Lokal: `http://localhost:8080/api/v1`
+- Melalui web Compose: `http://localhost:3000/api/v1`
+- Melalui Vite: `http://localhost:5173/api/v1`
+- Versi mayor ada di path (`/v1`). Penambahan field non-breaking; breaking change memerlukan versi baru.
+
+### Autentikasi
+
+Saat ini hanya ada autentikasi **cookie sesi dashboard**:
+
+| Cookie | Path | HttpOnly | SameSite | Umur default | Fungsi |
+|---|---|---|---|---|---|
+| `wanot_at` | `/` | ya | `Lax` | 15 menit | Access token opaque. |
+| `wanot_rt` | `/api/v1/auth` | ya | `Lax` | 30 hari | Refresh token dengan rotasi. |
+| `wanot_csrf` | `/` | tidak | `Lax` | 30 hari | Token CSRF yang bisa dibaca JavaScript. |
+
+Aturan request:
+
+- Request non-GET/HEAD/OPTIONS wajib mengirim `Origin` yang ada di daftar origin yang diizinkan. Ini juga berlaku untuk register/login.
+- Request mutasi terautentikasi wajib mengirim `X-CSRF-Token` yang nilainya sama dengan cookie `wanot_csrf`.
+- Mutasi tanpa CSRF yang valid dibalas `403 FORBIDDEN`.
+- Endpoint publik (register, verify, login, forgot/reset) tidak memakai CSRF, tetapi tetap memerlukan `Origin`.
+- Access token yang kedaluwarsa dapat diperbarui lewat `POST /auth/refresh` memakai refresh cookie.
+- Belum ada `Authorization: Bearer`/API key. Integrasi server-ke-server belum tersedia.
+
+### Request dan Response
+
+Body JSON maksimum umumnya 1 MB (broadcast 2 MB). Field yang tidak dikenal ditolak. Untuk multipart:
+
+- Pesan/balasan: total body maksimum 17 MB (file maksimum 16 MB).
+- Broadcast: total body maksimum 20 MB; file CSV maksimum 2 MB.
+
+Success envelope:
+
+```json
+{
+  "success": true,
+  "data": {},
+  "meta": null
+}
+```
+
+Error envelope:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Periksa kembali data Anda.",
+    "details": [
+      { "field": "email", "message": "Format email tidak valid." }
+    ]
+  },
+  "request_id": "01J..."
+}
+```
+
+- `X-Request-Id` dikembalikan pada response.
+- `meta` dapat berisi pagination (`page`, `per_page`, `total`, `total_pages`) atau cursor (`next_cursor`, `limit`).
+- `204 No Content` tidak memiliki body.
+- Pesan 5xx memakai pesan generik; detail internal hanya masuk log.
+
+### Pagination dan Batas
+
+| Endpoint | Mode | Default | Maksimum |
 |---|---|---|---|
-| `wanot_at` | 15 menit | `/` | ya |
-| `wanot_rt` | 30 hari | `/api/v1/auth` | ya |
-| `wanot_csrf` | 30 hari | `/` | tidak |
+| `GET /devices` | page/per_page | 10 | 50 |
+| `GET /messages` | cursor (`cursor`, `limit`) | 50 | 100 |
+| `GET /conversations` | cursor | 50 | 100 |
+| `GET /conversations/{id}/messages` | cursor | 50 | 100 |
+| `GET /broadcasts` | page/per_page | 10 | 50 |
+| `GET /broadcasts/{id}/recipients` | page/per_page | 50 | 100 |
+| `GET /dashboard/activities` | limit | 20 | 50 |
 
-Request yang mengubah data wajib mengirim header `X-CSRF-Token` yang nilainya sama dengan cookie `wanot_csrf`.
+### Rate Limit
+
+Rate limit disimpan **in-memory per proses API**. Limit tidak dibagi antar-instance dan akan reset saat API restart.
+
+| Aksi | Limit | Kunci |
+|---|---|---|
+| Register | 10 / jam | IP |
+| Login gagal | 5 / 15 menit | IP + email; reset setelah login sukses |
+| Verifikasi OTP | 30 / 15 menit | IP |
+| Percobaan OTP per token | `OTP_MAX_ATTEMPTS` (5) | Token |
+| Kirim ulang verifikasi | 5 / jam | IP |
+| Perubahan email | 5 / jam | User |
+| Lupa password | 10 / jam per IP, 3 / jam per email | IP/email |
+| Reset password | 20 / 15 menit | IP |
+| Google callback | 20 / 15 menit | IP |
+
+Respons rate limit memakai `429` dan header `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, serta `X-RateLimit-Reset` pada error autentikasi terkait.
+
+### Endpoint Health
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/health/live` | publik | Liveness; tidak mengecek database. |
+| GET | `/health/ready` | publik | Readiness; ping database, `503 NOT_READY` bila gagal. |
+| GET | `/api/v1/health/live` | publik | Alias. |
+| GET | `/api/v1/health/ready` | publik | Alias. |
+
+### Endpoint Auth
+
+Prefix: `/api/v1`.
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| POST | `/auth/register` | publik + Origin | Buat user + tenant; `201`. |
+| POST | `/auth/verify-email` | publik + Origin | Verifikasi OTP; juga menyelesaikan perubahan email; `200` + cookie. |
+| POST | `/auth/resend-verification` | publik + Origin | Kirim ulang OTP; `202`. |
+| POST | `/auth/login` | publik + Origin | Login; `200` + cookie + `csrf_token`. |
+| GET | `/auth/google` | publik | Mulai OAuth Google; redirect ke Google. |
+| GET | `/auth/google/callback` | publik | Callback OAuth; set cookie lalu redirect ke `APP_BASE_URL`. |
+| POST | `/auth/refresh` | refresh cookie + Origin | Rotasi token; `200` + cookie baru + `csrf_token`. |
+| POST | `/auth/logout` | sesi + CSRF + Origin | Cabut sesi dan hapus cookie; `204`. |
+| POST | `/auth/forgot-password` | publik + Origin | Kirim OTP reset; `202`, respons tidak membocorkan keberadaan email. |
+| POST | `/auth/reset-password` | publik + Origin | Reset password dengan OTP; `200`. |
+| GET | `/auth/me` | sesi | User + tenant. |
+| PATCH | `/auth/me` | sesi + CSRF + Origin | Update nama/password/email; `200`. |
+
+Field `PATCH /auth/me`: `name`, `current_password`, `new_password`, `new_email`. Isi hanya field yang ingin diubah.
+
+### Endpoint Devices
+
+Prefix: `/api/v1`. Semua memakai sesi dashboard dan `Cache-Control: no-store`. Mutasi wajib CSRF dan Origin.
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/devices` | sesi | Filter `q`, `status`; pagination `page`, `per_page`. |
+| POST | `/devices` | sesi + CSRF | Body `{"name":"..."}`; `201`. |
+| GET | `/devices/{id}` | sesi | Detail device. |
+| POST | `/devices/{id}/connect` | sesi + CSRF | Mulai pairing/koneksi; `202`. |
+| POST | `/devices/{id}/disconnect` | sesi + CSRF | Putus sementara; session tetap; `200`. |
+| POST | `/devices/{id}/reconnect` | sesi + CSRF | Hubungkan ulang; `202`. |
+| POST | `/devices/{id}/logout` | sesi + CSRF | Logout WhatsApp + hapus session; `200`. |
+| POST | `/devices/{id}/deactivate` | sesi + CSRF | Nonaktifkan → `suspended`; `200`. |
+| POST | `/devices/{id}/activate` | sesi + CSRF | Aktifkan dari `suspended`; `202`. |
+| DELETE | `/devices/{id}` | sesi + CSRF | Soft delete; `204`. |
+| GET | `/devices/{id}/ws` | sesi | WebSocket QR/status device. |
+
+State machine ringkas:
+
+```text
+pending ──connect──► connecting ──► qr_pending ──scan──► connected
+connected ──disconnect/network──► disconnected ──reconnect──► connecting
+connected/disconnected ──logout──► logged_out ──connect──► connecting
+connected/disconnected ──deactivate/ban──► suspended ──activate──► connecting
+any ──unrecoverable──► error
+```
+
+### Endpoint Messaging
+
+Prefix: `/api/v1`. Semua memakai sesi dashboard; mutasi wajib CSRF dan Origin.
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| POST | `/messages` | sesi + CSRF | Kirim teks (JSON) atau media (multipart `file`); `202`. |
+| GET | `/messages` | sesi | Riwayat global: `device_id`, `contact_id`, `direction`, `status`, `from`, `to`, `limit`, `cursor`. |
+| GET | `/messages/{id}` | sesi | Detail pesan + `status_events`. |
+| GET | `/messages/{id}/media` | sesi | Stream media tenant-scoped. |
+| POST | `/messages/{id}/resend` | sesi + CSRF | Kirim ulang pesan `failed`; `202`. |
+| GET | `/conversations` | sesi | Daftar percakapan: `device_id`, `q`, `cursor`, `limit`. |
+| GET | `/conversations/{id}/messages` | sesi | Pesan percakapan: `cursor`, `limit`. |
+| POST | `/conversations/{id}/messages` | sesi + CSRF | Balas teks JSON atau multipart `text` + `file`; `202`. |
+| POST | `/conversations/{id}/read` | sesi + CSRF | Tandai percakapan dibaca; `204`. |
+
+Field kirim pesan JSON:
+
+```json
+{
+  "device_id": "uuid-device",
+  "to": "081234567890",
+  "text": "Halo dari Wanot",
+  "client_reference": "order-123",
+  "idempotency_key": "opsional"
+}
+```
+
+`Idempotency-Key` juga dapat dikirim sebagai header. Untuk multipart, field: `device_id`, `to`, `text`, `client_reference`, `idempotency_key`, dan `file`.
+
+`from`/`to` pada riwayat memakai timestamp RFC3339. `direction` berisi `inbound`/`outbound`; `status` mengikuti status pesan.
+
+### Endpoint Broadcast
+
+Prefix: `/api/v1`. Semua memakai sesi dashboard; mutasi wajib CSRF dan Origin.
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/broadcasts` | sesi | Daftar broadcast: `device_id`, `status`, `page`, `per_page`. |
+| POST | `/broadcasts` | sesi + CSRF | Buat + enqueue; `202`. |
+| GET | `/broadcasts/{id}` | sesi | Detail + counter. |
+| GET | `/broadcasts/{id}/recipients` | sesi | Daftar penerima: `page`, `per_page`. |
+| POST | `/broadcasts/{id}/cancel` | sesi + CSRF | Batalkan sisa antrean; `200`. |
+
+JSON (teks saja):
+
+```json
+{
+  "device_id": "uuid-device",
+  "name": "Promo Oktober",
+  "text": "Halo, ini promo terbaru.",
+  "recipients": ["081234567890", "081298765432"]
+}
+```
+
+Multipart (teks dan/atau media/CSV):
+
+| Field | Isi |
+|---|---|
+| `device_id` | UUID device. |
+| `name` | Nama broadcast (opsional). |
+| `text` | Teks/caption. |
+| `recipients` | JSON array atau daftar dipisah baris/koma/titik koma. |
+| `csv` | File CSV, maksimum 2 MB, kolom pertama. |
+| `file` | Lampiran media, maksimum 16 MB. |
+
+### Endpoint Dashboard dan Usage
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/dashboard/overview` | sesi | Ringkasan device dan pesan. |
+| GET | `/dashboard/stats?period=today` | sesi | `today`, `7d`, atau `30d`; mengikuti timezone tenant. |
+| GET | `/dashboard/activities?limit=20` | sesi | Aktivitas terbaru; maksimum 50. |
+| GET | `/usage` | sesi | Counter harian masuk/keluar dan sisa kuota informasi 500. |
+
+### Endpoint Realtime
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/realtime/ws` | sesi + email terverifikasi | WebSocket event tenant (device, broadcast, chat). |
+| GET | `/devices/{id}/ws` | sesi + pemilik device | WebSocket QR/status pairing device. |
+
+Detail event ada di [WebSocket](#websocket).
+
+## Contoh Penggunaan
+
+Contoh memakai `curl` di Bash. Di PowerShell, sesuaikan line continuation atau jalankan dalam satu baris. Ganti `<...>` dengan nilai sebenarnya.
+
+### 1. Register, Verifikasi, dan Login
+
+Register (perhatikan `Origin`):
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:5173' \
+  -d '{
+    "name": "Budi",
+    "email": "budi@example.com",
+    "password": "PasswordKuat123!"
+  }'
+```
+
+Verifikasi OTP (simpan cookie dan ambil `csrf_token`):
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/auth/verify-email \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:5173' \
+  -c cookies.txt \
+  -d '{
+    "email": "budi@example.com",
+    "code": "123456"
+  }'
+```
+
+Login:
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:5173' \
+  -c cookies.txt \
+  -d '{
+    "email": "budi@example.com",
+    "password": "PasswordKuat123!"
+  }'
+```
+
+Response login berisi `data.user`, `data.tenant`, dan `data.csrf_token`. Simpan token tersebut:
+
+```bash
+CSRF='<csrf_token-dari-response>'
+```
+
+Cek sesi:
+
+```bash
+curl -s http://localhost:8080/api/v1/auth/me \
+  -b cookies.txt
+```
+
+### 2. Buat Device dan Pairing
+
+Buat device:
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/devices \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:5173' \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -d '{"name":"Nomor Utama"}'
+```
+
+Simpan `data.device.id`, lalu mulai koneksi:
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/devices/<device_id>/connect \
+  -H 'Origin: http://localhost:5173' \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt
+```
+
+Buka WebSocket device dari dashboard:
+
+```text
+ws://localhost:5173/api/v1/devices/<device_id>/ws
+```
+
+QR akan dikirim sebagai event `qr`; setelah scan, event `status` menjadi `connected`.
+
+### 3. Kirim Pesan Teks
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/messages \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:5173' \
+  -H "X-CSRF-Token: $CSRF" \
+  -H 'Idempotency-Key: order-123-send-1' \
+  -b cookies.txt \
+  -d '{
+    "device_id": "<device_id>",
+    "to": "081234567890",
+    "text": "Halo, pesanan Anda sudah diproses.",
+    "client_reference": "order-123"
+  }'
+```
+
+Response `202`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": {
+      "id": "uuid-pesan",
+      "device_id": "uuid-device",
+      "conversation_id": "uuid-percakapan",
+      "direction": "outbound",
+      "type": "text",
+      "content": { "text": "Halo, pesanan Anda sudah diproses." },
+      "status": "queued",
+      "client_reference": "order-123",
+      "created_at": "2026-01-01T00:00:00Z"
+    }
+  },
+  "meta": null
+}
+```
+
+### 4. Kirim Media
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/messages \
+  -H 'Origin: http://localhost:5173' \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -F 'device_id=<device_id>' \
+  -F 'to=081234567890' \
+  -F 'text=Invoice terlampir' \
+  -F 'file=@./invoice.pdf'
+```
+
+Tipe media ditentukan dari MIME file. Batas file 16 MB.
+
+### 5. Riwayat, Detail, Resend, dan Balasan
+
+Riwayat:
+
+```bash
+curl -s -b cookies.txt \
+  'http://localhost:8080/api/v1/messages?device_id=<device_id>&direction=outbound&status=failed&limit=50'
+```
+
+Detail:
+
+```bash
+curl -s -b cookies.txt \
+  'http://localhost:8080/api/v1/messages/<message_id>'
+```
+
+Resend pesan gagal:
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/messages/<message_id>/resend \
+  -H 'Origin: http://localhost:5173' \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt
+```
+
+Balas percakapan:
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/conversations/<conversation_id>/messages \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:5173' \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -d '{"text":"Baik, terima kasih."}'
+```
+
+Balas dengan lampiran memakai multipart field `text` dan `file`.
+
+### 6. Broadcast
+
+Broadcast teks:
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/broadcasts \
+  -H 'Content-Type: application/json' \
+  -H 'Origin: http://localhost:5173' \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -d '{
+    "device_id": "<device_id>",
+    "name": "Promo Oktober",
+    "text": "Halo, ini promo terbaru.",
+    "recipients": ["081234567890", "081298765432"]
+  }'
+```
+
+Broadcast dengan CSV dan lampiran:
+
+```bash
+curl -i -X POST http://localhost:8080/api/v1/broadcasts \
+  -H 'Origin: http://localhost:5173' \
+  -H "X-CSRF-Token: $CSRF" \
+  -b cookies.txt \
+  -F 'device_id=<device_id>' \
+  -F 'name=Promo dengan katalog' \
+  -F 'text=Katalog terbaru ada di lampiran.' \
+  -F 'csv=@./recipients.csv' \
+  -F 'file=@./katalog.pdf'
+```
+
+CSV mengambil kolom pertama; header `phone`, `to`, `nomor`, atau `number` di baris pertama diabaikan. Maksimum 500 penerima setelah deduplikasi.
+
+### 7. Dashboard
+
+```bash
+curl -s -b cookies.txt \
+  'http://localhost:8080/api/v1/dashboard/overview'
+
+curl -s -b cookies.txt \
+  'http://localhost:8080/api/v1/dashboard/stats?period=7d'
+
+curl -s -b cookies.txt \
+  'http://localhost:8080/api/v1/usage'
+```
+
+## Media
+
+- Ukuran file maksimum **16 MB**.
+- Root penyimpanan: `MEDIA_DIR`; default relatif `data/media`, Compose `/app/data/media`.
+- File disimpan di subdirektori `<tenant_id>`.
+- Path di `messages.content` disimpan relatif (`<tenant_id>/<file>`); job payload engine memakai path absolut yang di-resolve dari `MEDIA_DIR`.
+- API menulis file dan engine membacanya. `MEDIA_DIR` **harus sama** untuk api/worker/engine, atau gunakan volume bersama.
+- Nama file disanitasi dan diberi prefix timestamp untuk menghindari tabrakan.
+- Akses file memakai `GET /messages/{id}/media` dengan sesi dan pengecekan tenant.
+- Path traversal dan symlink keluar dari direktori tenant ditolak.
+- Respons memakai `X-Content-Type-Options: nosniff` dan `Cache-Control: private, max-age=300`.
+- Tipe aman ditampilkan `inline`: JPEG, PNG, WebP, GIF, MP3, OGG, MP4 audio, WAV, AMR, MP4 video, WebM, PDF. Selain itu dikirim sebagai `attachment`.
+- SVG/HTML tidak di-inline.
+- Media masuk dari WhatsApp **belum diunduh**; yang tersimpan hanya tipe/caption/note. Implementasi unduhan ada di plan 06.
+- Tidak ada pembersihan media otomatis; file tetap ada setelah pesan/broadcast dihapus sampai plan retensi dikerjakan.
+
+Di Docker Compose, media berada di volume `media_data`. Backup volume ini bersama database jika riwayat media penting.
+
+## WebSocket
+
+### Autentikasi dan Origin
+
+- WebSocket memakai cookie sesi saat handshake.
+- Header `Origin` harus cocok dengan origin yang diizinkan.
+- Device WS juga memvalidasi device milik tenant.
+- Tenant WS memerlukan email terverifikasi.
+- Heartbeat ping dikirim setiap 25 detik.
+- Klien harus reconnect dengan backoff bila koneksi terputus.
+- Event `command` internal tidak diteruskan ke klien tenant.
+
+### Device WebSocket
+
+Endpoint: `GET /api/v1/devices/{id}/ws`
+
+Event:
+
+```json
+{ "type": "qr", "payload": "<string-qr>", "expires_at": "..." }
+{ "type": "status", "status": "qr_pending", "occurred_at": "..." }
+{ "type": "status", "status": "connected", "occurred_at": "..." }
+{ "type": "status", "status": "suspended", "occurred_at": "..." }
+{ "type": "error", "code": "PAIRING_TIMEOUT", "message": "..." }
+{ "type": "error", "code": "DEVICE_SUSPENDED", "message": "..." }
+```
+
+QR tidak disimpan permanen dan tidak ditulis ke log.
+
+### Tenant WebSocket
+
+Endpoint: `GET /api/v1/realtime/ws`
+
+Event:
+
+| Tipe | Field penting |
+|---|---|
+| `device.status` | `device_id`, `status`, `occurred_at` |
+| `device.error` | `device_id`, `code`, `message` |
+| `broadcast.updated` | `broadcast_id`, `device_id`, `status`, `total`, `queued`, `sent`, `failed`, `skipped` |
+| `message.created` | `message_id`, `conversation_id`, `device_id`, `direction`, `msg_type`, `status`, `content`, `created_at`, `to` |
+| `message.status` | `message_id`, `conversation_id`, `device_id`, `status`, `failure_code`, `failure_reason` |
+| `conversation.updated` | `conversation_id`, `device_id`, `unread_count`, `preview`, `last_message_at` |
+
+Contoh:
+
+```json
+{
+  "type": "message.created",
+  "message_id": "uuid",
+  "conversation_id": "uuid",
+  "device_id": "uuid",
+  "direction": "inbound",
+  "msg_type": "text",
+  "status": "received",
+  "content": { "text": "Halo" },
+  "created_at": "2026-01-01T00:00:00Z"
+}
+```
+
+`message.created` membawa `content` pesan agar dashboard bisa memperbarui thread tanpa polling. File media tetap hanya dapat diambil lewat endpoint media terautentikasi.
+
+## Error dan Status
+
+### HTTP Status
+
+| Status | Arti |
+|---|---|
+| `200 OK` | Berhasil. |
+| `201 Created` | Resource dibuat (register, create device). |
+| `202 Accepted` | Diterima untuk diproses asynchronous (send, resend, connect, broadcast). |
+| `204 No Content` | Berhasil tanpa body (logout, delete, mark read). |
+| `400 Bad Request` | Body/format request tidak valid. |
+| `401 Unauthorized` | Sesi tidak ada/kedaluwarsa atau kredensial salah. |
+| `403 Forbidden` | Origin/CSRF tidak valid, email belum terverifikasi, atau akun/device tersuspensi. |
+| `404 Not Found` | Resource tidak ada atau bukan milik tenant. |
+| `409 Conflict` | Device belum terhubung atau idempotency masih diproses. |
+| `422 Unprocessable Entity` | Validasi bisnis gagal atau state tidak valid. |
+| `429 Too Many Requests` | Rate limit atau antrean penuh. |
+| `500 Internal Server Error` | Kesalahan server. |
+| `503 Service Unavailable` | Email, media storage, realtime, atau database belum siap. |
+
+### Katalog Error HTTP
+
+| Kode | Status | Kapan |
+|---|---|---|
+| `INVALID_BODY` | 400 | JSON tidak valid, field tidak dikenal, atau body terlalu besar. |
+| `UNAUTHORIZED` | 401 | Sesi tidak valid/kedaluwarsa. |
+| `INVALID_CREDENTIALS` | 401 | Email/password salah. |
+| `FORBIDDEN` | 403 | Origin atau CSRF tidak valid. |
+| `EMAIL_NOT_VERIFIED` | 403 | Email belum diverifikasi. |
+| `ACCOUNT_SUSPENDED` | 403 | Akun/tenant tidak aktif. |
+| `NOT_FOUND` | 404 | Resource tidak ditemukan. |
+| `DEVICE_NOT_CONNECTED` | 409 | Device belum `connected`. |
+| `IDEMPOTENCY_IN_PROGRESS` | 409 | Request dengan key sama masih diproses. |
+| `VALIDATION_ERROR` | 422 | Validasi field gagal; lihat `details`. |
+| `EMAIL_ALREADY_USED` | 422 | Email sudah terdaftar. |
+| `INVALID_OTP` | 422 | OTP salah, kedaluwarsa, atau sudah dipakai. |
+| `DEVICE_ALREADY_CONNECTED` | 422 | Device sudah terhubung. |
+| `DEVICE_INVALID_STATE` | 422 | Aksi device tidak sesuai status. |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | Key sama dipakai untuk payload berbeda. |
+| `MESSAGE_TOO_LONG` | 422 | Teks melebihi 4096 karakter. |
+| `MEDIA_TOO_LARGE` | 422 | File melebihi 16 MB. |
+| `TOO_MANY_RECIPIENTS` | 422 | Broadcast melebihi 500 penerima. |
+| `NO_RECIPIENTS` | 422 | Broadcast tanpa penerima valid. |
+| `INVALID_STATE` | 422 | Broadcast/pesan tidak bisa diproses pada status saat ini. |
+| `RATE_LIMITED` | 429 | Rate limit autentikasi. |
+| `OTP_TOO_MANY_ATTEMPTS` | 429 | Percobaan OTP per token habis. |
+| `QUEUE_LIMIT_EXCEEDED` | 429 | Antrean tenant mencapai 1000 job. |
+| `INTERNAL_ERROR` | 500 | Kesalahan server. |
+| `EMAIL_UNAVAILABLE` | 503 | SMTP gagal/tidak dikonfigurasi; pesan generik. |
+| `MEDIA_STORAGE_UNAVAILABLE` | 503 | Penyimpanan media bermasalah. |
+| `SERVICE_UNAVAILABLE` | 503 | Realtime/komponen belum siap. |
+| `NOT_READY` | 503 | Readiness database gagal. |
+
+Kode error WebSocket antara lain `PAIRING_TIMEOUT`, `PHONE_ALREADY_LINKED`, dan `DEVICE_SUSPENDED`. Kode tersebut dikirim sebagai event `error`, bukan response HTTP.
 
 ## Testing
+
+### Backend
 
 ```bash
 cd backend
 go vet ./...
-go test ./...
+go test ./... -count=1
 ```
 
-Integration test memerlukan database terpisah:
+Integration test memerlukan database terpisah dan tidak boleh memakai database produksi:
 
 ```bash
-TEST_DATABASE_URL='postgres://...' go test ./internal/auth -run TestAuthFlowIntegration -v
+cd backend
+TEST_DATABASE_URL='postgres://user:pass@host:5432/db_test?sslmode=require' \
+  go test ./tests/... -count=1 -v
 ```
 
-Test membuat dan membersihkan datanya sendiri. Jangan arahkan ke database produksi.
+PowerShell:
 
-Frontend:
+```powershell
+cd backend
+$env:TEST_DATABASE_URL = 'postgres://user:pass@host:5432/db_test?sslmode=require'
+go test ./tests/... -count=1 -v
+```
+
+Tanpa `TEST_DATABASE_URL`, test di `backend/tests/` di-skip. Test membuat tenant dan data sendiri lalu membersihkannya. Jangan arahkan ke database produksi.
+
+Test yang tersedia:
+
+- `TestAuthFlowIntegration` — register, verifikasi OTP, login, rotasi refresh, ubah profil/email, reset password, logout.
+- `TestDeviceHTTPIntegration` — CRUD device, isolasi tenant, CSRF/Origin, connect, soft delete, audit.
+- `TestDeviceWSIsolation` — penolakan origin asing dan akses WS lintas tenant.
+- `TestMessagingMediaHTTPIntegration` — media multipart, path relatif/absolut, isolasi tenant, path traversal, file hilang, filter riwayat, detail, resend, balasan dengan lampiran.
+
+Unit test tetap berada di samping kode package. Lihat [`backend/tests/README.md`](./backend/tests/README.md).
+
+### Frontend
 
 ```bash
 cd frontend
 npm run build
 ```
 
-## Environment Penting
+`npm run build` menjalankan `tsc --noEmit` lalu membangun bundle Vite. Frontend belum memiliki test runner atau test suite.
 
-| Variabel | Default | Keterangan |
+### Pemeriksaan Sebelum Commit
+
+```bash
+cd backend
+go vet ./...
+go test ./... -count=1
+
+cd ../frontend
+npm run build
+```
+
+Repo belum memiliki konfigurasi CI; jalankan pemeriksaan di atas secara lokal atau tambahkan pipeline.
+
+## Troubleshooting
+
+### `DATABASE_URL wajib diisi`
+
+Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell loader di [Quick Start](#quick-start), atau jalankan lewat Docker Compose yang membaca `.env`.
+
+### Migrasi gagal atau menggantung
+
+- Pastikan database dapat dijangkau dan `DATABASE_URL` benar.
+- Cek `go run ./cmd/migrate status`.
+- Advisory lock mencegah migrasi paralel; tunggu proses lain selesai.
+- Jangan menjalankan migrasi terhadap database produksi tanpa backup.
+- Image backend Compose tidak memuat binary `migrate`; jalankan dari host.
+
+### `403 FORBIDDEN` saat register/login/curl
+
+- Request non-GET wajib mengirim `Origin`.
+- Nilai `Origin` harus sama persis dengan salah satu origin di `CORS_ORIGINS` atau `APP_BASE_URL`.
+- Untuk curl, tambahkan `-H 'Origin: http://localhost:5173'` (atau origin yang dikonfigurasi).
+- Untuk mutasi terautentikasi, `X-CSRF-Token` harus sama dengan cookie `wanot_csrf`.
+
+### Login berhasil tetapi cookie tidak dikirim
+
+- Jika memakai HTTP lokal dengan `APP_ENV=production`, cookie default `Secure` sehingga browser tidak mengirimnya. Set `COOKIE_SECURE=false` untuk pengujian HTTP lokal.
+- Pastikan origin browser sama dengan origin cookie (gunakan proxy Vite/Nginx, bukan mencampur `localhost` dan `127.0.0.1`).
+- `COOKIE_DOMAIN` yang salah dapat membuat cookie tidak berlaku.
+- Cek tab Network: response login harus punya `Set-Cookie` untuk `wanot_at`, `wanot_rt`, dan `wanot_csrf`.
+
+### OTP tidak terkirim / `503 EMAIL_UNAVAILABLE`
+
+- Isi `SMTP_HOST`, `SMTP_FROM`, kredensial, dan TLS yang benar.
+- Gmail memakai App Password, bukan password akun biasa.
+- Port 587 biasanya `SMTP_TLS=starttls`; port 465 biasanya `SMTP_TLS=tls`.
+- Tanpa SMTP, endpoint OTP akan gagal. OTP di database berupa hash sehingga tidak bisa dibaca manual.
+- Untuk pengembangan, gunakan Google SSO bila tersedia.
+
+### Google SSO gagal
+
+- Pastikan `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, dan `GOOGLE_REDIRECT_URL` terisi.
+- Redirect URI di Google Cloud Console harus sama persis, termasuk scheme, host, port, dan path.
+- Vite dev: `http://localhost:5173/api/v1/auth/google/callback`.
+- Compose: `http://localhost:3000/api/v1/auth/google/callback`.
+- `APP_BASE_URL` harus mengarah ke origin dashboard yang benar.
+- Kode error di halaman login: `sso_not_configured`, `sso_failed`, `sso_denied`, `sso_email`, `account_suspended`.
+
+### Device tertahan di `pending`/`connecting`
+
+- Pastikan `engine` berjalan dan dapat terhubung ke WhatsApp.
+- Buka WebSocket device; QR harus muncul.
+- Pairing timeout default 5 menit; jika habis, status kembali `pending` dan event `PAIRING_TIMEOUT` dikirim.
+- Cek log engine untuk error koneksi, lease, atau sesi.
+- Pastikan device belum diklaim instance engine lain dan `ENGINE_LEASE_TTL` wajar.
+
+### `409 DEVICE_NOT_CONNECTED`
+
+- Device harus berstatus `connected` saat pesan di-enqueue.
+- Jalankan connect/pairing dan tunggu event `connected`.
+- Jika device terputus, lakukan reconnect.
+- Pastikan worker dan engine berjalan.
+- Device `suspended` harus diaktifkan lewat `activate`.
+
+### Pesan tetap `queued`
+
+- Worker tidak berjalan, atau tidak bisa mengklaim job.
+- Engine tidak berjalan sehingga job menunggu device.
+- Device tidak `connected`.
+- Antrean penuh atau job gagal; cek `GET /messages/{id}` dan log worker.
+- Worker menunggu hasil engine hingga 60 detik; setelah itu pesan bisa menjadi `OUTCOME_UNKNOWN`.
+
+### Media 404 atau 503
+
+- Pastikan `MEDIA_DIR` sama untuk api/worker/engine.
+- Pastikan direktori ada, dapat ditulis API, dan dapat dibaca engine.
+- Di Compose, pastikan volume `media_data` terpasang; jangan menghapus volume saat data masih dibutuhkan.
+- Path di message harus berada di subdirektori tenant.
+- File yang hilang menghasilkan `404`; storage bermasalah menghasilkan `503 MEDIA_STORAGE_UNAVAILABLE`.
+
+### Broadcast gagal dibuat
+
+- Minimal satu penerima valid.
+- Maksimum 500 penerima setelah deduplikasi.
+- CSV maksimum 2 MB dan memakai kolom pertama.
+- Nomor tidak valid menjadi `skipped`, bukan selalu menggagalkan seluruh broadcast.
+- Untuk media/CSV gunakan multipart, bukan JSON.
+- Periksa `QUEUE_LIMIT_EXCEEDED` bila antrean tenant penuh.
+
+### Port bentrok
+
+- API default `:8080`; Vite `5173`; web Compose `3000`.
+- Ubah `HTTP_ADDR` untuk API langsung.
+- Ubah `API_PORT`/`WEB_PORT` untuk Compose, lalu sesuaikan `APP_BASE_URL` dan `CORS_ORIGINS`.
+- Contoh: `API_PORT=18080 WEB_PORT=13000 docker compose up -d --build`.
+
+### Database dari Docker/WSL
+
+- Docker Desktop di Windows dapat memakai `host.docker.internal` untuk database di host.
+- Docker native di WSL harus memakai hostname/IP yang dapat dijangkau container.
+- Untuk Neon atau database terkelola, gunakan DSN dengan `sslmode=require`.
+- Jangan mengandalkan `localhost` di dalam container untuk menjangkau host.
+
+### WebSocket tidak terhubung
+
+- Gunakan cookie sesi yang valid dan origin yang diizinkan.
+- Di balik Nginx, pastikan header `Upgrade` dan `Connection` diteruskan; konfigurasi repo sudah menanganinya.
+- Vite dev sudah mengaktifkan `ws: true` untuk proxy.
+- Untuk device WS, pastikan device milik tenant.
+- Untuk tenant WS, pastikan email sudah diverifikasi.
+- Reconnect dengan backoff setelah jaringan putus.
+
+## Keamanan
+
+- Jangan commit `.env`, password, App Password, token, atau `OTP_PEPPER`.
+- Password disimpan dengan Argon2id.
+- Access/refresh token disimpan sebagai hash di database.
+- OTP disimpan sebagai HMAC dengan `OTP_PEPPER`; jangan mencetak OTP ke log.
+- Refresh token berotasi; reuse terdeteksi dan sesi dicabut.
+- Cookie HttpOnly, SameSite=Lax, dan Secure di production.
+- CSRF double-submit dan validasi Origin melindungi mutasi dari cross-site request.
+- Rate limit tersedia untuk endpoint auth, tetapi masih in-memory per proses.
+- Semua query bisnis dibatasi tenant; akses lintas tenant menghasilkan `404`.
+- Media diverifikasi berada di direktori tenant; symlink/path traversal ditolak.
+- SVG/HTML tidak di-inline untuk mengurangi risiko XSS.
+- Pesan error 5xx memakai pesan generik; detail internal masuk log.
+- `TRUSTED_PROXIES` harus dibatasi; jika tidak, penyerang dapat memalsukan IP untuk rate limit/audit.
+- Gunakan HTTPS di production dan jangan mengekspos API langsung ke internet tanpa proxy.
+- Batasi akses database, gunakan user database dengan hak minimum, dan backup terenkripsi.
+- Engine WhatsApp menggunakan protokol tidak resmi; risiko banned dan kewajiban kepatuhan ada pada operator.
+- Retensi, enkripsi media at-rest, dan penghapusan akun belum diimplementasikan. Jangan menyimpan data sensitif yang tidak boleh lama tersimpan.
+
+## Batasan dan Roadmap
+
+### Batasan Saat Ini
+
+- Belum ada API key/Bearer auth; autentikasi hanya cookie dashboard.
+- Belum ada webhook; `dispatcher` masih placeholder.
+- Belum ada broadcast terjadwal.
+- Belum ada admin panel; role `super_admin` hanya ada di skema.
+- Belum ada multi-user tenant/role.
+- Belum ada unduhan media masuk.
+- Belum ada retensi data/pembersihan media.
+- Belum ada metrik Prometheus/OpenTelemetry atau dashboard operasional.
+- Belum ada OpenAPI/API documentation.
+- Belum ada CI dan test frontend.
+- Rate limit belum terdistribusi dan hilang saat restart.
+- Kuota 500 pesan keluar/hari baru ditampilkan di usage, belum di-enforce.
+- Belum ada HA; deployment MVP mengasumsikan satu VPS.
+- Belum ada file LICENSE di repo ini; tentukan lisensi sebelum distribusi.
+
+### Roadmap Backlog
+
+Sumber: [`docs/plan/README.md`](./docs/plan/README.md).
+
+| No | Plan | Fokus |
 |---|---|---|
-| `APP_ENV` | `development` | `production` membuat cookie Secure secara default |
-| `HTTP_ADDR` | `:8080` | Alamat listen API |
-| `APP_BASE_URL` | `http://localhost:5173` | Origin aplikasi; ikut diizinkan CORS; basis URL logo email |
-| `DATABASE_URL` | — | Wajib |
-| `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Dipisah koma |
-| `COOKIE_SECURE` | mengikuti `APP_ENV` | Set `false` untuk HTTP lokal |
-| `COOKIE_DOMAIN` | kosong | Isi bila memakai subdomain |
-| `ACCESS_TTL` | `15m` | Umur access token |
-| `REFRESH_TTL` | `720h` | Umur refresh token |
-| `OTP_PEPPER` | — | Wajib, jangan diubah setelah ada token aktif |
-| `OTP_TTL` | `10m` | Masa berlaku OTP |
-| `OTP_MAX_ATTEMPTS` | `5` | Percobaan OTP maksimum |
-| `SMTP_*` | kosong | Konfigurasi pengiriman OTP |
-| `GOOGLE_CLIENT_ID` | kosong | Client ID OAuth Google (opsional) |
-| `GOOGLE_CLIENT_SECRET` | kosong | Client Secret OAuth Google (opsional) |
-| `GOOGLE_REDIRECT_URL` | `{APP_BASE_URL}/api/v1/auth/google/callback` | Redirect URI di Google Cloud Console |
-| `VITE_API_URL` | `/api/v1` | Base URL API untuk frontend |
-| `VITE_APP_NAME` | `wanot` | Nama aplikasi di UI dan subject email OTP |
+| 05 | Tenant enforcement | Suspend tenant berlaku di worker dan engine. |
+| 06 | Inbound media | Unduh dan simpan media masuk. |
+| 07 | Workspace settings | Ubah workspace, kelola sesi, ekstrak audit. |
+| 08 | Broadcast pagination | Penguatan pagination/pencarian broadcast dan penerima. |
+| 09 | API keys | API key, Bearer auth, scope, rate limit. |
+| 10 | Webhooks | Outbox, dispatcher, signature, retry, UI. |
+| 11 | Audit log | Cakupan audit, endpoint baca, UI. |
+| 12 | Retention | Retensi data dan pembersihan media. |
+| 13 | Observability | Request ID lanjutan, metrik, readiness. |
 
-## Dokumen
+Belum dijadwalkan: admin, API documentation/OpenAPI, broadcast scheduler, notifikasi in-app, hapus/ekspor akun, multi-user tenant.
 
-- [PRD](./docs/PRD.md) — tujuan produk, pengguna, fitur, flow.
+## Dokumentasi
+
+- [PRD](./docs/PRD.md) — tujuan produk, persona, fitur, flow.
 - [TRD](./docs/TRD.md) — arsitektur, kontrak API, logic teknis, NFR.
 - [ERD](./docs/ERD.md) — tabel, relasi, indeks.
 - [DESIGN](./docs/DESIGN.md) — design system Wanot.
 - [AGENT](./docs/AGENT.md) — perintah operasional dan alur kerja.
-- [CLAUDE](./docs/CLAUDE.md) — aturan coding.
-- [Catatan fitur](./docs/feat/) — status implementasi per modul.
+- [CLAUDE](./docs/CLAUDE.md) — aturan coding dan batasan perubahan.
+- [Catatan fitur](./docs/feat/) — status implementasi per modul (auth, dashboard, device, messaging, queue, rate limit, admin, audit, app shell).
+- [Plan](./docs/plan/) — backlog yang belum dikerjakan.
+- [Integration tests](./backend/tests/README.md) — tujuan folder dan daftar test.
 
-## Keamanan
+Dokumen PRD/TRD memuat visi dan rencana yang belum tentu sudah diimplementasikan. README dan `docs/feat/` adalah acuan yang lebih dekat ke kondisi kode saat ini; plan adalah backlog.
 
-- Jangan commit `.env`, password, App Password, atau `OTP_PEPPER`.
-- Password disimpan dengan Argon2id; token disimpan sebagai hash.
-- Jangan mencetak token, OTP, isi pesan, atau kredensial sesi ke log.
-- Semua pesan respons untuk pengguna memakai Bahasa Indonesia yang ramah. Detail error internal hanya masuk log; kegagalan 5xx memakai pesan generik, sedangkan error 4xx tetap spesifik dan actionable.
-- Gunakan HTTPS dan `COOKIE_SECURE=true` di produksi.
-- Ganti `OTP_PEPPER` hanya dengan rencana migrasi karena token lama tidak akan valid.
+## Kontribusi
+
+- Baca [`docs/CLAUDE.md`](./docs/CLAUDE.md) dan [`docs/AGENT.md`](./docs/AGENT.md) sebelum mengubah kode.
+- Jaga isolasi tenant di setiap query dan endpoint baru.
+- Jangan mengubah skema database tanpa persetujuan eksplisit; tambahkan migrasi baru, jangan edit migrasi yang sudah diterapkan.
+- Tambahkan unit test di package terkait dan integration test di `backend/tests/` untuk alur lintas package.
+- Perbarui README/docs saat perilaku, endpoint, atau konfigurasi berubah.
+- Jangan commit `.env` atau kredensial.
+- Sebelum commit jalankan `go vet ./...`, `go test ./... -count=1`, dan `npm run build`.

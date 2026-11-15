@@ -110,12 +110,13 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 
 ### UI restyle (DESIGN.md)
 
-- Halaman Devices memakai `components/ui/*` (Badge, Button, Card, Dialog, **Input**, **Select**).
+- Halaman Devices memakai shared `components/ui/*` (`PageHeader`, `SearchInput`, `FilterSelect`, `SearchFilterBar`, `ResponsiveDataList`, `EmptyState`, `Button`, `Badge`, `Card`, `Dialog`). Search/filter berada di `PageHeader`, bukan di dalam card/data list.
 - Page title saja (tanpa subheadline).
 - Layout: shell `h-full` → main `flex-1` (sisa viewport setelah header 72px + padding) → datagrid `flex-1` mengisi sisa area.
 - Datagrid: header kolom (border bawah saja, tanpa background) + body fleksibel + **pagination footer selalu tampil**; loading/empty di dalam body yang sama.
+- Loading baris memakai `ListRowsSkeleton`/`ListCardsSkeleton` dari `components/ui/DataListSkeleton.tsx`, komponen yang sama dengan Broadcast (desktop = baris grid, mobile = kartu); pagination tetap tampil saat loading.
 - `Select` = custom listbox (bukan native `<select>`/OS dropdown); selected `brand-50` + check icon.
-- Toolbar filter: `Input` + `Select` standar.
+- Toolbar filter: `SearchFilterBar` + `SearchInput` + `FilterSelect` di `PageHeader`.
 - Pola modal Devices: area stage (loading/ikon/QR) di atas; status/error di bawahnya (`ModalStage` / `ModalMessage`) — pairing, confirm, delete, form, verify, feedback.
 - Tidak mengubah kontrak API/hooks/WS.
 

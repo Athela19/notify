@@ -3,6 +3,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '../../lib/cn.ts'
 import type { Device } from '../../types/device.ts'
+import IconButton from '../ui/IconButton.tsx'
+import MenuItem from '../ui/MenuItem.tsx'
 
 type Props = {
   device: Device
@@ -116,23 +118,19 @@ export default function DeviceActionsMenu({
 
   return (
     <div ref={root} className={cn('relative inline-flex', open && 'z-50')}>
-      <button
+      <IconButton
         ref={buttonRef}
-        type="button"
-        aria-label={`Aksi untuk ${device.name}`}
+        label={`Aksi untuk ${device.name}`}
+        variant="ghost"
+        size="sm"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
-        className={cn(
-          'inline-flex h-8 w-8 items-center justify-center rounded-md text-neutral-500 transition duration-hover',
-          'hover:bg-neutral-100 hover:text-neutral-800',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
-          open && 'bg-neutral-100 text-neutral-800',
-        )}
+        className={cn(open && 'bg-neutral-100 text-neutral-800')}
       >
         <MoreVertical className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-      </button>
+      </IconButton>
 
       {open &&
         coords &&
@@ -150,23 +148,17 @@ export default function DeviceActionsMenu({
             className="z-[60] w-44 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-dropdown"
           >
             {items.map((entry) => (
-              <button
+              <MenuItem
                 key={entry.label}
                 role="menuitem"
-                type="button"
                 onClick={() => {
                   setOpen(false)
                   entry.onClick()
                 }}
-                className={cn(
-                  'relative flex h-10 w-full items-center px-3 text-sm transition duration-hover focus-visible:outline-none',
-                  entry.danger
-                    ? 'text-danger hover:bg-danger-bg focus-visible:bg-danger-bg'
-                    : 'text-neutral-800 hover:bg-neutral-50 focus-visible:bg-neutral-50',
-                )}
+                danger={entry.danger}
               >
                 {entry.label}
-              </button>
+              </MenuItem>
             ))}
           </div>,
           document.body,

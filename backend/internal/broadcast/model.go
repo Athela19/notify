@@ -44,12 +44,13 @@ type CreateInput struct {
 	Recipients []string
 	MediaPath  string
 	MediaMIME  string
-	MediaName string
+	MediaName  string
 }
 
 type ListFilter struct {
 	DeviceID string
 	Status   string
+	Q        string
 	Page     int
 	PerPage  int
 }

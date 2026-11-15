@@ -155,6 +155,9 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 - Jangan mencatat password, token, OTP, secret, API key, session WhatsApp, QR payload, atau isi pesan di log.
 - Jangan meninggalkan kode mati, debug print, atau `TODO` tanpa catatan di `feat/`.
 - Jangan melakukan aksi destruktif (force push, reset, hapus data) tanpa konfirmasi.
+- **Wajib memakai komponen shared `frontend/src/components/ui`** untuk judul, search, filter, button, form control, data list, dialog, menu, empty state, badge, dan pagination. Jangan membuat markup native/one-off di page atau komponen fitur bila primitive shared sudah tersedia.
+- Search dan filter halaman wajib berada di `PageHeader` atau `ListToolbar variant="header"` di atas data list. Jangan menaruhnya di dalam `DataList`, `DataTable`, card list, atau body list di dialog.
+- Dialog dengan data list yang perlu search/filter wajib memakai slot `header` pada `Dialog`, terpisah dari body list yang scrollable.
 
 ## 8. Fase Kerja
 

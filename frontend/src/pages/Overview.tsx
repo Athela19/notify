@@ -10,7 +10,11 @@ import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
 import Dialog from '../components/ui/Dialog.tsx'
-import Select from '../components/ui/Select.tsx'
+import EmptyState from '../components/ui/EmptyState.tsx'
+import FilterSelect from '../components/ui/FilterSelect.tsx'
+import ListRow from '../components/ui/ListRow.tsx'
+import PageHeader from '../components/ui/PageHeader.tsx'
+import SectionHeader from '../components/ui/SectionHeader.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
 import {
   useDashboardActivities,
@@ -148,7 +152,7 @@ function PeriodChart({
 
 function ActivityRow({ item }: { item: Activity }) {
   return (
-    <li className="flex items-start justify-between gap-3 border-b border-neutral-100 px-5 py-3 last:border-b-0">
+    <ListRow className="px-5 py-3">
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="truncate text-sm font-medium text-neutral-800">{item.title}</p>
@@ -161,7 +165,7 @@ function ActivityRow({ item }: { item: Activity }) {
       <time className="shrink-0 text-[12px] text-neutral-400" dateTime={item.occurred_at}>
         {formatDateTime(item.occurred_at)}
       </time>
-    </li>
+    </ListRow>
   )
 }
 
@@ -186,13 +190,11 @@ export default function Overview() {
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Overview</h1>
-      </header>
+      <PageHeader title="Overview" />
 
       <div className="grid shrink-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpi.map((item) => (
-          <Card key={item.label} className="p-5">
+          <Card key={item.label}>
             <div className="flex items-start justify-between gap-3">
               <p className="text-[13px] font-medium text-neutral-500">{item.label}</p>
               <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-neutral-50">
@@ -216,26 +218,21 @@ export default function Overview() {
       </div>
 
       <div className="grid min-h-0 flex-1 gap-4 overflow-hidden xl:grid-cols-3">
-        <Card className="flex min-h-0 flex-col overflow-hidden p-0 xl:col-span-2">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-neutral-200 px-5 py-4">
-            <div>
-              <h2 className="text-[18px] font-semibold leading-[26px] text-neutral-900">
-                Statistik periode
-              </h2>
-              <p className="text-[13px] text-neutral-500">
-                Volume pesan
-                {stats.data?.timezone ? ` · ${stats.data.timezone}` : ''}
-              </p>
-            </div>
-            <Select
-              label="Periode"
-              hideLabel
-              className="w-36"
-              options={periodOptions}
-              value={period}
-              onValueChange={(value) => setPeriod(value as StatsPeriod)}
-            />
-          </div>
+        <Card padding="none" className="flex min-h-0 flex-col overflow-hidden xl:col-span-2">
+          <SectionHeader
+            title="Statistik periode"
+            description={`Volume pesan${stats.data?.timezone ? ` · ${stats.data.timezone}` : ''}`}
+            actions={
+              <FilterSelect
+                label="Periode"
+                className="w-36"
+                options={periodOptions}
+                value={period}
+                onValueChange={(value) => setPeriod(value as StatsPeriod)}
+              />
+            }
+            className="items-center border-b border-neutral-200 px-5 py-4"
+          />
           <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
             <div className="min-h-0 flex-1">
               <PeriodChart
@@ -264,26 +261,25 @@ export default function Overview() {
           </div>
         </Card>
 
-        <Card className="flex min-h-0 flex-col overflow-hidden p-0">
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-neutral-200 px-5 py-4">
-            <div>
-              <h2 className="text-[18px] font-semibold leading-[26px] text-neutral-900">
-                Aktivitas terbaru
-              </h2>
-              <p className="text-[13px] text-neutral-500">Perangkat dan pesan</p>
-            </div>
-            {allActivities.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="shrink-0"
-                onClick={() => setActivityOpen(true)}
-              >
-                Lihat semua
-              </Button>
-            )}
-          </div>
+        <Card padding="none" className="flex min-h-0 flex-col overflow-hidden">
+          <SectionHeader
+            title="Aktivitas terbaru"
+            description="Perangkat dan pesan"
+            actions={
+              allActivities.length > 0 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="shrink-0"
+                  onClick={() => setActivityOpen(true)}
+                >
+                  Lihat semua
+                </Button>
+              ) : undefined
+            }
+            className="items-start border-b border-neutral-200 px-5 py-4"
+          />
           {activities.isLoading && !activities.data ? (
             <div className="space-y-3 px-5 py-5">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -297,13 +293,12 @@ export default function Overview() {
               ))}
             </ul>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-5 py-8 text-center">
-              <MessageSquare className="h-8 w-8 text-neutral-300" strokeWidth={1.5} aria-hidden="true" />
-              <p className="text-sm font-medium text-neutral-700">Belum ada aktivitas</p>
-              <p className="max-w-xs text-[13px] leading-5 text-neutral-500">
-                Aktivitas muncul setelah perangkat terhubung dan pesan mulai dikirim.
-              </p>
-            </div>
+            <EmptyState
+              icon={MessageSquare}
+              title="Belum ada aktivitas"
+              description="Aktivitas muncul setelah perangkat terhubung dan pesan mulai dikirim."
+              className="flex-1 px-5 py-8"
+            />
           )}
         </Card>
       </div>
@@ -323,9 +318,7 @@ export default function Overview() {
               ))}
             </ul>
           ) : (
-            <div className="px-5 py-10 text-center text-sm text-neutral-500">
-              Belum ada aktivitas.
-            </div>
+            <EmptyState title="Belum ada aktivitas" className="py-10" />
           )}
         </div>
       </Dialog>

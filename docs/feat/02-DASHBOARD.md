@@ -27,7 +27,7 @@ Device connected/disconnected, message sent/received/failed.
 
 ## Kebutuhan UI
 
-- Navigasi utama: Overview, Devices, Messages, Broadcast, API Keys, Webhooks, API Documentation, Settings, Admin (Super Admin).
+- Navigasi utama: Overview, Devices, Percakapan, Riwayat, Broadcast, API Keys, Webhooks, API Documentation, Settings, Admin (Super Admin).
 - Overview UI: Total Devices, Failed Messages, Received Messages, Total Pengeluaran (placeholder), statistik periode, aktivitas terbaru (preview + modal scroll).
 - Banner peringatan Overview sengaja tidak ditampilkan (menyusul di notifikasi).
 - Light/dark mode (P1).
@@ -80,7 +80,7 @@ Definisi: Connected = `status = connected`; Disconnected = `status = disconnecte
 - Modul backend: `backend/internal/dashboard` (repo agregasi tenant-scoped).
 - Migrasi: `0005_usage_counters.sql`. Counter dinaikkan atomik saat insert pesan outbound/inbound di `messaging` (`BumpUsage`).
 - Limit outbound harian hardcode 500 (TRD §3.15). Override via `system_settings` dan enforce `429 DAILY_LIMIT_EXCEEDED` belum (lihat [08-RATE-LIMIT](./08-RATE-LIMIT.md)).
-- Frontend: `Overview.tsx` + `services/dashboard.ts` + `hooks/useDashboard.ts`; UI memakai `Card`, `Badge`, `Button`, `Select`, `Dialog`.
+- Frontend: `Overview.tsx` + `services/dashboard.ts` + `hooks/useDashboard.ts`; UI memakai shared `PageHeader`, `SectionHeader`, `Card`, `Badge`, `Button`, `FilterSelect`, `EmptyState`, `ListRow`, `Dialog`. Jangan membuat card/title/filter one-off.
 - Halaman Overview tanpa scroll halaman; scroll hanya di modal aktivitas.
 - Grafik periode: bar SVG/CSS tanpa library chart baru.
 - Kartu Total Pengeluaran masih placeholder (`—` / Belum tersedia).

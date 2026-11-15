@@ -8,6 +8,7 @@ import { authApi } from '../services/auth.ts'
 import Header from './Header.tsx'
 import RealtimeProvider from './RealtimeProvider.tsx'
 import Sidebar from './Sidebar.tsx'
+import IconButton from './ui/IconButton.tsx'
 
 function roleLabel(role?: string): string {
   if (role === 'super_admin') {
@@ -70,9 +71,10 @@ export default function Layout() {
             drawer ? 'pointer-events-auto' : 'pointer-events-none',
           )}
         >
-          <button
-            type="button"
-            aria-label="Tutup navigasi"
+          <IconButton
+            label="Tutup navigasi"
+            variant="unstyled"
+            size="none"
             tabIndex={drawer ? 0 : -1}
             className={cn(
               'absolute inset-0 bg-neutral-900/40 transition-opacity duration-sidebar',

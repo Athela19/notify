@@ -2,7 +2,7 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/TRD.md` (§2.2), `docs/ERD.md` (§3.9–3.10), `docs/feat/04-MESSAGING.md`.
 
-Status: belum dikerjakan.
+Status: sebagian — pencarian nama/device broadcast sudah server-side; pagination/filter penerima belum.
 Prasyarat: tidak ada.
 
 ## 1. Tujuan
@@ -96,11 +96,13 @@ File yang diubah:
 |---|---|
 | `src/services/broadcasts.ts` | parameter `q`, `status`, `page`; tipe meta |
 | `src/hooks/useBroadcasts.ts` | query key memuat filter; `placeholderData` saat pindah halaman |
-| `src/pages/Broadcast.tsx` | input pencarian dengan debounce 300 ms |
-| `src/components/broadcast/BroadcastDetailDialog.tsx` | filter status, pencarian, pager, total |
+| `src/pages/Broadcast.tsx` | `PageHeader` + `SearchInput`/`FilterSelect`; debounce 300 ms; parameter `q` ke server |
+| `src/components/broadcast/BroadcastDetailDialog.tsx` | filter status, pencarian, pager, total memakai shared `Dialog` header + `DataTable`/`Pagination`; jangan taruh filter di body list |
 
 Perilaku UI:
 
+- Wajib memakai shared `components/ui`; jangan membuat input/select/list/dialog manual.
+- Search/filter daftar broadcast di `PageHeader`; search/filter penerima di slot `header` `Dialog`, bukan di body list.
 - Pencarian mengirim request ke server, bukan memfilter array lokal.
 - Ganti halaman tidak mengosongkan dialog; tampilkan indikator loading ringan.
 - Tampilkan "Menampilkan 1–50 dari 431 penerima".

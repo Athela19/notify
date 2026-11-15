@@ -6,15 +6,17 @@ import type {
   SendMessageInput,
   StatusEvent,
 } from '../types/message.ts'
+import type { PageMeta } from '../types/pagination.ts'
 
 export type MessageListParams = {
   device_id?: string
   direction?: string
   status?: string
-  cursor?: string
-  limit?: number
+  q?: string
   from?: string
   to?: string
+  page?: number
+  per_page?: number
 }
 
 export type ConversationListParams = {
@@ -22,6 +24,13 @@ export type ConversationListParams = {
   q?: string
   cursor?: string
   limit?: number
+}
+
+export type ConversationPageParams = {
+  device_id?: string
+  q?: string
+  page?: number
+  per_page?: number
 }
 
 function qs(params: Record<string, string | number | undefined>): string {
@@ -76,8 +85,8 @@ export const messagesApi = {
       headers,
     })
   },
-  list: (params: MessageListParams = {}) =>
-    apiRequestWithMeta<{ messages: Message[] }, CursorMeta>(`/messages${qs(params)}`),
+  listPage: (params: MessageListParams = {}) =>
+    apiRequestWithMeta<{ messages: Message[] }, PageMeta>(`/messages/page${qs(params)}`),
   get: (id: string) =>
     apiRequest<{ message: Message; status_events: StatusEvent[] }>(`/messages/${id}`),
   resend: (id: string) =>
@@ -88,6 +97,10 @@ export const conversationsApi = {
   list: (params: ConversationListParams = {}) =>
     apiRequestWithMeta<{ conversations: Conversation[] }, CursorMeta>(
       `/conversations${qs(params)}`,
+    ),
+  listPage: (params: ConversationPageParams = {}) =>
+    apiRequestWithMeta<{ conversations: Conversation[] }, PageMeta>(
+      `/conversations/page${qs(params)}`,
     ),
   messages: (id: string, params: { cursor?: string; limit?: number } = {}) =>
     apiRequestWithMeta<{ messages: Message[] }, CursorMeta>(

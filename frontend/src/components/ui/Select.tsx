@@ -7,7 +7,7 @@ export type SelectOption = {
   label: string
 }
 
-type Props = {
+export type SelectProps = {
   label: string
   options: SelectOption[]
   value: string
@@ -33,7 +33,7 @@ export default function Select({
   disabled = false,
   placeholder = 'Pilih…',
   className,
-}: Props) {
+}: SelectProps) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const autoId = useId()

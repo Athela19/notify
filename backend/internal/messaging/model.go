@@ -102,9 +102,19 @@ type ListFilter struct {
 	To        *time.Time
 	Cursor    string
 	Limit     int
+	Page      int
+	PerPage   int
+	Search    string
 }
 
 type CursorMeta struct {
 	NextCursor *string `json:"next_cursor"`
 	Limit      int     `json:"limit"`
+}
+
+type PageMeta struct {
+	Page       int `json:"page"`
+	PerPage    int `json:"per_page"`
+	Total      int `json:"total"`
+	TotalPages int `json:"total_pages"`
 }

@@ -9,6 +9,7 @@ import type {
 export type BroadcastListParams = {
   device_id?: string
   status?: string
+  q?: string
   page?: number
   per_page?: number
 }

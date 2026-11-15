@@ -111,7 +111,7 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 ### Frontend
 
 - Token desain Wanot di `tailwind.config.js` + `src/index.css`; font Inter/JetBrains Mono; ikon Lucide.
-- Komponen UI: `Button`, `Input`, `Card`, `Alert`, `Badge`, `AuthLayout`, `Layout` (sidebar 248px, collapsed 72px, drawer mobile), `RequireAuth`.
+- Komponen UI: shared `components/ui` (`PageTitle`, `PageHeader`, `Card`, `Input`, `Button`, `ButtonLink`, `Alert`, `Badge`, `AuthLayout`, `Layout`, `RequireAuth`). Halaman auth tidak membuat button/input/title manual.
 - Halaman: `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, `/settings`.
 - `AuthLayout` hanya menampilkan judul halaman di header card (Masuk, Daftar, dll). Tidak ada logo, subheader, atau elemen di luar modal. Footer tautan (mis. "Kembali ke halaman masuk") berada di dalam card. Penjelasan singkat diletakkan di atas tombol aksi.
 - Login/Register menyediakan tombol Google SSO (`GoogleSignInButton`) yang mengarah ke `/api/v1/auth/google`.

@@ -1,3 +1,5 @@
+import type { PageMeta } from './pagination.ts'
+
 export type BroadcastStatus =
   | 'draft'
   | 'queued'
@@ -39,12 +41,7 @@ export type BroadcastRecipient = {
   updated_at: string
 }
 
-export type BroadcastListMeta = {
-  page: number
-  per_page: number
-  total: number
-  total_pages: number
-}
+export type BroadcastListMeta = PageMeta
 
 export type CreateBroadcastInput = {
   device_id: string

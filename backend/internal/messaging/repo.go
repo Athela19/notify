@@ -100,6 +100,15 @@ func (r *Repo) ListMessages(ctx context.Context, tenantID string, f ListFilter) 
 		args = append(args, *f.To)
 		n++
 	}
+	if f.Search != "" {
+		where = append(where, fmt.Sprintf(`(
+			COALESCE(ct.phone_number, '') ILIKE '%%' || $%d || '%%'
+			OR COALESCE(ct.display_name, '') ILIKE '%%' || $%d || '%%'
+			OR m.content::text ILIKE '%%' || $%d || '%%'
+		)`, n, n, n))
+		args = append(args, f.Search)
+		n++
+	}
 	if f.Cursor != "" {
 		at, id, err := decodeCursor(f.Cursor)
 		if err != nil {
@@ -149,6 +158,118 @@ func (r *Repo) ListMessages(ctx context.Context, tenantID string, f ListFilter) 
 		next = &c
 	}
 	return out, next, nil
+}
+
+func (r *Repo) ListMessagesPage(ctx context.Context, tenantID string, f ListFilter) ([]Message, PageMeta, error) {
+	page := f.Page
+	if page <= 0 {
+		page = 1
+	}
+	perPage := f.PerPage
+	if perPage <= 0 || perPage > 100 {
+		perPage = 50
+	}
+	args := []any{tenantID}
+	where := []string{"m.tenant_id = $1::uuid"}
+	n := 2
+	if f.DeviceID != "" {
+		where = append(where, fmt.Sprintf("m.device_id = $%d::uuid", n))
+		args = append(args, f.DeviceID)
+		n++
+	}
+	if f.ContactID != "" {
+		where = append(where, fmt.Sprintf(`m.conversation_id IN (
+			SELECT id FROM conversations WHERE tenant_id = $1::uuid AND contact_id = $%d::uuid)`, n))
+		args = append(args, f.ContactID)
+		n++
+	}
+	if f.Direction != "" {
+		where = append(where, fmt.Sprintf("m.direction = $%d", n))
+		args = append(args, f.Direction)
+		n++
+	}
+	if f.Status != "" {
+		where = append(where, fmt.Sprintf("m.status = $%d", n))
+		args = append(args, f.Status)
+		n++
+	}
+	if f.From != nil {
+		where = append(where, fmt.Sprintf("m.created_at >= $%d", n))
+		args = append(args, *f.From)
+		n++
+	}
+	if f.To != nil {
+		where = append(where, fmt.Sprintf("m.created_at <= $%d", n))
+		args = append(args, *f.To)
+		n++
+	}
+	if f.Search != "" {
+		where = append(where, fmt.Sprintf(`(
+			COALESCE(ct.phone_number, '') ILIKE '%%' || $%d || '%%'
+			OR COALESCE(ct.display_name, '') ILIKE '%%' || $%d || '%%'
+			OR m.content::text ILIKE '%%' || $%d || '%%'
+			OR (
+				NULLIF(ltrim(regexp_replace($%d, '[^0-9]', '', 'g'), '0'), '') IS NOT NULL
+				AND ltrim(regexp_replace(COALESCE(ct.phone_number, ''), '[^0-9]', '', 'g'), '0')
+					ILIKE '%%' || ltrim(regexp_replace($%d, '[^0-9]', '', 'g'), '0') || '%%'
+			)
+		)`, n, n, n, n, n))
+		args = append(args, f.Search)
+		n++
+	}
+	// Count total
+	countArgs := args
+	countQ := `SELECT count(*) FROM messages m
+		JOIN conversations c ON c.id = m.conversation_id AND c.tenant_id = m.tenant_id
+		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = m.tenant_id
+		JOIN devices d ON d.id = m.device_id AND d.tenant_id = m.tenant_id
+		WHERE ` + strings.Join(where, " AND ")
+	var total int
+	if err := r.pool.QueryRow(ctx, countQ, countArgs...).Scan(&total); err != nil {
+		return nil, PageMeta{}, err
+	}
+	totalPages := 0
+	if total > 0 {
+		totalPages = (total + perPage - 1) / perPage
+	}
+	if totalPages > 0 && page > totalPages {
+		page = totalPages
+	}
+	offset := (page - 1) * perPage
+	args = append(args, perPage, offset)
+	q := `
+		SELECT m.id::text, m.tenant_id::text, m.device_id::text, m.conversation_id::text,
+			m.direction, m.type, m.content, m.status, m.provider_message_id, m.client_reference, m.source,
+			m.failure_code, m.failure_reason, m.created_at, m.sent_at, m.delivered_at, m.read_at,
+			ct.phone_number, d.name
+		FROM messages m
+		JOIN conversations c ON c.id = m.conversation_id AND c.tenant_id = m.tenant_id
+		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = m.tenant_id
+		JOIN devices d ON d.id = m.device_id AND d.tenant_id = m.tenant_id
+		WHERE ` + strings.Join(where, " AND ") + `
+		ORDER BY m.created_at DESC, m.id DESC
+		LIMIT $` + fmt.Sprint(n) + ` OFFSET $` + fmt.Sprint(n+1)
+	rows, err := r.pool.Query(ctx, q, args...)
+	if err != nil {
+		return nil, PageMeta{}, err
+	}
+	defer rows.Close()
+	var out []Message
+	for rows.Next() {
+		var m Message
+		if err := rows.Scan(
+			&m.ID, &m.TenantID, &m.DeviceID, &m.ConversationID, &m.Direction, &m.Type, &m.Content, &m.Status,
+			&m.ProviderMessageID, &m.ClientReference, &m.Source, &m.FailureCode, &m.FailureReason,
+			&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt, &m.To, &m.DeviceName,
+		); err != nil {
+			return nil, PageMeta{}, err
+		}
+		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, PageMeta{}, err
+	}
+	return out, PageMeta{Page: page, PerPage: perPage, Total: total, TotalPages: totalPages}, nil
 }
 
 func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q string, limit int, cursor string) ([]Conversation, *string, error) {
@@ -225,6 +346,88 @@ func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q stri
 		next = &c
 	}
 	return out, next, nil
+}
+
+func (r *Repo) ListConversationsPage(ctx context.Context, tenantID, deviceID, q string, page, perPage int) ([]Conversation, PageMeta, error) {
+	if page <= 0 {
+		page = 1
+	}
+	if perPage <= 0 || perPage > 100 {
+		perPage = 50
+	}
+	args := []any{tenantID}
+	where := []string{"c.tenant_id = $1::uuid"}
+	n := 2
+	if deviceID != "" {
+		where = append(where, fmt.Sprintf("c.device_id = $%d::uuid", n))
+		args = append(args, deviceID)
+		n++
+	}
+	if q = strings.TrimSpace(q); q != "" {
+		where = append(where, fmt.Sprintf(`(
+			COALESCE(ct.phone_number, '') ILIKE '%%' || $%d || '%%'
+			OR COALESCE(ct.display_name, '') ILIKE '%%' || $%d || '%%'
+			OR (
+				NULLIF(ltrim(regexp_replace($%d, '[^0-9]', '', 'g'), '0'), '') IS NOT NULL
+				AND ltrim(regexp_replace(COALESCE(ct.phone_number, ''), '[^0-9]', '', 'g'), '0')
+					ILIKE '%%' || ltrim(regexp_replace($%d, '[^0-9]', '', 'g'), '0') || '%%'
+			)
+		)`, n, n, n, n))
+		args = append(args, q)
+		n++
+	}
+	// Count total
+	countArgs := args
+	countQ := `SELECT count(*) FROM conversations c
+		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
+		JOIN devices d ON d.id = c.device_id AND d.tenant_id = c.tenant_id
+		WHERE ` + strings.Join(where, " AND ")
+	var total int
+	if err := r.pool.QueryRow(ctx, countQ, countArgs...).Scan(&total); err != nil {
+		return nil, PageMeta{}, err
+	}
+	totalPages := 0
+	if total > 0 {
+		totalPages = (total + perPage - 1) / perPage
+	}
+	if totalPages > 0 && page > totalPages {
+		page = totalPages
+	}
+	offset := (page - 1) * perPage
+	args = append(args, perPage, offset)
+	sql := `
+		SELECT c.id::text, c.tenant_id::text, c.device_id::text, c.contact_id::text,
+			c.last_message_id::text, c.last_message_at, c.unread_count, c.created_at, c.updated_at,
+			ct.phone_number, ct.display_name, ct.jid,
+			(m.content->>'text'), d.name, d.status
+		FROM conversations c
+		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
+		JOIN devices d ON d.id = c.device_id AND d.tenant_id = c.tenant_id
+		LEFT JOIN messages m ON m.id = c.last_message_id
+		WHERE ` + strings.Join(where, " AND ") + `
+		ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC
+		LIMIT $` + fmt.Sprint(n) + ` OFFSET $` + fmt.Sprint(n+1)
+	rows, err := r.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, PageMeta{}, err
+	}
+	defer rows.Close()
+	var out []Conversation
+	for rows.Next() {
+		var c Conversation
+		if err := rows.Scan(
+			&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt,
+			&c.UnreadCount, &c.CreatedAt, &c.UpdatedAt, &c.ContactPhone, &c.ContactName, &c.ContactJID,
+			&c.Preview, &c.DeviceName, &c.DeviceStatus,
+		); err != nil {
+			return nil, PageMeta{}, err
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, PageMeta{}, err
+	}
+	return out, PageMeta{Page: page, PerPage: perPage, Total: total, TotalPages: totalPages}, nil
 }
 
 func (r *Repo) GetConversation(ctx context.Context, tenantID, id string) (Conversation, error) {

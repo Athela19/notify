@@ -104,9 +104,20 @@ func (r *Repo) Count(ctx context.Context, tenantID string, f ListFilter) (int, e
 		args = append(args, f.Status)
 		n++
 	}
+	if f.Q != "" {
+		where = append(where, fmt.Sprintf(
+			"(COALESCE(NULLIF(b.name, ''), 'Broadcast') ILIKE '%%' || $%d || '%%' OR d.name ILIKE '%%' || $%d || '%%')",
+			n, n,
+		))
+		args = append(args, f.Q)
+		n++
+	}
 	var total int
 	err := r.pool.QueryRow(ctx, `
-		SELECT COUNT(*) FROM broadcasts b WHERE `+strings.Join(where, " AND "), args...).Scan(&total)
+		SELECT COUNT(*)
+		FROM broadcasts b
+		JOIN devices d ON d.id = b.device_id AND d.tenant_id = b.tenant_id
+		WHERE `+strings.Join(where, " AND "), args...).Scan(&total)
 	return total, err
 }
 
@@ -128,6 +139,14 @@ func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Broad
 	if f.Status != "" {
 		where = append(where, fmt.Sprintf("b.status = $%d", n))
 		args = append(args, f.Status)
+		n++
+	}
+	if f.Q != "" {
+		where = append(where, fmt.Sprintf(
+			"(COALESCE(NULLIF(b.name, ''), 'Broadcast') ILIKE '%%' || $%d || '%%' OR d.name ILIKE '%%' || $%d || '%%')",
+			n, n,
+		))
+		args = append(args, f.Q)
 		n++
 	}
 	args = append(args, f.PerPage, (f.Page-1)*f.PerPage)

@@ -52,6 +52,8 @@ Tanggung jawab: Authentication UI, Dashboard, Device Management, QR Display, Inb
 - Tidak mengakses database maupun WhatsApp Engine secara langsung; semua operasi melalui Go Backend.
 - Pembaruan real-time (status device, QR, pesan baru) melalui WebSocket dengan fallback polling dan reconnect otomatis.
 - Setiap halaman wajib menangani loading (skeleton), empty state, error state (dengan retry), dan kondisi tanpa device terhubung.
+- Semua elemen UI wajib memakai komponen shared di `frontend/src/components/ui` (lihat [DESIGN §6.0](./DESIGN.md)); dilarang membuat button, input, select, search, filter, title, data list, table, dialog, menu, atau pagination manual di page/komponen fitur.
+- Search/filter halaman berada di `PageHeader` atau `ListToolbar variant="header"` di atas data list, bukan di dalam card/body data list. Dialog dengan list memakai slot `header` untuk search/filter.
 
 ### 1.3 Backend
 
@@ -227,6 +229,7 @@ Versioning: versi mayor pada path (`/v1`). Breaking change hanya pada versi baru
 |---|---|---|
 | POST | `/messages` | Kirim pesan (`202`) |
 | GET | `/messages` | Riwayat pesan (cursor pagination) |
+| GET | `/messages/page` | Riwayat pesan (page pagination, filter + `q`) |
 | GET | `/messages/:id` | Detail pesan + riwayat status |
 | POST | `/messages/:id/resend` | Kirim ulang pesan `failed` (membuat pesan baru yang merujuk yang lama) |
 | GET | `/broadcasts` | List broadcast (page) |
@@ -235,6 +238,7 @@ Versioning: versi mayor pada path (`/v1`). Breaking change hanya pada versi baru
 | GET | `/broadcasts/:id/recipients` | Penerima broadcast |
 | POST | `/broadcasts/:id/cancel` | Batalkan sisa antrean |
 | GET | `/conversations` | Daftar percakapan |
+| GET | `/conversations/page` | Daftar percakapan (page pagination, filter + `q`) |
 | GET | `/conversations/:id/messages` | Pesan dalam percakapan |
 | POST | `/conversations/:id/messages` | Balas percakapan |
 | POST | `/conversations/:id/read` | Tandai sudah dibaca |

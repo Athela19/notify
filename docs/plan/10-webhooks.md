@@ -162,6 +162,8 @@ Semua endpoint sesi + CSRF + audit untuk aksi tulis.
 
 Perilaku UI:
 
+- Wajib memakai shared `components/ui`: `PageHeader`, `DataList`, `DataTable`, `Button`, `Input`, `Dialog`, `Badge`, `EmptyState`, `Pagination`.
+- Search/filter daftar endpoint di `PageHeader`; filter/search riwayat delivery di slot `header` `Dialog`, bukan di body list.
 - Daftar menampilkan URL, event, status, delivery terakhir, success rate.
 - Secret hanya tampil sekali saat create/rotate, dengan tombol salin.
 - Aksi test mengirim `webhook.test` dan menampilkan hasil.

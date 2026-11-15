@@ -69,6 +69,7 @@ Envelope, header, dan langkah verifikasi mengikuti [TRD §2.7](../TRD.md). Rotas
 
 ## Kebutuhan UI
 
+- Wajib memakai shared `components/ui`: `PageHeader`, `DataList`/`ResponsiveDataList`, `DataTable`, `Button`, `Input`, `Dialog`, `Badge`, `EmptyState`, `Pagination`. Search/filter daftar endpoint di `PageHeader`; riwayat delivery di dialog memakai `Dialog` header untuk filter/search, bukan body list.
 - Daftar endpoint: URL, event berlangganan, status, last delivery, success rate.
 - Aksi: buat, ubah, hapus, test, rotasi secret, lihat delivery history, redeliver.
 

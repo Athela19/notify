@@ -1,12 +1,25 @@
 import type { HTMLAttributes } from 'react'
 import { cn } from '../../lib/cn.ts'
 
-type Props = HTMLAttributes<HTMLDivElement>
+type Props = HTMLAttributes<HTMLDivElement> & {
+  padding?: 'none' | 'sm' | 'md' | 'lg'
+}
 
-export default function Card({ className, children, ...rest }: Props) {
+const paddings = {
+  none: '',
+  sm: 'p-4',
+  md: 'p-5',
+  lg: 'p-6',
+}
+
+export default function Card({ className, padding = 'md', children, ...rest }: Props) {
   return (
     <div
-      className={cn('rounded-lg border border-neutral-200 bg-white p-5 shadow-card', className)}
+      className={cn(
+        'rounded-lg border border-neutral-200 bg-white shadow-card',
+        paddings[padding],
+        className,
+      )}
       {...rest}
     >
       {children}

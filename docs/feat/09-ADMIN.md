@@ -35,6 +35,12 @@ Menjeda device terindikasi abuse dan mengirim notifikasi ke tenant.
 
 > Admin tidak boleh membaca isi pesan tenant secara default. Akses investigasi dibatasi, dicatat di audit log, dan dicantumkan di Terms of Service.
 
+## Kebutuhan UI
+
+- Wajib memakai shared `components/ui`: `PageHeader`, `DataList`/`ResponsiveDataList`, `DataTable`, `Button`, `Input`, `Dialog`, `Badge`, `EmptyState`, `Pagination`.
+- Search/filter daftar tenant/device/audit di `PageHeader`, bukan di dalam card/body data list.
+- Aksi destruktif memakai `Dialog` dan `Button` shared.
+
 ## Kontrak API
 
 | Method | Endpoint | Deskripsi |

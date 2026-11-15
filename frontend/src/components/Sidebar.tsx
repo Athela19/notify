@@ -1,4 +1,5 @@
 import {
+  History,
   KeyRound,
   LayoutDashboard,
   Megaphone,
@@ -11,6 +12,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '../lib/cn.ts'
+import IconButton from './ui/IconButton.tsx'
 import Logo from './Logo.tsx'
 
 type NavItem = {
@@ -26,7 +28,8 @@ const sections: { label: string; items: NavItem[] }[] = [
     items: [
       { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
       { to: '/devices', label: 'Devices', icon: Smartphone },
-      { to: '/messages', label: 'Messages', icon: MessageSquare },
+      { to: '/messages', label: 'Percakapan', icon: MessageSquare, end: true },
+      { to: '/messages/history', label: 'Riwayat', icon: History },
       { to: '/broadcast', label: 'Broadcast', icon: Megaphone },
     ],
   },
@@ -65,14 +68,15 @@ export default function Sidebar({ onNavigate, onClose, className }: Props) {
       <div className="relative flex h-[76px] shrink-0 items-center justify-center px-4">
         <Logo variant="dark" className="justify-center" />
         {onClose && (
-          <button
-            type="button"
+          <IconButton
+            label="Tutup navigasi"
+            variant="unstyled"
+            size="md"
             onClick={onClose}
-            aria-label="Tutup navigasi"
-            className="absolute right-3 inline-flex h-10 w-10 items-center justify-center rounded-nav text-white/70 hover:bg-sidebar-hover hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 md:hidden"
+            className="absolute right-3 text-white/70 hover:bg-sidebar-hover hover:text-white focus-visible:ring-brand-400 md:hidden"
           >
             <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          </IconButton>
         )}
       </div>
 

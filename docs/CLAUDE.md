@@ -22,6 +22,7 @@ Wajib dibaca sebelum menulis atau mengubah kode.
 6. **Perhatikan keamanan dan kecepatan.** Validasi input, parameterized query, otorisasi tenant di setiap query, tidak ada secret di log/kode, dan hindari query N+1 di jalur panas.
 7. **Jangan berasumsi.** Jika requirement, kontrak API, atau skema ambigu, tanyakan dulu sebelum implementasi.
 8. **Semua respons untuk pengguna berbahasa Indonesia, ramah, dan aman.** Pesan sukses maupun gagal yang ditampilkan ke pengguna wajib memakai Bahasa Indonesia yang singkat, jelas, dan actionable. Jangan bocorkan error internal, stack trace, hostname, kredensial, atau detail SMTP/DB ke client. Kegagalan server/operasional dibalas dengan pesan generik seperti `Ada gangguan server, silakan hubungi admin.`; penyebab lengkapnya wajib dicatat di log terstruktur (request ID, path, operasi, error). Error 4xx tetap spesifik dan actionable. Log tidak boleh memuat password, token, OTP, secret, atau isi pesan.
+9. **Gunakan komponen shared `frontend/src/components/ui`.** Jangan membuat button, input, select, textarea, search, filter, title, menu, dialog, empty state, data list, table, atau pagination manual di page/komponen fitur. Search/filter halaman diletakkan di `PageHeader` atau `ListToolbar variant="header"` di atas data list, bukan di dalam card/body data list. Detail ada di [DESIGN §6.0](./DESIGN.md).
 
 ## Batasan Teknis
 

@@ -2,8 +2,9 @@ import { Eye, EyeOff } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { cn } from '../../lib/cn.ts'
+import IconButton from './IconButton.tsx'
 
-type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
+export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   label: string
   error?: string
   hint?: string
@@ -27,7 +28,7 @@ export default function Input({
   leading,
   type,
   ...rest
-}: Props) {
+}: InputProps) {
   const autoId = useId()
   const inputId = id ?? autoId
   const messageId = `${inputId}-message`
@@ -70,10 +71,11 @@ export default function Input({
           {...rest}
         />
         {revealable && (
-          <button
-            type="button"
+          <IconButton
+            label={visible ? 'Sembunyikan password' : 'Tampilkan password'}
+            variant="unstyled"
+            size="none"
             onClick={() => setVisible((value) => !value)}
-            aria-label={visible ? 'Sembunyikan password' : 'Tampilkan password'}
             aria-pressed={visible}
             className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-neutral-400 transition duration-hover hover:text-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
@@ -82,7 +84,7 @@ export default function Input({
             ) : (
               <Eye className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
             )}
-          </button>
+          </IconButton>
         )}
       </div>
       {message && (

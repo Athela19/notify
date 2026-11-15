@@ -1,5 +1,6 @@
 import Badge from '../ui/Badge.tsx'
 import Button from '../ui/Button.tsx'
+import DataTable from '../ui/DataTable.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import { formatDateTime } from '../../lib/format.ts'
 import type { Broadcast, BroadcastRecipient, BroadcastStatus, RecipientStatus } from '../../types/broadcast.ts'
@@ -100,33 +101,33 @@ export default function BroadcastDetailDialog({
         )}
 
         <div className="max-h-64 overflow-y-auto rounded-md border border-neutral-200 [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
-          <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 bg-neutral-50 text-[12px] text-neutral-500">
-              <tr>
-                <th className="px-3 py-2 font-medium">Nomor</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 font-medium">Keterangan</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recipients.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="px-3 py-6 text-center text-neutral-500">
-                    Belum ada penerima
-                  </td>
-                </tr>
-              )}
-              {recipients.map((r) => (
-                <tr key={r.id} className="border-t border-neutral-100">
-                  <td className="px-3 py-2 font-mono text-[13px]">{r.phone_number}</td>
-                  <td className="px-3 py-2">
-                    <Badge tone={tone(r.status)}>{recipientLabel[r.status]}</Badge>
-                  </td>
-                  <td className="px-3 py-2 text-[13px] text-neutral-500">{r.failure_reason ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            rows={recipients}
+            rowKey={(recipient) => recipient.id}
+            empty="Belum ada penerima"
+            columns={[
+              {
+                key: 'phone',
+                header: 'Nomor',
+                cell: (recipient) => (
+                  <span className="font-mono text-[13px]">{recipient.phone_number}</span>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                cell: (recipient) => (
+                  <Badge tone={tone(recipient.status)}>{recipientLabel[recipient.status]}</Badge>
+                ),
+              },
+              {
+                key: 'reason',
+                header: 'Keterangan',
+                className: 'text-[13px] text-neutral-500',
+                cell: (recipient) => recipient.failure_reason ?? '—',
+              },
+            ]}
+          />
         </div>
 
         <div className="flex justify-end gap-2">

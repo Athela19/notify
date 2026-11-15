@@ -1,6 +1,7 @@
 import { Bell, Menu } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { cn } from '../lib/cn.ts'
+import IconButton from './ui/IconButton.tsx'
 import UserMenu from './UserMenu.tsx'
 
 type Props = {
@@ -39,31 +40,23 @@ export default function Header({ name, role, onOpenNav, onLogout }: Props) {
 
   return (
     <header className="sticky top-0 z-20 flex h-header items-center gap-3 border-b border-neutral-200 bg-white px-4 sm:px-6 lg:px-8">
-      <button
-        type="button"
-        onClick={onOpenNav}
-        aria-label="Buka navigasi"
-        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:hidden"
-      >
+      <IconButton label="Buka navigasi" variant="ghost" size="md" onClick={onOpenNav} className="md:hidden">
         <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-      </button>
+      </IconButton>
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <div ref={notifRef} className={cn('relative', notifOpen && 'z-50')}>
-          <button
-            type="button"
+          <IconButton
+            label="Notifikasi"
+            variant="ghost"
+            size="md"
             aria-haspopup="menu"
             aria-expanded={notifOpen}
             aria-controls={notifId}
-            aria-label="Notifikasi"
             onClick={() => setNotifOpen((value) => !value)}
-            className={cn(
-              'inline-flex h-10 w-10 items-center justify-center rounded-md text-neutral-500 transition duration-hover',
-              'hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
-              notifOpen && 'bg-neutral-100 text-neutral-700',
-            )}
+            className={cn(notifOpen && 'bg-neutral-100 text-neutral-700')}
           >
             <Bell className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          </IconButton>
 
           {notifOpen && (
             <div

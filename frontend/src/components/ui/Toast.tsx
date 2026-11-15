@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { cn } from '../../lib/cn.ts'
+import IconButton from './IconButton.tsx'
 
 export type ToastTone = 'success' | 'error' | 'info' | 'warning'
 
@@ -103,14 +104,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <p className="mt-0.5 text-[12px] leading-5 text-neutral-500">{item.message}</p>
                 ) : null}
               </div>
-              <button
-                type="button"
-                aria-label="Tutup notifikasi"
+              <IconButton
+                label="Tutup notifikasi"
+                variant="ghost"
+                size="none"
                 onClick={() => dismiss(item.id)}
-                className="rounded p-0.5 text-neutral-400 transition duration-hover hover:bg-neutral-100 hover:text-neutral-700"
+                className="rounded p-0.5 text-neutral-400 hover:text-neutral-700"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
+              </IconButton>
             </div>
           )
         })}

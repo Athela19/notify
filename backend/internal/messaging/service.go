@@ -226,6 +226,13 @@ func (s *Service) List(ctx context.Context, user auth.User, tenantID string, f L
 	return msgs, CursorMeta{NextCursor: next, Limit: limit}, nil
 }
 
+func (s *Service) ListPage(ctx context.Context, user auth.User, tenantID string, f ListFilter) ([]Message, PageMeta, error) {
+	if err := requireVerified(user); err != nil {
+		return nil, PageMeta{}, err
+	}
+	return s.repo.ListMessagesPage(ctx, tenantID, f)
+}
+
 func (s *Service) Get(ctx context.Context, user auth.User, tenantID, id string) (Message, []StatusEvent, error) {
 	if err := requireVerified(user); err != nil {
 		return Message{}, nil, err
@@ -322,6 +329,13 @@ func (s *Service) ListConversations(ctx context.Context, user auth.User, tenantI
 		limit = 50
 	}
 	return items, CursorMeta{NextCursor: next, Limit: limit}, nil
+}
+
+func (s *Service) ListConversationsPage(ctx context.Context, user auth.User, tenantID, deviceID, q string, page, perPage int) ([]Conversation, PageMeta, error) {
+	if err := requireVerified(user); err != nil {
+		return nil, PageMeta{}, err
+	}
+	return s.repo.ListConversationsPage(ctx, tenantID, deviceID, q, page, perPage)
 }
 
 func (s *Service) ConvMessages(ctx context.Context, user auth.User, tenantID, convID, cursor string, limit int) ([]Message, CursorMeta, error) {

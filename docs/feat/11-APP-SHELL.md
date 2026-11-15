@@ -17,8 +17,9 @@ Menyelaraskan shell aplikasi (sidebar, header, token, komponen `ui/*`) dengan [D
 - Sidebar navy `#14233F` (240px), item 42px, active primary blue.
 - Header 72px: **notifikasi placeholder** + `UserMenu` (tanpa search global di header).
 - Layout content bg `#F7F8FA`; max content 1600px.
-- Primitive `Button`, `Badge`, `Card`, `Input`, `Select` (custom listbox), `Dialog` di-align token.
+- Primitive shared di `components/ui`: `PageHeader`, `PageTitle`, `SectionHeader`, `SearchInput`, `FilterSelect`, `SearchFilterBar`, `ListToolbar`, `Button`, `ButtonLink`, `IconButton`, `MenuItem`, `ListRow`, `ListRowButton`, `Pressable`, `DataList`, `ResponsiveDataList`, `DataTable`, `EmptyState`, `Input`, `Select`, `Textarea`, `FileInput`, `Card`, `Dialog`, `Toast`, `Badge`, `Pagination`, `Skeleton`.
 - Shell `h-full`: main mengisi sisa viewport setelah header; Devices datagrid `flex-1` + skeleton/empty + pagination footer.
+- **Aturan wajib:** semua halaman/dialog memakai komponen shared di atas. Search/filter halaman berada di `PageHeader` atau `ListToolbar variant="header"`; tidak boleh di dalam card/body data list. Dialog dengan list memakai slot `header` untuk search/filter. Detail di [DESIGN §6.0](../DESIGN.md).
 
 ## Backlog — belum dibuat
 
@@ -33,13 +34,13 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 ### Feedback & loading (DESIGN §9)
 
 - [x] **Toast system** — `ToastProvider` + `useToast`; sukses Devices memakai toast (error tetap dialog).
-- [x] **Skeleton datagrid Devices** — skeleton baris dalam tinggi tetap (lihat [03-DEVICE](./03-DEVICE.md)).
+- [x] **Skeleton datagrid Devices** — memakai `DataListSkeleton` bersama dengan Broadcast (baris tabel di desktop, kartu di mobile; lihat [03-DEVICE](./03-DEVICE.md)).
 - [x] **Skeleton loaders halaman lain** — Overview KPI, Messages, Broadcast, Settings.
 
 ### Restyle halaman lain ke DESIGN
 
 - [x] Overview — KPI, grafik periode, aktivitas, kuota (data API)
-- [x] Messages — toolbar `Input`/`Select`/`Button`; modal pilih nomor terpisah dari modal tulis pesan
+- [x] Messages — toolbar `Input`/`Select`/`Button`; search/filter di `PageHeader`; modal pilih nomor menaruh device/search di slot `header` `Dialog`, terpisah dari data list
 - [x] Broadcast — datagrid seperti Devices; wizard tambah 3 step (Penerima → Konten → Konfirmasi)
 - [x] Tenant realtime WS (`/api/v1/realtime/ws`) untuk Devices + Broadcast; polling jadi fallback
 - [x] Settings — skeleton loading + Card/Input token

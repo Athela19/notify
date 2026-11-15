@@ -163,6 +163,7 @@ Error pemakaian key: `401 UNAUTHORIZED`, `403 FORBIDDEN` (scope), `429 RATE_LIMI
 
 Perilaku UI:
 
+- Wajib memakai shared `components/ui`: `PageHeader`, `DataList`, `Button`, `Input`, `Dialog`, `Badge`, `EmptyState`, `Pagination`. Search/filter di `PageHeader`, bukan di body list.
 - Tabel: nama, prefix masked, scope, dibuat, terakhir dipakai, kedaluwarsa, status.
 - Setelah create, tampilkan secret di dialog terpisah dengan tombol **Salin** dan peringatan "Key tidak dapat ditampilkan lagi".
 - Cabut memakai konfirmasi dan menjelaskan dampaknya.

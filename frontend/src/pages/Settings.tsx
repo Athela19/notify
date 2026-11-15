@@ -7,6 +7,8 @@ import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
 import Input from '../components/ui/Input.tsx'
+import PageHeader from '../components/ui/PageHeader.tsx'
+import SectionHeader from '../components/ui/SectionHeader.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
 import { authKeys, useMe } from '../hooks/useMe.ts'
 import { errorMessage, fieldErrors } from '../lib/errors.ts'
@@ -19,16 +21,14 @@ export default function Settings() {
   if (isLoading && !data) {
     return (
       <section className="max-w-3xl space-y-6">
-        <header>
-          <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Settings</h1>
-        </header>
-        <Card className="space-y-4 p-6">
+        <PageHeader title="Settings" />
+        <Card padding="lg" className="space-y-4">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-4 w-64" />
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
         </Card>
-        <Card className="space-y-4 p-6">
+        <Card padding="lg" className="space-y-4">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-10 w-full" />
         </Card>
@@ -42,9 +42,7 @@ export default function Settings() {
 
   return (
     <section className="max-w-3xl space-y-6">
-      <header>
-        <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Settings</h1>
-      </header>
+      <PageHeader title="Settings" />
 
       <ProfileSection user={data.user} />
       <EmailSection user={data.user} />
@@ -57,15 +55,6 @@ export default function Settings() {
 function useRefreshUser() {
   const queryClient = useQueryClient()
   return () => queryClient.invalidateQueries({ queryKey: authKeys.me })
-}
-
-function SectionHeader({ title, description }: { title: string; description: string }) {
-  return (
-    <div className="mb-5 space-y-1">
-      <h2 className="text-[18px] font-semibold leading-[26px] text-neutral-900">{title}</h2>
-      <p className="text-[13px] leading-5 text-neutral-500">{description}</p>
-    </div>
-  )
 }
 
 function ProfileSection({ user }: { user: User }) {
@@ -89,7 +78,11 @@ function ProfileSection({ user }: { user: User }) {
 
   return (
     <Card>
-      <SectionHeader title="Profil" description="Nama ini tampil pada dashboard dan email notifikasi." />
+      <SectionHeader
+        title="Profil"
+        description="Nama ini tampil pada dashboard dan email notifikasi."
+        className="mb-5"
+      />
       <form onSubmit={submit} className="space-y-4" noValidate>
         {save.isSuccess && <Alert tone="success">{save.data.message}</Alert>}
         {save.isError && !Object.keys(fields).length && (
@@ -145,6 +138,7 @@ function EmailSection({ user }: { user: User }) {
       <SectionHeader
         title="Email"
         description="Email baru baru aktif setelah kode verifikasi dikonfirmasi."
+        className="mb-5"
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2.5">
@@ -241,6 +235,7 @@ function PasswordSection() {
       <SectionHeader
         title="Password"
         description="Setelah password diubah, semua sesi lain otomatis dikeluarkan."
+        className="mb-5"
       />
       <form onSubmit={submit} className="space-y-4" noValidate>
         {change.isSuccess && <Alert tone="success">{change.data.message}</Alert>}
@@ -302,7 +297,11 @@ function PasswordSection() {
 function WorkspaceSection({ data }: { data: SessionData }) {
   return (
     <Card>
-      <SectionHeader title="Workspace" description="Informasi tenant tempat akun Anda terdaftar." />
+      <SectionHeader
+        title="Workspace"
+        description="Informasi tenant tempat akun Anda terdaftar."
+        className="mb-5"
+      />
       <dl className="grid gap-4 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-[13px] text-neutral-500">Nama</dt>

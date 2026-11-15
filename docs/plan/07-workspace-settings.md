@@ -129,7 +129,8 @@ File yang diubah:
 
 Perilaku UI:
 
-- Timezone memakai select berisi: `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, `Asia/Singapore`, `UTC`.
+- Wajib memakai shared `components/ui`: `PageHeader`, `SectionHeader`, `Input`, `Select`, `Button`, `Card`, `DataList`, `Badge`, `EmptyState`.
+- Timezone memakai `Select` shared berisi: `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, `Asia/Singapore`, `UTC`.
 - Setelah simpan, tampilkan alert sukses dan perbarui cache `useMe`.
 - Kartu sesi menampilkan perangkat (dari `user_agent`), IP, terakhir dipakai, dan badge "Sesi ini".
 - Cabut sesi memakai dialog konfirmasi; bila sesi aktif dicabut, arahkan ke `/login`.

@@ -102,6 +102,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	items, meta, err := h.svc.List(r.Context(), user, tenant.ID, ListFilter{
 		DeviceID: strings.TrimSpace(q.Get("device_id")),
 		Status:   strings.TrimSpace(q.Get("status")),
+		Q:        strings.TrimSpace(q.Get("q")),
 		Page:     queryInt(q.Get("page"), 1),
 		PerPage:  queryInt(q.Get("per_page"), 10),
 	})

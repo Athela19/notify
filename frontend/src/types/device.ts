@@ -1,3 +1,5 @@
+import type { PageMeta } from './pagination.ts'
+
 export type DeviceStatus =
   | 'pending'
   | 'connecting'
@@ -29,12 +31,7 @@ export type DeviceListParams = {
   per_page?: number
 }
 
-export type DeviceListMeta = {
-  page: number
-  per_page: number
-  total: number
-  total_pages: number
-}
+export type DeviceListMeta = PageMeta
 
 export type DeviceListResponse = {
   devices: Device[]

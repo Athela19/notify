@@ -1,24 +1,31 @@
-import { Loader2, MessageSquare, Paperclip, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, Loader2, MessageSquare, Paperclip, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import ComposeMessageDialog from '../components/messages/ComposeMessageDialog.tsx'
+import { useLocation, useNavigate } from 'react-router-dom'
 import MediaPreview from '../components/messages/MediaPreview.tsx'
 import MessageDetailDialog from '../components/messages/MessageDetailDialog.tsx'
-import MessageHistory from '../components/messages/MessageHistory.tsx'
-import SelectRecipientDialog, {
-  type NewRecipient,
-} from '../components/messages/SelectRecipientDialog.tsx'
+import NewMessageButton from '../components/messages/NewMessageButton.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
+import DataList from '../components/ui/DataList.tsx'
+import EmptyState from '../components/ui/EmptyState.tsx'
 import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
+import FileInput from '../components/ui/FileInput.tsx'
+import FilterSelect from '../components/ui/FilterSelect.tsx'
+import IconButton from '../components/ui/IconButton.tsx'
 import Input from '../components/ui/Input.tsx'
-import Select from '../components/ui/Select.tsx'
+import ListRowButton from '../components/ui/ListRowButton.tsx'
+import PageHeader from '../components/ui/PageHeader.tsx'
+import Pagination from '../components/ui/Pagination.tsx'
+import Pressable from '../components/ui/Pressable.tsx'
+import SearchFilterBar from '../components/ui/SearchFilterBar.tsx'
+import SearchInput from '../components/ui/SearchInput.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
 import { useDevices } from '../hooks/useDevices.ts'
 import {
   useConvMessages,
-  useConversations,
+  useConversationsPage,
   useMarkRead,
   useReply,
 } from '../hooks/useMessages.ts'
@@ -26,47 +33,93 @@ import { cn } from '../lib/cn.ts'
 import { errorMessage } from '../lib/errors.ts'
 import { formatDateTime } from '../lib/format.ts'
 import { isMediaMessage, messagePreview, statusLabel } from '../lib/messageStatus.ts'
+import type { Conversation } from '../types/message.ts'
 
 const maxMediaBytes = 16 * 1024 * 1024
+const CONVERSATIONS_PER_PAGE = 20
+
+type ChatLocationState = {
+  conversationId?: string
+  deviceId?: string
+}
 
 export default function Messages() {
-  const [tab, setTab] = useState<'chats' | 'history'>('chats')
+  const location = useLocation()
+  const navigate = useNavigate()
   const [deviceId, setDeviceId] = useState('')
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
+  const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<string | null>(null)
+  const [selectedSnapshot, setSelectedSnapshot] = useState<Conversation | null>(null)
   const [detailId, setDetailId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [pickOpen, setPickOpen] = useState(false)
-  const [composeRecipient, setComposeRecipient] = useState<NewRecipient | null>(null)
   const [feedback, setFeedback] = useState<{ title: string; message: string; tone: 'success' | 'error' } | null>(
     null,
   )
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setQ(qInput.trim()), 250)
+    const timer = window.setTimeout(() => {
+      setQ(qInput.trim())
+      setPage(1)
+    }, 250)
     return () => window.clearTimeout(timer)
   }, [qInput])
 
+  useEffect(() => {
+    const state = location.state as ChatLocationState | null
+    if (!state?.conversationId) {
+      return
+    }
+    if (state.deviceId) {
+      setDeviceId(state.deviceId)
+    }
+    setQInput('')
+    setQ('')
+    setPage(1)
+    setSelected(state.conversationId)
+    setSelectedSnapshot(null)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.pathname, location.state, navigate])
+
   const devices = useDevices({ per_page: 50, page: 1 })
-  const convs = useConversations({
+  const convs = useConversationsPage({
     device_id: deviceId || undefined,
     q: q || undefined,
-    limit: 40,
+    page,
+    per_page: CONVERSATIONS_PER_PAGE,
   })
   const thread = useConvMessages(selected)
   const reply = useReply()
   const markRead = useMarkRead()
 
-  const conversations = convs.data?.data.conversations ?? []
-  const active = conversations.find((c) => c.id === selected) ?? null
+  const conversations = useMemo(() => convs.data?.data.conversations ?? [], [convs.data])
+  const meta = convs.data?.meta
+  const active = useMemo(() => {
+    if (!selected) {
+      return null
+    }
+    return conversations.find((c) => c.id === selected) ?? selectedSnapshot
+  }, [conversations, selected, selectedSnapshot])
   const connected = active?.device_status === 'connected'
   const filePreview = useMemo(
     () => (file && file.type.startsWith('image/') ? URL.createObjectURL(file) : null),
     [file],
   )
+
+  useEffect(() => {
+    if (!selected) {
+      setSelectedSnapshot(null)
+      return
+    }
+    const row = conversations.find((c) => c.id === selected)
+    if (row) {
+      setSelectedSnapshot(row)
+    }
+  }, [conversations, selected])
+
   useEffect(
     () => () => {
       if (filePreview) {
@@ -131,125 +184,78 @@ export default function Messages() {
     setFile(picked)
   }
 
-  if (devices.isLoading) {
-    return (
-      <section className="flex h-[calc(100vh-7rem)] flex-col gap-6">
-        <h1 className="text-[28px] font-bold leading-9 text-neutral-900">Messages</h1>
-        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <Card className="space-y-3 p-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="flex gap-3">
-                <Skeleton className="h-10 w-10 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-3.5 w-2/3" />
-                  <Skeleton className="h-3 w-full" />
-                </div>
-              </div>
-            ))}
-          </Card>
-          <Card className="flex flex-col gap-3 p-4">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-full min-h-[240px] w-full flex-1" />
-            <Skeleton className="h-10 w-full" />
-          </Card>
-        </div>
-      </section>
-    )
+  const openConversation = (conversation: Conversation) => {
+    setDeviceId(conversation.device_id)
+    setQInput('')
+    setQ('')
+    setPage(1)
+    setSelected(conversation.id)
+    setSelectedSnapshot(conversation)
+  }
+
+  const openSentConversation = (conversationId: string, nextDeviceId: string) => {
+    setDeviceId(nextDeviceId)
+    setQInput('')
+    setQ('')
+    setPage(1)
+    setSelected(conversationId)
+    setSelectedSnapshot(null)
   }
 
   return (
     <section className="flex h-[calc(100vh-7rem)] flex-col gap-4">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-4">
-          <h1 className="shrink-0 text-[28px] font-bold leading-9 text-neutral-900">Messages</h1>
-          <div
-            role="tablist"
-            aria-label="Tampilan pesan"
-            className="inline-flex rounded-md border border-neutral-200 bg-white p-0.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'chats'}
-              onClick={() => setTab('chats')}
-              className={cn(
-                'rounded px-3 py-1.5 text-[13px] font-medium transition duration-hover',
-                tab === 'chats'
-                  ? 'bg-brand-500 text-white'
-                  : 'text-neutral-600 hover:bg-neutral-100',
-              )}
-            >
-              Percakapan
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'history'}
-              onClick={() => setTab('history')}
-              className={cn(
-                'rounded px-3 py-1.5 text-[13px] font-medium transition duration-hover',
-                tab === 'history'
-                  ? 'bg-brand-500 text-white'
-                  : 'text-neutral-600 hover:bg-neutral-100',
-              )}
-            >
-              Riwayat
-            </button>
-          </div>
-        </div>
-
-        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center lg:max-w-3xl lg:justify-end">
-          {tab === 'chats' && (
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <div className="min-w-0 flex-1 self-center">
-                <Input
-                  label="Cari percakapan"
-                  hideLabel
-                  type="search"
-                  value={qInput}
-                  onChange={(event) => setQInput(event.target.value)}
-                  placeholder="Cari nomor atau nama…"
-                  leading={<Search className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
-                />
-              </div>
-              <div className="w-full shrink-0 self-center sm:w-48">
-                <Select
-                  label="Filter device"
-                  hideLabel
-                  value={deviceId}
-                  onValueChange={(next) => {
-                    setDeviceId(next)
-                    setSelected(null)
-                  }}
-                  options={[
-                    { value: '', label: 'Semua device' },
-                    ...(devices.data?.devices ?? []).map((device) => ({
-                      value: device.id,
-                      label: device.name,
-                    })),
-                  ]}
-                />
-              </div>
-            </div>
-          )}
-          <Button
-            onClick={() => {
-              setComposeRecipient(null)
-              setPickOpen(true)
-            }}
+      <PageHeader
+        title="Percakapan"
+        className="gap-4"
+        toolbar={
+          <SearchFilterBar
+            search={
+              <SearchInput
+                label="Cari percakapan"
+                value={qInput}
+                onChange={(event) => setQInput(event.target.value)}
+                placeholder="Cari nomor atau nama…"
+              />
+            }
+            filters={
+              <FilterSelect
+                label="Filter device"
+                className="w-full sm:w-48"
+                value={deviceId}
+                onValueChange={(next) => {
+                  setDeviceId(next)
+                  setSelected(null)
+                  setSelectedSnapshot(null)
+                  setPage(1)
+                }}
+                options={[
+                  { value: '', label: 'Semua device' },
+                  ...(devices.data?.devices ?? []).map((device) => ({
+                    value: device.id,
+                    label: device.name,
+                  })),
+                ]}
+              />
+            }
+          />
+        }
+        actions={
+          <NewMessageButton
+            devices={devices.data?.devices ?? []}
+            initialDeviceId={deviceId}
+            onOpenChat={openConversation}
+            onSent={openSentConversation}
+            onError={(message) =>
+              setFeedback({ title: 'Gagal mengirim', message, tone: 'error' })
+            }
             className="h-10 shrink-0 self-center"
-          >
-            <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            Pesan baru
-          </Button>
-        </div>
-      </header>
+          />
+        }
+      />
 
-      {tab === 'history' ? (
-        <MessageHistory devices={devices.data?.devices ?? []} onOpenMessage={setDetailId} />
-      ) : convs.isLoading ? (
-        <div className="grid min-h-0 flex-1 gap-0 overflow-hidden rounded-lg border border-neutral-200 bg-white lg:grid-cols-[320px_minmax(0,1fr)]">
-          <div className="space-y-3 border-r border-neutral-200 p-4">
+      {devices.isLoading || convs.isLoading ? (
+        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <Card padding="sm" className="space-y-3 overflow-hidden">
             {Array.from({ length: 8 }).map((_, i) => (
               <div key={i} className="flex gap-3">
                 <Skeleton className="h-10 w-10 rounded-full" />
@@ -259,73 +265,95 @@ export default function Messages() {
                 </div>
               </div>
             ))}
-          </div>
-          <div className="hidden flex-col gap-3 p-4 lg:flex">
+          </Card>
+          <Card padding="sm" className="hidden min-h-0 flex-col gap-3 lg:flex">
             <Skeleton className="h-5 w-40" />
-            <Skeleton className="min-h-[200px] flex-1 w-full" />
+            <Skeleton className="min-h-[200px] w-full flex-1" />
             <Skeleton className="h-10 w-full" />
-          </div>
+          </Card>
         </div>
       ) : (
-        <div className="flex min-h-0 flex-1 overflow-hidden rounded-lg border border-neutral-200 bg-white">
-          <aside className="flex w-full max-w-sm flex-col border-r border-neutral-200">
-            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
-              {conversations.length === 0 && (
-                <div className="p-8 text-center">
-                  <MessageSquare
-                    className="mx-auto h-8 w-8 text-neutral-300"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                  <p className="mt-3 text-sm font-medium text-neutral-700">Belum ada percakapan</p>
-                  <p className="mt-1 text-[13px] text-neutral-500">
-                    Kirim broadcast atau terima pesan masuk untuk memulai chat.
-                  </p>
+        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <DataList
+            className={cn('min-h-0', selected && 'hidden lg:flex')}
+            bodyClassName="[scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]"
+            footer={
+              <Pagination
+                meta={meta}
+                page={page}
+                loading={convs.isFetching}
+                onChange={setPage}
+                label="percakapan"
+                compact
+                className="shrink-0"
+              />
+            }
+            busy={convs.isFetching}
+          >
+            {conversations.length === 0 && (
+              <EmptyState
+                icon={MessageSquare}
+                title="Belum ada percakapan"
+                description="Kirim broadcast atau terima pesan masuk untuk memulai chat."
+                className="p-8"
+              />
+            )}
+            {conversations.map((c) => (
+              <ListRowButton
+                key={c.id}
+                onClick={() => {
+                  setSelected(c.id)
+                  setSelectedSnapshot(c)
+                }}
+                selected={selected === c.id}
+                className="flex-col gap-1 border-b border-neutral-100 px-4 py-3 hover:bg-neutral-50"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-medium text-neutral-900">
+                    {c.contact_name || c.contact_phone || c.contact_jid || 'Kontak'}
+                  </span>
+                  {c.unread_count > 0 && <Badge tone="info">{c.unread_count}</Badge>}
                 </div>
-              )}
-              {conversations.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setSelected(c.id)}
-                  className={cn(
-                    'flex w-full flex-col gap-1 border-b border-neutral-100 px-4 py-3 text-left transition duration-hover hover:bg-neutral-50',
-                    selected === c.id && 'bg-neutral-50',
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium text-neutral-900">
-                      {c.contact_name || c.contact_phone || c.contact_jid || 'Kontak'}
-                    </span>
-                    {c.unread_count > 0 && <Badge tone="info">{c.unread_count}</Badge>}
-                  </div>
-                  <p className="truncate text-[13px] text-neutral-500">{c.preview || '—'}</p>
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-400">
-                    <span className="truncate">{c.device_name}</span>
-                    <span className="shrink-0">
-                      {c.last_message_at ? formatDateTime(c.last_message_at) : ''}
-                    </span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </aside>
+                <p className="truncate text-[13px] text-neutral-500">{c.preview || '—'}</p>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-400">
+                  <span className="truncate">{c.device_name}</span>
+                  <span className="shrink-0">
+                    {c.last_message_at ? formatDateTime(c.last_message_at) : ''}
+                  </span>
+                </div>
+              </ListRowButton>
+            ))}
+          </DataList>
 
-          <section className="flex min-w-0 flex-1 flex-col">
+          <Card
+            padding="none"
+            className={cn(
+              'min-h-0 flex-col overflow-hidden',
+              selected ? 'flex' : 'hidden lg:flex',
+            )}
+          >
             {!selected && (
-              <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-                <MessageSquare className="h-8 w-8 text-neutral-300" strokeWidth={1.5} aria-hidden="true" />
-                <p className="mt-3 text-sm font-medium text-neutral-700">Pilih percakapan</p>
-                <p className="mt-1 text-[13px] text-neutral-500">
-                  Pilih kontak di sebelah kiri untuk melihat pesan.
-                </p>
-              </div>
+              <EmptyState
+                icon={MessageSquare}
+                title="Pilih percakapan"
+                description="Pilih kontak di panel kiri untuk melihat pesan."
+                className="flex-1 p-8"
+              />
             )}
 
             {selected && (
-              <>
-                <header className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3">
-                  <div className="min-w-0">
+              <div className="flex min-h-0 flex-1 flex-col">
+                <header className="flex items-center gap-3 border-b border-neutral-200 px-4 py-3">
+                  <IconButton
+                    label="Kembali ke daftar percakapan"
+                    variant="ghost"
+                    size="sm"
+                    className="shrink-0 lg:hidden"
+                    onClick={() => setSelected(null)}
+                  >
+                    <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  </IconButton>
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-neutral-900">
                       {active?.contact_name || active?.contact_phone || 'Percakapan'}
                     </p>
@@ -347,7 +375,7 @@ export default function Messages() {
                   </div>
                 )}
 
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-white px-4 py-4 [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
                   {thread.isLoading && (
                     <div className="flex h-full min-h-[160px] items-center justify-center">
                       <Loader2 className="h-6 w-6 animate-spin text-brand-500" aria-hidden="true" />
@@ -369,32 +397,20 @@ export default function Messages() {
                   )}
 
                   {!thread.isLoading && messages.length === 0 && (
-                    <Card className="border-dashed p-6 text-center shadow-none">
-                      <p className="text-sm text-neutral-500">Belum ada pesan di percakapan ini.</p>
-                    </Card>
+                    <EmptyState
+                      title="Belum ada pesan di percakapan ini"
+                      description="Kirim pesan pertama dari kolom di bawah."
+                      className="rounded-lg border border-dashed border-neutral-200 bg-white p-6 shadow-none"
+                    />
                   )}
                   {messages.map((m) => {
                     const text = m.content?.text?.trim()
                     return (
-                      <div
+                      <Pressable
                         key={m.id}
-                        role="button"
-                        tabIndex={0}
-                        onClick={(event) => {
-                          const target = event.target as HTMLElement
-                          if (target.closest('audio, video, a, button')) {
-                            return
-                          }
-                          setDetailId(m.id)
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault()
-                            setDetailId(m.id)
-                          }
-                        }}
+                        onPress={() => setDetailId(m.id)}
                         className={cn(
-                          'max-w-[75%] cursor-pointer rounded-md px-3 py-2 text-sm transition duration-hover',
+                          'max-w-[75%] rounded-md px-3 py-2 text-sm',
                           m.direction === 'outbound'
                             ? 'ml-auto bg-brand-500 text-white hover:bg-brand-600'
                             : 'border border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50',
@@ -419,7 +435,7 @@ export default function Messages() {
                         {m.direction === 'outbound' && m.status === 'failed' && m.failure_reason && (
                           <p className="mt-1 text-[11px] text-white/80">{m.failure_reason}</p>
                         )}
-                      </div>
+                      </Pressable>
                     )
                   })}
                 </div>
@@ -437,39 +453,41 @@ export default function Messages() {
                         <Paperclip className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                       )}
                       <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                      <button
-                        type="button"
-                        aria-label="Hapus lampiran"
+                      <IconButton
+                        label="Hapus lampiran"
+                        variant="ghost"
+                        size="none"
                         onClick={() => {
                           setFile(null)
                           if (fileInput.current) {
                             fileInput.current.value = ''
                           }
                         }}
-                        className="rounded p-0.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600"
+                        className="rounded p-0.5 text-neutral-400 hover:text-neutral-600"
                       >
                         <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                      </button>
+                      </IconButton>
                     </div>
                   )}
                   <div className="flex items-center gap-3 p-3">
-                    <input
+                    <FileInput
                       ref={fileInput}
-                      type="file"
-                      className="hidden"
+                      label="Lampiran"
+                      hideLabel
+                      containerClassName="hidden"
                       onChange={onPickFile}
                       accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
                     />
-                    <Button
+                    <IconButton
+                      label="Lampirkan file"
                       variant="ghost"
                       size="sm"
                       className="shrink-0"
-                      aria-label="Lampirkan file"
                       disabled={!connected || reply.isPending}
                       onClick={() => fileInput.current?.click()}
                     >
                       <Paperclip className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                    </Button>
+                    </IconButton>
                     <div className="min-w-0 flex-1">
                       <Input
                         label="Balasan"
@@ -496,52 +514,11 @@ export default function Messages() {
                     </Button>
                   </div>
                 </footer>
-              </>
+              </div>
             )}
-          </section>
+          </Card>
         </div>
       )}
-
-      <SelectRecipientDialog
-        open={pickOpen}
-        devices={devices.data?.devices ?? []}
-        initialDeviceId={deviceId}
-        onClose={() => setPickOpen(false)}
-        onOpenChat={(conversation) => {
-          setDeviceId(conversation.device_id)
-          setQInput('')
-          setQ('')
-          setSelected(conversation.id)
-          setPickOpen(false)
-          setTab('chats')
-        }}
-        onComposeNew={(recipient) => {
-          setPickOpen(false)
-          setComposeRecipient(recipient)
-        }}
-      />
-
-      <ComposeMessageDialog
-        open={!!composeRecipient}
-        devices={devices.data?.devices ?? []}
-        recipient={composeRecipient}
-        onClose={() => setComposeRecipient(null)}
-        onBack={() => {
-          setComposeRecipient(null)
-          setPickOpen(true)
-        }}
-        onSent={(conversationId, nextDeviceId) => {
-          setDeviceId(nextDeviceId)
-          setQInput('')
-          setQ('')
-          setSelected(conversationId)
-          setComposeRecipient(null)
-          setTab('chats')
-        }}
-        onError={(message) =>
-          setFeedback({ title: 'Gagal mengirim', message, tone: 'error' })
-        }
-      />
 
       <MessageDetailDialog messageId={detailId} onClose={() => setDetailId(null)} />
 

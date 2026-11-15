@@ -9,6 +9,7 @@ import {
   conversationsApi,
   messagesApi,
   type ConversationListParams,
+  type ConversationPageParams,
   type MessageListParams,
 } from '../services/messages.ts'
 import type { Conversation, CursorMeta, Message, MessageStatus } from '../types/message.ts'
@@ -177,12 +178,11 @@ function useRealtimePollInterval(fallbackMs: number) {
   return realtimeConnected ? false : fallbackMs
 }
 
-export function useMessageHistory(params: MessageListParams) {
-  return useInfiniteQuery({
-    queryKey: ['messages', params],
-    queryFn: ({ pageParam }) => messagesApi.list({ ...params, cursor: pageParam ?? undefined }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.meta?.next_cursor ?? undefined,
+export function useMessageHistoryPage(params: MessageListParams) {
+  return useQuery({
+    queryKey: ['messages', 'page', params],
+    queryFn: () => messagesApi.listPage(params),
+    placeholderData: (previous) => previous,
   })
 }
 
@@ -223,6 +223,17 @@ export function useConversations(params: ConversationListParams, enabled = true)
     queryKey: ['conversations', params],
     queryFn: () => conversationsApi.list(params),
     enabled,
+    refetchInterval: enabled ? refetchInterval : false,
+  })
+}
+
+export function useConversationsPage(params: ConversationPageParams, enabled = true) {
+  const refetchInterval = useRealtimePollInterval(4000)
+  return useQuery({
+    queryKey: ['conversations', params],
+    queryFn: () => conversationsApi.listPage(params),
+    enabled,
+    placeholderData: (previous) => previous,
     refetchInterval: enabled ? refetchInterval : false,
   })
 }

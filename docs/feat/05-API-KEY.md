@@ -35,6 +35,7 @@ Dashboard menyediakan: Authentication, Request Parameters, Response Format, HTTP
 
 ## Kebutuhan UI
 
+- Wajib memakai shared `components/ui`: `PageHeader`, `DataList`/`ResponsiveDataList`, `Button`, `Input`, `Dialog`, `Badge`, `EmptyState`, `Pagination`. Search/filter daftar key di `PageHeader`, bukan di dalam card list.
 - Daftar key: nama, masked key, tanggal dibuat, terakhir digunakan, status.
 - Pembuatan menampilkan secret sekali dengan tombol salin dan peringatan jelas.
 - Pencabutan memerlukan konfirmasi.

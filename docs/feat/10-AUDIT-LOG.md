@@ -43,6 +43,11 @@ Aturan:
 - [ ] Audit log dapat difilter di halaman admin (P1).
 - [ ] Retensi 12 bulan dijalankan oleh job.
 
+## Kebutuhan UI
+
+- Halaman audit (P1) wajib memakai shared `components/ui`: `PageHeader`, `FilterSelect`, `DataList`/`DataTable`, `Pagination`, `Badge`, `EmptyState`.
+- Filter aksi/resource/actor/rentang tanggal berada di `PageHeader`, bukan di dalam card/body data list.
+
 ## Catatan Implementasi
 
 - Tabel `audit_logs` dibuat di `backend/migrations/0001_auth.sql` dengan indeks `(tenant_id, created_at DESC)` dan `(action, created_at DESC)`.

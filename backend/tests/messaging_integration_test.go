@@ -270,6 +270,79 @@ func TestMessagingMediaHTTPIntegration(t *testing.T) {
 		t.Fatalf("tenant B melihat %d pesan tenant A", len(historyB.Data.Messages))
 	}
 
+	pagedPath := "/api/v1/messages/page?status=queued&direction=outbound&device_id=" + deviceID + "&page=1&per_page=1&q=Lampiran"
+	rec = do(handler, http.MethodGet, pagedPath, nil, "", cookieA, "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history page status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var paged struct {
+		Data struct {
+			Messages []messaging.Message `json:"messages"`
+		} `json:"data"`
+		Meta messaging.PageMeta `json:"meta"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &paged); err != nil {
+		t.Fatal(err)
+	}
+	if paged.Meta.Page != 1 || paged.Meta.PerPage != 1 || paged.Meta.Total == 0 || paged.Meta.TotalPages == 0 {
+		t.Fatalf("meta page tidak valid: %+v", paged.Meta)
+	}
+	if len(paged.Data.Messages) != 1 || paged.Data.Messages[0].ID != msg.ID {
+		t.Fatalf("hasil page tidak sesuai: %+v", paged.Data.Messages)
+	}
+
+	rec = do(handler, http.MethodGet, "/api/v1/messages/page?device_id="+deviceID+"&page=1&per_page=10&q=081234567890", nil, "", cookieA, "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history page phone status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var pagedPhone struct {
+		Data struct {
+			Messages []messaging.Message `json:"messages"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &pagedPhone); err != nil {
+		t.Fatal(err)
+	}
+	if len(pagedPhone.Data.Messages) == 0 {
+		t.Fatal("pencarian nomor format lokal tidak menemukan pesan")
+	}
+
+	rec = do(handler, http.MethodGet, pagedPath, nil, "", cookieB, "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history page tenant B status=%d", rec.Code)
+	}
+	var pagedB struct {
+		Data struct {
+			Messages []messaging.Message `json:"messages"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &pagedB); err != nil {
+		t.Fatal(err)
+	}
+	if len(pagedB.Data.Messages) != 0 {
+		t.Fatalf("tenant B melihat %d pesan tenant A via page", len(pagedB.Data.Messages))
+	}
+
+	rec = do(handler, http.MethodGet, "/api/v1/conversations/page?device_id="+deviceID+"&q=081234567890&page=1&per_page=10", nil, "", cookieA, "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("conversations page status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var convPage struct {
+		Data struct {
+			Conversations []messaging.Conversation `json:"conversations"`
+		} `json:"data"`
+		Meta messaging.PageMeta `json:"meta"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &convPage); err != nil {
+		t.Fatal(err)
+	}
+	if convPage.Meta.Total == 0 || len(convPage.Data.Conversations) == 0 {
+		t.Fatalf("conversations page kosong: %+v", convPage.Meta)
+	}
+	if convPage.Data.Conversations[0].ID != msg.ConversationID {
+		t.Fatalf("conversation page tidak sesuai: %+v", convPage.Data.Conversations[0])
+	}
+
 	rec = do(handler, http.MethodPost, "/api/v1/messages/"+msg.ID+"/resend", nil, "", cookieA, csrfA, origins[0])
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("resend non-failed status=%d body=%s", rec.Code, rec.Body.String())

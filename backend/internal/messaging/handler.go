@@ -98,6 +98,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		ContactID: strings.TrimSpace(q.Get("contact_id")),
 		Direction: strings.TrimSpace(q.Get("direction")),
 		Status:    strings.TrimSpace(q.Get("status")),
+		Search:    strings.TrimSpace(q.Get("q")),
 		Cursor:    strings.TrimSpace(q.Get("cursor")),
 		Limit:     queryInt(q.Get("limit"), 50),
 	}
@@ -112,6 +113,39 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	msgs, meta, err := h.svc.List(r.Context(), user, tenant.ID, f)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"messages": msgs}, meta)
+}
+
+func (h *Handler) listPage(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	f := ListFilter{
+		DeviceID:  strings.TrimSpace(q.Get("device_id")),
+		ContactID: strings.TrimSpace(q.Get("contact_id")),
+		Direction: strings.TrimSpace(q.Get("direction")),
+		Status:    strings.TrimSpace(q.Get("status")),
+		Search:    strings.TrimSpace(q.Get("q")),
+		Page:      queryInt(q.Get("page"), 1),
+		PerPage:   queryInt(q.Get("per_page"), 50),
+	}
+	if v := strings.TrimSpace(q.Get("from")); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			f.From = &t
+		}
+	}
+	if v := strings.TrimSpace(q.Get("to")); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			f.To = &t
+		}
+	}
+	msgs, meta, err := h.svc.ListPage(r.Context(), user, tenant.ID, f)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -157,6 +191,26 @@ func (h *Handler) listConversations(w http.ResponseWriter, r *http.Request) {
 		strings.TrimSpace(q.Get("q")),
 		strings.TrimSpace(q.Get("cursor")),
 		queryInt(q.Get("limit"), 50),
+	)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"conversations": items}, meta)
+}
+
+func (h *Handler) listConversationsPage(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	items, meta, err := h.svc.ListConversationsPage(
+		r.Context(), user, tenant.ID,
+		strings.TrimSpace(q.Get("device_id")),
+		strings.TrimSpace(q.Get("q")),
+		queryInt(q.Get("page"), 1),
+		queryInt(q.Get("per_page"), 50),
 	)
 	if err != nil {
 		h.fail(w, r, err)

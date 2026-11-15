@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import AuthLayout from '../../components/AuthLayout.tsx'
 import Alert from '../../components/ui/Alert.tsx'
 import Button from '../../components/ui/Button.tsx'
+import ButtonLink from '../../components/ui/ButtonLink.tsx'
 import Input from '../../components/ui/Input.tsx'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
 import { authApi } from '../../services/auth.ts'
@@ -38,13 +39,14 @@ export default function ResetPassword() {
       <AuthLayout title="Password diubah">
         <div className="space-y-4">
           <p className="text-sm leading-[22px] text-neutral-500">{reset.data.message}</p>
-          <Link
+          <ButtonLink
             to="/login"
             state={{ notice: reset.data.message }}
-            className="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-500 px-5 text-sm font-semibold text-white transition duration-hover hover:bg-brand-600"
+            size="lg"
+            className="w-full"
           >
             Masuk sekarang
-          </Link>
+          </ButtonLink>
         </div>
       </AuthLayout>
     )

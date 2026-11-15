@@ -131,6 +131,8 @@ Contoh respons:
 
 Perilaku UI:
 
+- Wajib memakai shared `components/ui`: `PageHeader`, `FilterSelect`, `DataList`/`DataTable`, `Pagination`, `Badge`, `EmptyState`.
+- Filter aksi/resource/actor/rentang tanggal di `PageHeader`, bukan di body list.
 - Filter: aksi (select), tipe resource, aktor, rentang tanggal.
 - Tabel: waktu, aktor, aksi, resource, IP.
 - Label aksi dipetakan ke teks Indonesia (mis. `message.send` → "Kirim pesan").

@@ -5,7 +5,9 @@ import type { Conversation } from '../../types/message.ts'
 import type { Device } from '../../types/device.ts'
 import Badge from '../ui/Badge.tsx'
 import Dialog from '../ui/Dialog.tsx'
-import Input from '../ui/Input.tsx'
+import EmptyState from '../ui/EmptyState.tsx'
+import ListRowButton from '../ui/ListRowButton.tsx'
+import SearchInput from '../ui/SearchInput.tsx'
 import Select from '../ui/Select.tsx'
 
 export type NewRecipient = {
@@ -125,41 +127,50 @@ export default function SelectRecipientDialog({
       description="Pilih chat yang sudah ada, atau lanjut dengan nomor baru."
       onClose={onClose}
       className="max-w-lg"
+      header={
+        <div className="space-y-3">
+          <Select
+            label="Device"
+            value={deviceId}
+            onValueChange={setDeviceId}
+            placeholder="Pilih device"
+            hint={
+              deviceId && !deviceReady
+                ? 'Device ini belum terhubung. Chat yang sudah ada tetap bisa dibuka.'
+                : undefined
+            }
+            options={[
+              { value: '', label: 'Semua device' },
+              ...devices.map((device) => ({
+                value: device.id,
+                label: `${device.name}${device.phone_number ? ` · ${device.phone_number}` : ''}`,
+              })),
+            ]}
+          />
+
+          <SearchInput
+            label="Cari atau ketik nomor"
+            hideLabel={false}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Nama atau nomor, contoh 0812…"
+            autoComplete="off"
+          />
+        </div>
+      }
     >
       <div className="space-y-4">
-        <Select
-          label="Device"
-          value={deviceId}
-          onValueChange={setDeviceId}
-          placeholder="Pilih device"
-          hint={
-            deviceId && !deviceReady
-              ? 'Device ini belum terhubung. Chat yang sudah ada tetap bisa dibuka.'
-              : undefined
-          }
-          options={[
-            { value: '', label: 'Semua device' },
-            ...devices.map((device) => ({
-              value: device.id,
-              label: `${device.name}${device.phone_number ? ` · ${device.phone_number}` : ''}`,
-            })),
-          ]}
-        />
-
-        <Input
-          label="Cari atau ketik nomor"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Nama atau nomor, contoh 0812…"
-          autoComplete="off"
-        />
-
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Sudah ada chat</p>
           <div className="max-h-52 space-y-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
             {loading && <p className="px-2 py-3 text-sm text-neutral-500">Memuat nomor…</p>}
             {!loading && withChat.length === 0 && (
-              <p className="px-2 py-3 text-sm text-neutral-500">Tidak ada chat untuk filter ini.</p>
+              <EmptyState
+                icon={MessageSquare}
+                title="Tidak ada chat untuk filter ini"
+                description="Ketik nomor lengkap untuk memulai percakapan baru."
+                className="py-6"
+              />
             )}
             {!loading &&
               withChat.map((conversation) => {
@@ -170,11 +181,10 @@ export default function SelectRecipientDialog({
                   'Kontak'
                 const phoneLabel = conversation.contact_phone || conversation.contact_jid
                 return (
-                  <button
+                  <ListRowButton
                     key={conversation.id}
-                    type="button"
                     onClick={() => onOpenChat(conversation)}
-                    className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition duration-hover hover:bg-neutral-50"
+                    className="items-center gap-3 rounded-md px-2 py-2 hover:bg-neutral-50"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-info-bg text-info">
                       <MessageSquare className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -187,7 +197,7 @@ export default function SelectRecipientDialog({
                       </span>
                     </span>
                     <Badge tone="info">Ada chat</Badge>
-                  </button>
+                  </ListRowButton>
                 )
               })}
           </div>
@@ -196,8 +206,7 @@ export default function SelectRecipientDialog({
         {canStartNew && (
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Nomor baru</p>
-            <button
-              type="button"
+            <ListRowButton
               onClick={() => {
                 if (!deviceId || !deviceReady) {
                   return
@@ -209,7 +218,7 @@ export default function SelectRecipientDialog({
                 })
               }}
               disabled={!deviceId || !deviceReady}
-              className="flex w-full items-center gap-3 rounded-md border border-dashed border-neutral-300 bg-neutral-50 px-2 py-2 text-left transition duration-hover hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-60"
+              className="items-center gap-3 rounded-md border border-dashed border-neutral-300 bg-neutral-50 px-2 py-2 hover:border-neutral-400"
             >
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-warning-bg text-warning">
                 <Phone className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -227,7 +236,7 @@ export default function SelectRecipientDialog({
                 </span>
               </span>
               <Badge tone="warning">Nomor baru</Badge>
-            </button>
+            </ListRowButton>
           </div>
         )}
       </div>

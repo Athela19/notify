@@ -1,8 +1,9 @@
 import { LogOut, Settings } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { cn } from '../lib/cn.ts'
 import { initials } from '../lib/initials.ts'
+import Button from './ui/Button.tsx'
+import MenuItem, { MenuLink } from './ui/MenuItem.tsx'
 
 type Props = {
   name: string
@@ -39,15 +40,16 @@ export default function UserMenu({ name, role, onLogout }: Props) {
 
   return (
     <div ref={root} className={cn('relative', open && 'z-50')}>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="none"
+        justify="start"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          'inline-flex h-10 max-w-[240px] items-center gap-2 rounded-md px-1.5 transition duration-hover',
-          'hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+          'h-10 max-w-[240px] gap-2 rounded-md px-1.5',
           open && 'bg-neutral-100',
         )}
       >
@@ -58,7 +60,7 @@ export default function UserMenu({ name, role, onLogout }: Props) {
           <span className="block truncate text-[13px] font-medium text-neutral-800">{name}</span>
           <span className="block truncate text-xs text-neutral-500">{role}</span>
         </span>
-      </button>
+      </Button>
 
       {open && (
         <div
@@ -66,27 +68,20 @@ export default function UserMenu({ name, role, onLogout }: Props) {
           role="menu"
           className="absolute right-0 z-[60] mt-2 w-52 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-dropdown"
         >
-          <Link
-            role="menuitem"
-            to="/settings"
-            onClick={() => setOpen(false)}
-            className="relative flex h-10 items-center gap-2 px-3 text-sm text-neutral-700 transition duration-hover hover:bg-neutral-50 focus-visible:bg-neutral-50 focus-visible:outline-none"
-          >
+          <MenuLink role="menuitem" to="/settings" onClick={() => setOpen(false)}>
             <Settings className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             Pengaturan profil
-          </Link>
-          <button
+          </MenuLink>
+          <MenuItem
             role="menuitem"
-            type="button"
             onClick={() => {
               setOpen(false)
               onLogout()
             }}
-            className="relative flex h-10 w-full items-center gap-2 px-3 text-sm text-neutral-700 transition duration-hover hover:bg-neutral-50 focus-visible:bg-neutral-50 focus-visible:outline-none"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             Keluar
-          </button>
+          </MenuItem>
         </div>
       )}
     </div>

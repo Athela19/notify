@@ -248,6 +248,30 @@ Rules:
 
 All pages must reuse consistent components rather than introducing independent visual styles.
 
+### 6.0 Shared UI Components (Mandatory)
+
+The source of truth for UI primitives is `frontend/src/components/ui`. Pages, dialogs, and feature components must compose these files instead of creating one-off controls or duplicating Tailwind markup.
+
+| Need | Shared component |
+|---|---|
+| Page title, section title, auth title | `PageHeader`, `PageTitle`, `SectionHeader` |
+| Search, filter, toolbar | `SearchInput`, `FilterSelect`, `SearchFilterBar`, `ListToolbar` |
+| Button, icon button, link button, menu item | `Button`, `IconButton`, `ButtonLink`, `MenuItem` |
+| Clickable row/card/surface | `ListRowButton`, `ListRow`, `Pressable` |
+| Data list, responsive list, table, empty state | `DataList`, `ResponsiveDataList`, `DataTable`, `EmptyState` |
+| Form controls | `Input`, `Select`, `Textarea`, `FileInput` |
+| Container and feedback | `Card`, `Dialog`, `Toast`, `Badge`, `Pagination`, `Skeleton` |
+
+Rules:
+
+- Do not create a new button, input, select, textarea, search field, filter, title, menu, dialog, empty state, data list, table, or pagination markup in a page or feature component when a shared primitive exists.
+- Raw `<button>`, `<input>`, `<select>`, `<textarea>`, and `<table>` elements are only allowed inside `components/ui` primitives.
+- Search and filtering belong in the page header. Use `PageHeader` with `toolbar` or `filters`, or render `ListToolbar variant="header"` immediately below the title/actions.
+- Search and filtering must not be placed inside `DataList`, `DataTable`, the scrollable body of a data list, or the body of a data-list dialog.
+- A dialog that needs search/filter around a list must put those controls in the dialog header slot, separate from the scrollable list body.
+- `DataList` owns loading, empty, row, and footer rendering. Its header is for column labels only, not page filters.
+- Keep the existing responsive pattern: desktop table rows and mobile cards use `ResponsiveDataList`.
+
 ### 6.1 Cards
 
 Cards are the primary containers for dashboard information.
@@ -288,6 +312,8 @@ Do not assign semantic meaning to colors without a clear reason.
 
 ### 6.3 Buttons
 
+Use the shared `Button`, `IconButton`, `ButtonLink`, `MenuItem`, `ListRowButton`, and `Pressable` components. Do not hand-build button styles in pages.
+
 Button variants:
 
 **Primary**
@@ -320,6 +346,8 @@ Every button must have appropriate hover, focus, disabled, and loading states.
 
 ### 6.4 Input Fields
 
+Use the shared `Input`, `SearchInput`, `Select`, `FilterSelect`, `Textarea`, and `FileInput` components. Do not use raw form controls outside `components/ui`.
+
 Specifications:
 - Height: 40px.
 - Background: `#FFFFFF`.
@@ -343,6 +371,8 @@ Labels must be displayed clearly above their respective fields. Do not rely sole
 
 ### 6.5 Tables
 
+Use `DataList` and `ResponsiveDataList` for page lists, and `DataTable` for compact tables inside dialogs or detail panels. Use `EmptyState` for empty results.
+
 Tables should prioritize information readability.
 
 Specifications:
@@ -361,6 +391,8 @@ Features:
 - Row actions.
 - Empty state.
 - Loading state.
+
+Search, filtering, and page actions must live in `PageHeader` or a `ListToolbar variant="header"` above the list, not inside the list card/body. Sorting and row actions may remain in the table header/row.
 
 Avoid excessive vertical borders.
 
@@ -388,6 +420,8 @@ Use badges consistently throughout the application.
 
 ### 6.7 Modal / Dialog
 
+Use the shared `Dialog` component. Do not create a custom overlay or dialog shell.
+
 Specifications:
 - Background: `#FFFFFF`.
 - Radius: 14px.
@@ -401,6 +435,7 @@ Requirements:
 - Explicit close button.
 - Clear primary and secondary actions.
 - Proper keyboard interaction.
+- If the dialog contains a searchable/filterable data list, place the search and filter controls in the `Dialog` header slot, not inside the scrollable list body.
 
 Destructive confirmations must clearly explain the consequence.
 
@@ -425,6 +460,9 @@ Structure:
 - Page title.
 - Optional welcome message.
 - Optional contextual actions.
+- Optional search/filter controls.
+
+Search and filter controls belong in the page header, above the data list. Use `PageHeader` with `toolbar`/`filters` or `SearchFilterBar`/`ListToolbar variant="header"`.
 
 Example:
 
@@ -667,46 +705,57 @@ Suggested CSS variables:
 
 ### 13.1 Component Architecture
 
-Build reusable UI components.
-
-Suggested structure:
+Build reusable UI components. The shared primitives already live in `frontend/src/components/ui`; use them first.
 
 ```text
 src/
 ├── components/
-│   ├── ui/
-│   │   ├── button
-│   │   ├── input
-│   │   ├── card
-│   │   ├── badge
-│   │   ├── dialog
-│   │   ├── dropdown
-│   │   ├── table
-│   │   └── skeleton
-│   │
-│   ├── layout/
-│   │   ├── sidebar
-│   │   ├── header
-│   │   └── main-layout
-│   │
-│   └── dashboard/
-│       ├── stat-card
-│       ├── task-list
-│       └── schedule-timeline
-│
+│   ├── ui/                 # Shared primitives — source of truth
+│   │   ├── PageHeader.tsx
+│   │   ├── PageTitle.tsx
+│   │   ├── SectionHeader.tsx
+│   │   ├── SearchInput.tsx
+│   │   ├── FilterSelect.tsx
+│   │   ├── SearchFilterBar.tsx
+│   │   ├── ListToolbar.tsx
+│   │   ├── Button.tsx
+│   │   ├── ButtonLink.tsx
+│   │   ├── IconButton.tsx
+│   │   ├── MenuItem.tsx
+│   │   ├── ListRow.tsx
+│   │   ├── ListRowButton.tsx
+│   │   ├── Pressable.tsx
+│   │   ├── DataList.tsx
+│   │   ├── ResponsiveDataList.tsx
+│   │   ├── DataTable.tsx
+│   │   ├── EmptyState.tsx
+│   │   ├── Input.tsx
+│   │   ├── Select.tsx
+│   │   ├── Textarea.tsx
+│   │   ├── FileInput.tsx
+│   │   ├── Card.tsx
+│   │   ├── Dialog.tsx
+│   │   ├── Toast.tsx
+│   │   ├── Badge.tsx
+│   │   ├── Pagination.tsx
+│   │   └── Skeleton.tsx
+│   ├── layout/             # Shell: Header, Sidebar, Layout
+│   └── <feature>/          # Feature composition only
 ├── pages/
 ├── hooks/
 ├── lib/
 └── styles/
-    ├── globals.css
-    └── tokens.css
 ```
 
-Adapt the structure to the existing project architecture. Do not restructure an existing codebase solely to match this example.
+Feature components may compose shared primitives, but must not fork their visual styles or recreate native controls. If a new pattern is needed twice, add it to `components/ui` and document it in this section.
 
 ### 13.2 Implementation Rules
 
-- Use reusable components for repeated UI patterns.
+- Use shared `components/ui` primitives for every title, search, filter, button, form control, data list, dialog, menu, empty state, badge, and pagination.
+- Put page search/filter controls in `PageHeader` (`toolbar` or `filters`) or `ListToolbar variant="header"` above the list.
+- Do not put search/filter controls inside `DataList`, `DataTable`, a list card body, or a dialog list body.
+- Use `Dialog` `header` for search/filter controls that belong to a list inside a dialog.
+- Use `ResponsiveDataList` for desktop table + mobile card lists.
 - Centralize design tokens.
 - Keep business logic separate from presentation.
 - Avoid duplicated CSS.
@@ -742,6 +791,8 @@ Before implementing a new page, verify:
 - Use consistent iconography.
 - Design empty, loading, and error states.
 - Make navigation predictable.
+- Compose shared components from `components/ui` before creating anything new.
+- Keep search/filter in the page header, outside the data list card.
 
 ### Don't
 
@@ -754,6 +805,8 @@ Before implementing a new page, verify:
 - Do not use inconsistent typography.
 - Do not introduce unnecessary animations.
 - Do not sacrifice usability for visual appearance.
+- Do not hand-build buttons, inputs, selects, search fields, filters, titles, tables, dialogs, or pagination outside `components/ui`.
+- Do not place search/filter controls inside a data list or dialog list body.
 
 ---
 

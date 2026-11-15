@@ -2,18 +2,19 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn.ts'
-import Button from './Button.tsx'
+import IconButton from './IconButton.tsx'
 
 type Props = {
   open: boolean
   title: string
   description?: string
+  header?: ReactNode
   onClose: () => void
   children: ReactNode
   className?: string
 }
 
-export default function Dialog({ open, title, description, onClose, children, className }: Props) {
+export default function Dialog({ open, title, description, header, onClose, children, className }: Props) {
   const titleId = useId()
   const descriptionId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -52,9 +53,10 @@ export default function Dialog({ open, title, description, onClose, children, cl
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center">
-      <button
-        type="button"
-        aria-label="Tutup dialog"
+      <IconButton
+        label="Tutup dialog"
+        variant="unstyled"
+        size="none"
         className="absolute inset-0 bg-neutral-900/40"
         onClick={onClose}
       />
@@ -80,11 +82,19 @@ export default function Dialog({ open, title, description, onClose, children, cl
               </p>
             )}
           </div>
-          <Button variant="ghost" size="sm" aria-label="Tutup" onClick={onClose} className="px-2">
+          <IconButton
+            label="Tutup"
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+          >
             <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          </Button>
+          </IconButton>
         </div>
-        <div ref={bodyRef}>{children}</div>
+        <div ref={bodyRef}>
+          {header && <div className="mb-4">{header}</div>}
+          {children}
+        </div>
       </div>
     </div>
   )

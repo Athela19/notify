@@ -106,6 +106,7 @@ docker compose down
 | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Origin dipisah koma |
 | `TRUSTED_PROXIES` | kosong | CIDR/IP yang boleh set `X-Forwarded-For`; kosong = abaikan header (anti-spoof) |
 | `WA_STORE_DSN` | ikut `DATABASE_URL` | DSN Postgres store `whatsmeow` (skema `wa_store`); kosong = `DATABASE_URL` |
+| `MEDIA_DIR` | `data/media` (Compose `/app/data/media`) | Direktori media keluar/masuk; **harus sama** untuk api, worker, engine |
 | `ENGINE_INSTANCE_ID` | hostname-pid | Identitas instance engine untuk lease device |
 | `ENGINE_LEASE_TTL` | `60s` | Umur lease sebelum bisa diklaim ulang |
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | UUID device untuk smoke claim (tanpa `connect` API); ditolak jika `APP_ENV=production` |

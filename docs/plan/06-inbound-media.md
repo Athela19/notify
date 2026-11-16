@@ -2,7 +2,7 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/TRD.md` (§3.12–3.13), `docs/ERD.md` (§3.4), `docs/feat/04-MESSAGING.md`, `docs/AGENT.md` (§5).
 
-Status: belum dikerjakan.
+Status: selesai.
 Prasyarat: plan 04 (endpoint media + paket `internal/media`).
 
 ## 1. Tujuan
@@ -108,12 +108,12 @@ type inboundContent struct {
 
 ## 8. Definisi Selesai
 
-- [ ] Media masuk tersimpan dan tampil di UI.
-- [ ] Caption tetap tersimpan.
-- [ ] Unduhan gagal tidak menghilangkan pesan.
-- [ ] Batas ukuran dan sanitasi nama teruji.
-- [ ] `MEDIA_DIR` terdokumentasi.
-- [ ] Test dan build lulus.
+- [x] Media masuk tersimpan dan tampil di UI.
+- [x] Caption tetap tersimpan.
+- [x] Unduhan gagal tidak menghilangkan pesan.
+- [x] Batas ukuran dan sanitasi nama teruji.
+- [x] `MEDIA_DIR` terdokumentasi.
+- [x] Test dan build lulus.
 
 ## 9. Follow-up
 

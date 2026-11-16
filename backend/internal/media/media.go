@@ -85,6 +85,40 @@ func SaveUpload(tenantID string, fh *multipart.FileHeader) (rel, mimeType, name 
 	return filepath.ToSlash(filepath.Join(tenantID, filename)), mimeType, name, nil
 }
 
+// SaveReader stores r as filename inside the tenant directory. The filename is
+// sanitized and used as-is so the caller controls uniqueness. It returns the
+// relative path, stored filename, and bytes written.
+func SaveReader(tenantID, filename string, r io.Reader) (rel, name string, size int64, err error) {
+	if strings.TrimSpace(tenantID) == "" {
+		return "", "", 0, ErrInvalidPath
+	}
+	name = sanitizeName(filepath.Base(filename))
+	dir := filepath.Join(Root(), tenantID)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return "", "", 0, fmt.Errorf("%w: %v", ErrStorage, err)
+	}
+	full := filepath.Join(dir, name)
+	dst, err := os.OpenFile(full, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o640)
+	if err != nil {
+		return "", "", 0, fmt.Errorf("%w: %v", ErrStorage, err)
+	}
+	n, copyErr := io.Copy(dst, io.LimitReader(r, MaxBytes+1))
+	closeErr := dst.Close()
+	if copyErr != nil {
+		_ = os.Remove(full)
+		return "", "", 0, fmt.Errorf("%w: %v", ErrStorage, copyErr)
+	}
+	if closeErr != nil {
+		_ = os.Remove(full)
+		return "", "", 0, fmt.Errorf("%w: %v", ErrStorage, closeErr)
+	}
+	if n > MaxBytes {
+		_ = os.Remove(full)
+		return "", "", 0, ErrTooLarge
+	}
+	return filepath.ToSlash(filepath.Join(tenantID, name)), name, n, nil
+}
+
 func Open(tenantID, path string) (*os.File, os.FileInfo, error) {
 	if tenantID == "" || strings.TrimSpace(path) == "" {
 		return nil, nil, ErrInvalidPath

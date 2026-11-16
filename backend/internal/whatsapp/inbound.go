@@ -51,11 +51,40 @@ func (e *Engine) handleMessage(deviceID string, evt *events.Message) {
 		name = &n
 	}
 
-	msgType, content := extractContent(evt)
-	if msgType == "" {
+	in := extractContent(evt)
+	if in.Type == "" {
 		return
 	}
-	_ = e.msg.SaveInbound(ctx, tenantID, deviceID, jid, phone, lid, name, string(info.ID), msgType, content, info.IsFromMe, info.Timestamp.UTC())
+	if in.Media != nil {
+		e.attachInboundMedia(ctx, deviceID, tenantID, evt, &in)
+	}
+	content, _ := json.Marshal(in.Content)
+	_ = e.msg.SaveInbound(ctx, tenantID, deviceID, jid, phone, lid, name, string(info.ID), in.Type, content, info.IsFromMe, info.Timestamp.UTC())
+}
+
+type inboundContent struct {
+	Type    string
+	Content map[string]any
+	Media   *mediaHint
+}
+
+func (e *Engine) attachInboundMedia(ctx context.Context, deviceID, tenantID string, evt *events.Message, in *inboundContent) {
+	cli, ok := e.clients.Get(deviceID)
+	if !ok {
+		in.Content["media_error"] = "unavailable"
+		return
+	}
+	ref, err := e.downloadInbound(ctx, cli, evt, tenantID, in.Media)
+	if err != nil {
+		code := mediaErrorCode(err)
+		e.log.Warn("inbound media unavailable", "device_id", deviceID, "kind", in.Media.Kind, "code", code)
+		in.Content["media_error"] = code
+		return
+	}
+	in.Content["media_path"] = ref.Path
+	in.Content["media_mime"] = ref.Mime
+	in.Content["media_name"] = ref.Name
+	in.Content["media_size"] = ref.Size
 }
 
 func (e *Engine) handleReceipt(deviceID string, evt *events.Receipt) {
@@ -99,42 +128,44 @@ func skipInbound(evt *events.Message) bool {
 	return false
 }
 
-func extractContent(evt *events.Message) (string, json.RawMessage) {
+func extractContent(evt *events.Message) inboundContent {
 	msg := evt.Message
 	if msg == nil {
-		return "", nil
+		return inboundContent{}
 	}
 	if t := msg.GetConversation(); t != "" {
-		b, _ := json.Marshal(map[string]string{"text": t})
-		return "text", b
+		return inboundContent{Type: "text", Content: map[string]any{"text": t}}
 	}
 	if ext := msg.GetExtendedTextMessage(); ext != nil && ext.GetText() != "" {
-		b, _ := json.Marshal(map[string]string{"text": ext.GetText()})
-		return "text", b
+		return inboundContent{Type: "text", Content: map[string]any{"text": ext.GetText()}}
 	}
 	switch {
 	case msg.GetImageMessage() != nil:
-		caption := msg.GetImageMessage().GetCaption()
-		b, _ := json.Marshal(map[string]string{"note": "image", "text": caption})
-		return "image", b
+		return mediaContent("image", map[string]any{
+			"note": "image",
+			"text": msg.GetImageMessage().GetCaption(),
+		}, evt)
 	case msg.GetDocumentMessage() != nil:
-		caption := msg.GetDocumentMessage().GetCaption()
-		b, _ := json.Marshal(map[string]string{"note": "document", "text": caption})
-		return "document", b
+		return mediaContent("document", map[string]any{
+			"note": "document",
+			"text": msg.GetDocumentMessage().GetCaption(),
+		}, evt)
 	case msg.GetVideoMessage() != nil:
-		caption := msg.GetVideoMessage().GetCaption()
-		b, _ := json.Marshal(map[string]string{"note": "video", "text": caption})
-		return "video", b
+		return mediaContent("video", map[string]any{
+			"note": "video",
+			"text": msg.GetVideoMessage().GetCaption(),
+		}, evt)
 	case msg.GetAudioMessage() != nil:
-		b, _ := json.Marshal(map[string]string{"note": "audio"})
-		return "audio", b
+		return mediaContent("audio", map[string]any{"note": "audio"}, evt)
 	case msg.GetLocationMessage() != nil || msg.GetLiveLocationMessage() != nil:
-		b, _ := json.Marshal(map[string]string{"note": "location"})
-		return "location", b
+		return inboundContent{Type: "location", Content: map[string]any{"note": "location"}}
 	case msg.GetStickerMessage() != nil:
-		b, _ := json.Marshal(map[string]string{"note": "sticker"})
-		return "unsupported", b
+		return inboundContent{Type: "unsupported", Content: map[string]any{"note": "sticker"}}
 	default:
-		return "", nil
+		return inboundContent{}
 	}
+}
+
+func mediaContent(kind string, content map[string]any, evt *events.Message) inboundContent {
+	return inboundContent{Type: kind, Content: content, Media: mediaHintOf(evt.Message)}
 }

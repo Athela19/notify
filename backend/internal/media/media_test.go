@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"errors"
 	"mime/multipart"
 	"os"
 	"path/filepath"
@@ -90,6 +91,39 @@ func TestOpenMissingFile(t *testing.T) {
 	tenant := "cccccccc-cccc-cccc-cccc-cccccccccccc"
 	if _, _, err := Open(tenant, tenant+"/missing.bin"); err != ErrNotFound {
 		t.Fatalf("expected ErrNotFound, got %v", err)
+	}
+}
+
+func TestSaveReaderSanitizesAndStores(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("MEDIA_DIR", root)
+	tenant := "dddddddd-dddd-dddd-dddd-dddddddddddd"
+
+	rel, name, size, err := SaveReader(tenant, "../evil name.txt", strings.NewReader("hello"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "evil_name.txt" {
+		t.Fatalf("unexpected name %q", name)
+	}
+	if size != int64(len("hello")) {
+		t.Fatalf("unexpected size %d", size)
+	}
+	if filepath.IsAbs(rel) || !strings.HasPrefix(rel, tenant+"/") {
+		t.Fatalf("unexpected relative path %q", rel)
+	}
+	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+		t.Fatalf("file not written: %v", err)
+	}
+}
+
+func TestSaveReaderRejectsTooLarge(t *testing.T) {
+	t.Setenv("MEDIA_DIR", t.TempDir())
+	tenant := "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+
+	_, _, _, err := SaveReader(tenant, "big.bin", bytes.NewReader(make([]byte, MaxBytes+1)))
+	if !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("expected ErrTooLarge, got %v", err)
 	}
 }
 

@@ -90,6 +90,27 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 		return nil
 	}
 
+	tenantStatus, err := w.repo.TenantStatus(ctx, job.TenantID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			_ = w.store.FailSend(ctx, p.MessageID, job.ID, "TENANT_DELETED", "Tenant tidak ditemukan.")
+			return nil
+		}
+		return err
+	}
+	if tenantStatus == "suspended" {
+		delay, fail := suspendDecision(job.CreatedAt, time.Now().UTC())
+		if fail {
+			_ = w.repo.Fail(ctx, job.ID, "Akun sedang ditangguhkan.")
+			_ = w.store.FailSend(ctx, p.MessageID, job.ID, "ACCOUNT_SUSPENDED", "Akun sedang ditangguhkan.")
+			return nil
+		}
+		if delay {
+			until := time.Now().UTC().Add(suspendDelayTTL)
+			return w.repo.Delay(ctx, job.ID, until, "tenant suspended")
+		}
+	}
+
 	status, err := w.repo.DeviceStatus(ctx, p.DeviceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		_ = w.store.FailSend(ctx, p.MessageID, job.ID, "DEVICE_DELETED", "Device sudah dihapus.")

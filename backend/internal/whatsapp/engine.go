@@ -144,6 +144,15 @@ func (e *Engine) step(ctx context.Context) error {
 		return err
 	}
 	for _, d := range held {
+		if d.TenantStatus == "suspended" {
+			e.log.Info("releasing held device for suspended tenant", "device_id", d.ID)
+			e.clearReconn(d.ID)
+			if cli, ok := e.clients.Get(d.ID); ok {
+				cli.Disconnect()
+			}
+			_ = e.lease.Free(ctx, d.ID)
+			continue
+		}
 		switch d.Status {
 		case "connecting", "qr_pending":
 			e.startPairing(ctx, d)

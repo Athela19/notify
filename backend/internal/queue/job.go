@@ -10,13 +10,14 @@ import (
 )
 
 type Job struct {
-	ID       string
-	TenantID string
-	Type     string
-	Payload  json.RawMessage
-	Status   string
-	Stage    *string
-	Attempts int
+	ID        string
+	TenantID  string
+	Type      string
+	Payload   json.RawMessage
+	Status    string
+	Stage     *string
+	Attempts  int
+	CreatedAt time.Time
 }
 
 type SendPayload struct {
@@ -47,7 +48,7 @@ func (r *Repo) Claim(ctx context.Context, workerID string, lease time.Duration) 
 
 	var j Job
 	err = tx.QueryRow(ctx, `
-		SELECT id::text, tenant_id::text, type, payload, status, stage, attempts
+		SELECT id::text, tenant_id::text, type, payload, status, stage, attempts, created_at
 		FROM jobs
 		WHERE status = 'queued'
 		  AND type = 'send_message'
@@ -59,7 +60,7 @@ func (r *Repo) Claim(ctx context.Context, workerID string, lease time.Duration) 
 		  )
 		ORDER BY run_at ASC, created_at ASC
 		FOR UPDATE SKIP LOCKED
-		LIMIT 1`).Scan(&j.ID, &j.TenantID, &j.Type, &j.Payload, &j.Status, &j.Stage, &j.Attempts)
+		LIMIT 1`).Scan(&j.ID, &j.TenantID, &j.Type, &j.Payload, &j.Status, &j.Stage, &j.Attempts, &j.CreatedAt)
 	if err != nil {
 		return Job{}, err
 	}
@@ -186,6 +187,25 @@ func (r *Repo) Reap(ctx context.Context) (int64, error) {
 			  AND m.status IN ('queued', 'processing')`)
 	}
 	return n + tag2.RowsAffected(), nil
+}
+
+func (r *Repo) TenantStatus(ctx context.Context, tenantID string) (string, error) {
+	var status string
+	err := r.pool.QueryRow(ctx, `SELECT status FROM tenants WHERE id = $1::uuid`, tenantID).Scan(&status)
+	return status, err
+}
+
+const (
+	maxSuspendWait  = 24 * time.Hour
+	suspendDelayTTL = 5 * time.Minute
+)
+
+func suspendDecision(createdAt time.Time, now time.Time) (delay bool, fail bool) {
+	elapsed := now.Sub(createdAt)
+	if elapsed >= maxSuspendWait {
+		return false, true
+	}
+	return true, false
 }
 
 func ParseSend(payload json.RawMessage) (SendPayload, error) {

@@ -29,6 +29,15 @@ func (e *Engine) handleSend(ctx context.Context, deviceID string, cmd sendCmd) {
 	if cmd.JobID == "" || cmd.MessageID == "" || cmd.To == "" {
 		return
 	}
+	var tenantStatus string
+	err := e.pool.QueryRow(ctx, `
+		SELECT t.status FROM devices d
+		JOIN tenants t ON t.id = d.tenant_id
+		WHERE d.id = $1::uuid`, deviceID).Scan(&tenantStatus)
+	if err == nil && tenantStatus == "suspended" {
+		_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "ACCOUNT_SUSPENDED", "Akun sedang ditangguhkan.")
+		return
+	}
 	cli, err := e.clients.Ensure(ctx, deviceID)
 	if err != nil {
 		_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "PROVIDER_ERROR", "Client WhatsApp tidak siap.")

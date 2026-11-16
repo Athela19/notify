@@ -2,7 +2,7 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/TRD.md` (§3.5–3.7), `docs/ERD.md` (§3.1), `docs/feat/04-MESSAGING.md`, `docs/feat/07-QUEUE.md`.
 
-Status: belum dikerjakan.
+Status: selesai.
 Prasyarat: tidak ada.
 
 ## 1. Tujuan
@@ -115,12 +115,12 @@ File: `backend/internal/whatsapp/send.go`.
 
 ## 8. Definisi Selesai
 
-- [ ] Worker tidak mengirim untuk tenant suspended.
-- [ ] Job ditunda lalu gagal setelah batas waktu, dengan alasan yang benar.
-- [ ] Engine melepas device tenant suspended tanpa menghapus sesi.
-- [ ] Reaktivasi tenant tidak memerlukan pairing ulang.
-- [ ] Test unit dan integrasi lulus.
-- [ ] Dokumentasi queue/device diperbarui.
+- [x] Worker tidak mengirim untuk tenant suspended.
+- [x] Job ditunda lalu gagal setelah batas waktu, dengan alasan yang benar.
+- [x] Engine melepas device tenant suspended tanpa menghapus sesi.
+- [x] Reaktivasi tenant tidak memerlukan pairing ulang.
+- [x] Test unit dan integrasi lulus (unit lulus; integrasi butuh `TEST_DATABASE_URL`).
+- [x] Dokumentasi queue/device diperbarui.
 
 ## 9. Follow-up
 

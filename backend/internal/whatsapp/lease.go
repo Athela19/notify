@@ -11,10 +11,11 @@ import (
 )
 
 type Dev struct {
-	ID       string
-	TenantID string
-	Name     string
-	Status   string
+	ID           string
+	TenantID     string
+	Name         string
+	Status       string
+	TenantStatus string
 }
 
 type Lease struct {
@@ -41,16 +42,18 @@ func (l *Lease) secs() int {
 func (l *Lease) Claim(ctx context.Context, smokeIDs []string) (Dev, bool, error) {
 	row := l.pool.QueryRow(ctx, `
 		WITH candidate AS (
-			SELECT id
-			FROM devices
-			WHERE deleted_at IS NULL
-			  AND (status IN ('connecting', 'qr_pending', 'connected', 'disconnected') OR id = ANY($3::uuid[]))
-			  AND coalesce(engine_instance_id, '') <> 'user-paused'
+			SELECT d.id
+			FROM devices d
+			JOIN tenants t ON t.id = d.tenant_id
+			WHERE d.deleted_at IS NULL
+			  AND t.status = 'active'
+			  AND (d.status IN ('connecting', 'qr_pending', 'connected', 'disconnected') OR d.id = ANY($3::uuid[]))
+			  AND coalesce(d.engine_instance_id, '') <> 'user-paused'
 			  AND (
-					lease_expires_at IS NULL
-					OR lease_expires_at < now()
+					d.lease_expires_at IS NULL
+					OR d.lease_expires_at < now()
 			  )
-			ORDER BY updated_at ASC
+			ORDER BY d.updated_at ASC
 			FOR UPDATE SKIP LOCKED
 			LIMIT 1
 		)
@@ -60,11 +63,11 @@ func (l *Lease) Claim(ctx context.Context, smokeIDs []string) (Dev, bool, error)
 			updated_at = now()
 		FROM candidate c
 		WHERE d.id = c.id
-		RETURNING d.id::text, d.tenant_id::text, d.name, d.status`,
+		RETURNING d.id::text, d.tenant_id::text, d.name, d.status, t.status`,
 		l.id, l.secs(), smokeIDs)
 
 	var d Dev
-	err := row.Scan(&d.ID, &d.TenantID, &d.Name, &d.Status)
+	err := row.Scan(&d.ID, &d.TenantID, &d.Name, &d.Status, &d.TenantStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Dev{}, false, nil
 	}
@@ -112,10 +115,11 @@ func (l *Lease) FreeAll(ctx context.Context) error {
 
 func (l *Lease) Held(ctx context.Context) ([]Dev, error) {
 	rows, err := l.pool.Query(ctx, `
-		SELECT id::text, tenant_id::text, name, status
-		FROM devices
-		WHERE deleted_at IS NULL AND engine_instance_id = $1
-		ORDER BY updated_at`, l.id)
+		SELECT d.id::text, d.tenant_id::text, d.name, d.status, t.status
+		FROM devices d
+		JOIN tenants t ON t.id = d.tenant_id
+		WHERE d.deleted_at IS NULL AND d.engine_instance_id = $1
+		ORDER BY d.updated_at`, l.id)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +128,7 @@ func (l *Lease) Held(ctx context.Context) ([]Dev, error) {
 	out := make([]Dev, 0)
 	for rows.Next() {
 		var d Dev
-		if err := rows.Scan(&d.ID, &d.TenantID, &d.Name, &d.Status); err != nil {
+		if err := rows.Scan(&d.ID, &d.TenantID, &d.Name, &d.Status, &d.TenantStatus); err != nil {
 			return nil, err
 		}
 		out = append(out, d)

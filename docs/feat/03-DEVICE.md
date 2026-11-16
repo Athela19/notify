@@ -42,6 +42,10 @@ connected / disconnected ──deactivate / WA ban──► suspended ──acti
 any ──unrecoverable──► error
 ```
 
+**Tenant Suspend Enforcement (Plan 05):**
+- Tenant `suspended`: engine memutus client dan melepas lease, **session store dipertahankan** sehingga reaktivasi tidak perlu pairing ulang.
+- Worker menunda job tenant suspended (delay 5 menit) hingga 24 jam sejak `jobs.created_at`, lalu gagal dengan `ACCOUNT_SUSPENDED`.
+
 ### FR-DEV-004–007 (status)
 
 | Item | Status |
@@ -95,6 +99,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - [x] Nonaktifkan → `suspended`; ban WhatsApp (`TemporaryBan`) → `suspended`.
 - [x] Delete menghapus kredensial session (engine orphan purge) dan membatalkan job/pesan/broadcast tertunda.
 - [x] QR dan session tidak muncul di log (redaction + `qr issued` tanpa payload).
+- [x] Tenant suspend enforcement: worker menunda job, engine melepas lease tanpa hapus session, reaktivasi tanpa pairing ulang (plan 05).
 
 ## Catatan Implementasi
 

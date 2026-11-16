@@ -28,6 +28,7 @@ Worker klaim job → `stage=dispatching` → publish command ke `device_bus_even
 | Reaper claimed→queued / dispatching→OUTCOME_UNKNOWN | Selesai |
 | Backpressure 1000 queued/tenant | Selesai |
 | Klasifikasi error FR-QUEUE-003 | Selesai dasar |
+| Tenant suspend enforcement di worker | Selesai (plan 05) |
 
 ## Catatan Implementasi
 
@@ -35,6 +36,18 @@ Worker klaim job → `stage=dispatching` → publish command ke `device_bus_even
 - Hanya tipe job `send_message` di MVP.
 - Hapus device membatalkan job `queued`/`processing` untuk `payload.device_id` tersebut; worker menghentikan poll bila status jadi `cancelled`.
 - Webhook delivery jobs: belum (dispatcher masih placeholder).
+
+### Tenant Suspend Enforcement (Plan 05)
+
+- `Job.CreatedAt` ditambahkan untuk batas waktu suspend berbasis umur job.
+- Worker cek tenant via `Repo.TenantStatus` sebelum cek device. Tenant terhapus → `FailSend` `TENANT_DELETED`.
+- Tenant `suspended`:
+  - Job < 24 jam → `Delay` 5 menit, alasan `tenant suspended` (tidak menambah `attempts`).
+  - Job ≥ 24 jam → `Fail` job + `FailSend` `ACCOUNT_SUSPENDED`.
+- `suspendDecision(createdAt, now)` fungsi murni untuk unit test.
+- Lease `Claim`/`Held` join `tenants`; `Claim` hanya mengambil tenant `active`.
+- Engine `step` melepas device tenant suspended (`Disconnect` + `lease.Free`) tanpa `purgeSession` agar reaktivasi tidak perlu pairing ulang.
+- `handleSend` guard tambahan satu query join `devices`/`tenants` → `ACCOUNT_SUSPENDED`.
 
 ### Verifikasi
 

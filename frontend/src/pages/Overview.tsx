@@ -21,7 +21,7 @@ import {
   useDashboardStats,
   useOverview,
 } from '../hooks/useDashboard.ts'
-import { formatDateTime } from '../lib/format.ts'
+import { useFormatDateTime } from '../hooks/useMe.ts'
 import type { Activity, StatsPeriod } from '../types/dashboard.ts'
 
 const periodOptions = [
@@ -151,6 +151,7 @@ function PeriodChart({
 }
 
 function ActivityRow({ item }: { item: Activity }) {
+  const formatDateTime = useFormatDateTime()
   return (
     <ListRow className="px-5 py-3">
       <div className="min-w-0 space-y-1">

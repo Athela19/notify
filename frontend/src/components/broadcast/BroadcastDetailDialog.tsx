@@ -2,7 +2,7 @@ import Badge from '../ui/Badge.tsx'
 import Button from '../ui/Button.tsx'
 import DataTable from '../ui/DataTable.tsx'
 import Dialog from '../ui/Dialog.tsx'
-import { formatDateTime } from '../../lib/format.ts'
+import { useFormatDateTime } from '../../hooks/useMe.ts'
 import type { Broadcast, BroadcastRecipient, BroadcastStatus, RecipientStatus } from '../../types/broadcast.ts'
 
 const statusLabel: Record<BroadcastStatus, string> = {
@@ -58,6 +58,7 @@ export default function BroadcastDetailDialog({
   onClose,
   onCancel,
 }: Props) {
+  const formatDateTime = useFormatDateTime()
   if (!broadcast) {
     return null
   }

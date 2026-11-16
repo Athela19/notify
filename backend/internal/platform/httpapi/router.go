@@ -14,6 +14,7 @@ type Deps struct {
 	DB            *pgxpool.Pool
 	Origins       []string
 	Auth          http.Handler
+	Tenant        http.Handler
 	Devices       http.Handler
 	Messages      http.Handler
 	Conversations http.Handler
@@ -27,6 +28,9 @@ func New(d Deps) http.Handler {
 
 	if d.Auth != nil {
 		mux.Handle("/api/v1/auth/", d.Auth)
+	}
+	if d.Tenant != nil {
+		mux.Handle("/api/v1/tenant", d.Tenant)
 	}
 	if d.Devices != nil {
 		mux.Handle("/api/v1/devices", d.Devices)

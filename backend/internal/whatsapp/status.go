@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"notifwa/internal/audit"
 	"notifwa/internal/platform/realtime"
 )
 
@@ -184,8 +185,11 @@ func isUniqueViolation(err error, constraint string) bool {
 }
 
 func auditConnected(ctx context.Context, pool *pgxpool.Pool, tenantID, deviceID string) error {
-	_, err := pool.Exec(ctx, `
-		INSERT INTO audit_logs (tenant_id, actor_type, actor_id, action, resource_type, resource_id)
-		VALUES ($1::uuid, 'system', NULL, 'device.connected', 'device', $2::uuid)`, tenantID, deviceID)
-	return err
+	return audit.Insert(ctx, pool, audit.Entry{
+		TenantID:     tenantID,
+		ActorType:    "system",
+		Action:       "device.connected",
+		ResourceType: "device",
+		ResourceID:   deviceID,
+	})
 }

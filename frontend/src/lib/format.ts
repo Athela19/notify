@@ -1,9 +1,24 @@
-const dateTime = new Intl.DateTimeFormat('id-ID', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
+const formatters = new Map<string, Intl.DateTimeFormat>()
 
-export function formatDateTime(value: string | null | undefined): string {
+function formatter(timeZone?: string): Intl.DateTimeFormat {
+  const key = timeZone ?? ''
+  let value = formatters.get(key)
+  if (!value) {
+    try {
+      value = new Intl.DateTimeFormat('id-ID', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        ...(timeZone ? { timeZone } : {}),
+      })
+    } catch {
+      value = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+    }
+    formatters.set(key, value)
+  }
+  return value
+}
+
+export function formatDateTime(value: string | null | undefined, timeZone?: string): string {
   if (!value) {
     return '—'
   }
@@ -11,5 +26,5 @@ export function formatDateTime(value: string | null | undefined): string {
   if (Number.isNaN(date.getTime())) {
     return '—'
   }
-  return dateTime.format(date)
+  return formatter(timeZone).format(date)
 }

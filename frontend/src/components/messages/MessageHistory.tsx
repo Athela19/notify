@@ -1,7 +1,7 @@
 import { MessageSquare } from 'lucide-react'
 import { useMessageHistoryPage } from '../../hooks/useMessages.ts'
+import { useFormatDateTime } from '../../hooks/useMe.ts'
 import { errorMessage } from '../../lib/errors.ts'
-import { formatDateTime } from '../../lib/format.ts'
 import { messagePreview, statusLabel, statusTone, typeLabel } from '../../lib/messageStatus.ts'
 import Badge from '../ui/Badge.tsx'
 import Button from '../ui/Button.tsx'
@@ -34,6 +34,7 @@ export default function MessageHistory({
   onPageChange,
   onOpenMessage,
 }: Props) {
+  const formatDateTime = useFormatDateTime()
   const query = useMessageHistoryPage({
     device_id: filters.deviceId || undefined,
     status: filters.status || undefined,

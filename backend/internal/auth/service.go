@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"notifwa/internal/audit"
 	"notifwa/internal/auth/mailer"
 )
 
@@ -477,6 +478,32 @@ func (s *Service) Authenticate(ctx context.Context, accessToken string, meta Met
 	return Session{ID: row.ID, UserID: row.UserID, FamilyID: row.FamilyID}, row.Account.User, row.Account.Tenant, nil
 }
 
+func (s *Service) ListSessions(ctx context.Context, userID, currentID string) ([]SessionInfo, error) {
+	sessions, err := listSessions(ctx, s.pool, userID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range sessions {
+		sessions[i].Current = sessions[i].ID == currentID
+	}
+	return sessions, nil
+}
+
+func (s *Service) RevokeSession(ctx context.Context, userID, tenantID, sessionID string, meta Meta) error {
+	if !validUUID(sessionID) {
+		return ErrNotFound
+	}
+	revoked, err := revokeSession(ctx, s.pool, userID, sessionID)
+	if err != nil {
+		return err
+	}
+	if !revoked {
+		return ErrNotFound
+	}
+	s.audit(ctx, s.pool, tenantID, userID, "auth.session_revoke", "auth_session", sessionID, meta, "")
+	return nil
+}
+
 func (s *Service) UpdateProfile(ctx context.Context, session Session, in UpdateInput, meta Meta) (User, bool, error) {
 	acc, err := findAccountByID(ctx, s.pool, session.UserID)
 	if err != nil {
@@ -783,10 +810,17 @@ func (s *Service) checkLimit(key string, limit int, window time.Duration) error 
 }
 
 func (s *Service) audit(ctx context.Context, db DBTX, tenantID, actorID, action, resourceType, resourceID string, meta Meta, reason string) {
-	err := insertAudit(ctx, db, tenantID, "user", actorID, action, resourceType, resourceID, meta.IP, meta.RequestID, reason)
-	if err != nil {
-		s.log.Warn("audit insert failed", "action", action, "error", err)
-	}
+	audit.BestEffort(ctx, s.log, db, audit.Entry{
+		TenantID:     tenantID,
+		ActorType:    "user",
+		ActorID:      actorID,
+		Action:       action,
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+		IP:           meta.IP,
+		RequestID:    meta.RequestID,
+		Reason:       reason,
+	})
 }
 
 func statusError(a account) error {
@@ -828,4 +862,27 @@ func validCode(code string) bool {
 		}
 	}
 	return true
+}
+
+func validUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i, c := range s {
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if !isHex(c) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func isHex(r rune) bool {
+	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
 }

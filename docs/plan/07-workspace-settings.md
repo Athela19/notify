@@ -2,7 +2,7 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/PRD.md` (§5.1a), `docs/TRD.md` (§2.2), `docs/ERD.md` (§3.1, §3.3), `docs/feat/01-AUTHENTICATION.md`.
 
-Status: belum dikerjakan.
+Status: selesai — verifikasi manual timezone di browser tertunda.
 Prasyarat: tidak ada (mengekstrak audit dipakai juga oleh plan 11).
 
 ## 1. Tujuan
@@ -162,11 +162,12 @@ Perilaku UI:
 
 ## 10. Definisi Selesai
 
-- [ ] Nama tenant, timezone, dan kode negara bisa diubah.
-- [ ] Validasi dan audit berjalan.
-- [ ] Daftar sesi aktif tampil dan bisa dicabut.
-- [ ] Format waktu mengikuti timezone tenant.
-- [ ] Test, build, dan verifikasi manual lulus.
+- [x] Nama tenant, timezone, dan kode negara bisa diubah.
+- [x] Validasi dan audit berjalan.
+- [x] Daftar sesi aktif tampil dan bisa dicabut.
+- [x] Format waktu mengikuti timezone tenant.
+- [x] `go vet`, `go test`, unit/integration test, dan `npm run build` lulus.
+- [ ] Verifikasi manual timezone di browser (butuh API + database berjalan).
 
 ## 11. Follow-up
 

@@ -10,10 +10,12 @@ import Input from '../components/ui/Input.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import SectionHeader from '../components/ui/SectionHeader.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
+import SessionsCard from '../components/settings/SessionsCard.tsx'
+import WorkspaceForm from '../components/settings/WorkspaceForm.tsx'
 import { authKeys, useMe } from '../hooks/useMe.ts'
 import { errorMessage, fieldErrors } from '../lib/errors.ts'
 import { authApi } from '../services/auth.ts'
-import type { SessionData, User } from '../types/auth.ts'
+import type { User } from '../types/auth.ts'
 
 export default function Settings() {
   const { data, isLoading } = useMe()
@@ -47,7 +49,8 @@ export default function Settings() {
       <ProfileSection user={data.user} />
       <EmailSection user={data.user} />
       <PasswordSection />
-      <WorkspaceSection data={data} />
+      <WorkspaceForm />
+      <SessionsCard />
     </section>
   )
 }
@@ -294,32 +297,3 @@ function PasswordSection() {
   )
 }
 
-function WorkspaceSection({ data }: { data: SessionData }) {
-  return (
-    <Card>
-      <SectionHeader
-        title="Workspace"
-        description="Informasi tenant tempat akun Anda terdaftar."
-        className="mb-5"
-      />
-      <dl className="grid gap-4 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="text-[13px] text-neutral-500">Nama</dt>
-          <dd className="mt-0.5 font-medium text-neutral-800">{data.tenant.name}</dd>
-        </div>
-        <div>
-          <dt className="text-[13px] text-neutral-500">Zona waktu</dt>
-          <dd className="mt-0.5 font-medium text-neutral-800">{data.tenant.timezone}</dd>
-        </div>
-        <div>
-          <dt className="text-[13px] text-neutral-500">Status</dt>
-          <dd className="mt-1">
-            <Badge tone={data.tenant.status === 'active' ? 'success' : 'error'}>
-              {data.tenant.status === 'active' ? 'Aktif' : 'Ditangguhkan'}
-            </Badge>
-          </dd>
-        </div>
-      </dl>
-    </Card>
-  )
-}

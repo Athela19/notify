@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"notifwa/internal/audit"
 )
 
 type DBTX interface {
@@ -234,11 +236,16 @@ func (r *Repo) MarkSuspended(ctx context.Context, tenantID, id string) (Device, 
 }
 
 func (r *Repo) InsertAudit(ctx context.Context, db DBTX, tenantID, actorID, action, resourceID, ip, requestID string) error {
-	_, err := db.Exec(ctx, `
-		INSERT INTO audit_logs (tenant_id, actor_type, actor_id, action, resource_type, resource_id, ip, request_id)
-		VALUES ($1::uuid, 'user', $2::uuid, $3, 'device', $4::uuid, NULLIF($5, '')::inet, NULLIF($6, ''))`,
-		tenantID, actorID, action, resourceID, ip, requestID)
-	return err
+	return audit.Insert(ctx, db, audit.Entry{
+		TenantID:     tenantID,
+		ActorType:    "user",
+		ActorID:      actorID,
+		Action:       action,
+		ResourceType: "device",
+		ResourceID:   resourceID,
+		IP:           ip,
+		RequestID:    requestID,
+	})
 }
 
 type scannable interface {

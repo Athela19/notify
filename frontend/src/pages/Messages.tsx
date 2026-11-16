@@ -29,9 +29,9 @@ import {
   useMarkRead,
   useReply,
 } from '../hooks/useMessages.ts'
+import { useFormatDateTime } from '../hooks/useMe.ts'
 import { cn } from '../lib/cn.ts'
 import { errorMessage } from '../lib/errors.ts'
-import { formatDateTime } from '../lib/format.ts'
 import { isMediaMessage, messagePreview, statusLabel } from '../lib/messageStatus.ts'
 import type { Conversation } from '../types/message.ts'
 
@@ -46,6 +46,7 @@ type ChatLocationState = {
 export default function Messages() {
   const location = useLocation()
   const navigate = useNavigate()
+  const formatDateTime = useFormatDateTime()
   const [deviceId, setDeviceId] = useState('')
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')

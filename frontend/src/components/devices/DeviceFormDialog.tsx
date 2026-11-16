@@ -6,9 +6,9 @@ import Dialog from '../ui/Dialog.tsx'
 import Input from '../ui/Input.tsx'
 import { ModalMessage, ModalStage } from '../ui/ModalStage.tsx'
 import { useCreateDevice } from '../../hooks/useDevices.ts'
+import { useFormatDateTime } from '../../hooks/useMe.ts'
 import { cn } from '../../lib/cn.ts'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
-import { formatDateTime } from '../../lib/format.ts'
 import type { Device } from '../../types/device.ts'
 import PairingPanel from './PairingPanel.tsx'
 
@@ -32,6 +32,7 @@ const statusLabel: Record<Device['status'], string> = {
 }
 
 export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
+  const formatDateTime = useFormatDateTime()
   const [step, setStep] = useState<Step>(1)
   const [name, setName] = useState('')
   const [created, setCreated] = useState<Device | null>(null)

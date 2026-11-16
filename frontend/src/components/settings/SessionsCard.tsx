@@ -1,0 +1,193 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Monitor } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import Alert from '../ui/Alert.tsx'
+import Badge from '../ui/Badge.tsx'
+import Button from '../ui/Button.tsx'
+import DataList, { DataListHeader, DataListRow } from '../ui/DataList.tsx'
+import Dialog from '../ui/Dialog.tsx'
+import EmptyState from '../ui/EmptyState.tsx'
+import SectionHeader from '../ui/SectionHeader.tsx'
+import Skeleton from '../ui/Skeleton.tsx'
+import { authKeys, useFormatDateTime } from '../../hooks/useMe.ts'
+import { errorMessage } from '../../lib/errors.ts'
+import { authApi } from '../../services/auth.ts'
+import type { SessionInfo } from '../../types/auth.ts'
+
+const gridCols = 'grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto] gap-3'
+
+export default function SessionsCard() {
+  const formatDateTime = useFormatDateTime()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const [pending, setPending] = useState<SessionInfo | null>(null)
+
+  const sessions = useQuery({
+    queryKey: authKeys.sessions,
+    queryFn: authApi.listSessions,
+    staleTime: 30_000,
+  })
+
+  const revoke = useMutation({
+    mutationFn: (id: string) => authApi.revokeSession(id),
+    onSuccess: (_, id) => {
+      const target = sessions.data?.find((session) => session.id === id)
+      setPending(null)
+      queryClient.invalidateQueries({ queryKey: authKeys.sessions })
+      if (target?.current) {
+        queryClient.removeQueries({ queryKey: authKeys.me })
+        navigate('/login', { replace: true })
+      }
+    },
+  })
+
+  const rows = sessions.data ?? []
+
+  return (
+    <>
+      <DataList
+        ariaLabel="Daftar sesi aktif"
+        busy={sessions.isLoading}
+        header={
+          <div>
+            <div className="p-5 pb-4">
+              <SectionHeader
+                title="Sesi aktif"
+                description="Perangkat yang saat ini masih masuk ke akun Anda."
+              />
+            </div>
+            <DataListHeader
+              gridCols={gridCols}
+              columns={[
+                { label: 'Perangkat' },
+                { label: 'Terakhir dipakai' },
+                { label: 'Aksi', className: 'text-right' },
+              ]}
+            />
+          </div>
+        }
+      >
+        {sessions.isLoading ? (
+          <div className="space-y-3 p-5">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : sessions.isError ? (
+          <div className="p-5">
+            <Alert tone="error">{errorMessage(sessions.error)}</Alert>
+          </div>
+        ) : rows.length === 0 ? (
+          <EmptyState
+            icon={Monitor}
+            title="Tidak ada sesi aktif"
+            description="Sesi akan muncul di sini setelah Anda masuk dari perangkat lain."
+          />
+        ) : (
+          rows.map((session) => (
+            <DataListRow key={session.id} gridCols={gridCols} className="py-2">
+              <div className="min-w-0" role="cell">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="truncate font-medium text-neutral-900">
+                    {deviceLabel(session.user_agent)}
+                  </span>
+                  {session.current && <Badge tone="success">Sesi ini</Badge>}
+                </div>
+                <p className="mt-0.5 truncate text-[12px] text-neutral-500">
+                  {session.ip || 'IP tidak tersedia'}
+                </p>
+              </div>
+              <div className="min-w-0 text-[13px] text-neutral-600" role="cell">
+                <p className="truncate">{formatDateTime(session.last_used_at)}</p>
+                <p className="truncate text-[12px] text-neutral-400">
+                  Masuk {formatDateTime(session.created_at)}
+                </p>
+              </div>
+              <div className="flex justify-end" role="cell">
+                <Button size="sm" variant="outline" onClick={() => setPending(session)}>
+                  Cabut
+                </Button>
+              </div>
+            </DataListRow>
+          ))
+        )}
+      </DataList>
+
+      <Dialog
+        open={pending !== null}
+        title="Cabut sesi ini?"
+        description="Perangkat ini akan langsung keluar dan harus masuk kembali untuk memakai akun."
+        onClose={() => {
+          if (!revoke.isPending) {
+            setPending(null)
+            revoke.reset()
+          }
+        }}
+      >
+        <div className="space-y-4">
+          {pending && (
+            <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-700">
+              <p className="font-medium text-neutral-900">{deviceLabel(pending.user_agent)}</p>
+              <p className="text-[13px] text-neutral-500">
+                {pending.ip || 'IP tidak tersedia'} · Masuk {formatDateTime(pending.created_at)}
+              </p>
+            </div>
+          )}
+          {revoke.isError && <Alert tone="error">{errorMessage(revoke.error)}</Alert>}
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setPending(null)
+                revoke.reset()
+              }}
+              disabled={revoke.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              variant="destructive"
+              loading={revoke.isPending}
+              onClick={() => pending && revoke.mutate(pending.id)}
+            >
+              Cabut sesi
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </>
+  )
+}
+
+function deviceLabel(userAgent: string): string {
+  if (!userAgent.trim()) {
+    return 'Perangkat tidak dikenal'
+  }
+
+  const browser =
+    /Edg\//.test(userAgent)
+      ? 'Microsoft Edge'
+      : /OPR\//.test(userAgent)
+        ? 'Opera'
+        : /Firefox\//.test(userAgent)
+          ? 'Firefox'
+          : /Chrome\//.test(userAgent)
+            ? 'Chrome'
+            : /Safari\//.test(userAgent)
+              ? 'Safari'
+              : ''
+
+  const os = /Windows/.test(userAgent)
+    ? 'Windows'
+    : /Android/.test(userAgent)
+      ? 'Android'
+      : /iPhone|iPad|iPod/.test(userAgent)
+        ? 'iOS'
+        : /Mac OS X/.test(userAgent)
+          ? 'macOS'
+          : /Linux/.test(userAgent)
+            ? 'Linux'
+            : ''
+
+  return [browser, os].filter(Boolean).join(' · ') || userAgent.slice(0, 80)
+}

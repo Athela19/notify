@@ -22,6 +22,8 @@ func NewHandler(svc *Service, cfg HTTPConfig, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/reset-password", h.resetPassword)
 	mux.HandleFunc("GET /api/v1/auth/me", g.Session(h.me))
 	mux.HandleFunc("PATCH /api/v1/auth/me", g.Session(g.CSRF(h.updateMe)))
+	mux.HandleFunc("GET /api/v1/auth/sessions", g.Session(h.sessions))
+	mux.HandleFunc("DELETE /api/v1/auth/sessions/{id}", g.Session(g.CSRF(h.revokeSession)))
 
 	return g.Wrap(mux)
 }

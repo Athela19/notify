@@ -21,8 +21,8 @@ import {
   useCreateBroadcast,
 } from '../hooks/useBroadcasts.ts'
 import { useDevices } from '../hooks/useDevices.ts'
+import { useFormatDateTime } from '../hooks/useMe.ts'
 import { errorMessage } from '../lib/errors.ts'
-import { formatDateTime } from '../lib/format.ts'
 import type { BroadcastStatus } from '../types/broadcast.ts'
 
 const gridCols =
@@ -80,6 +80,7 @@ type Feedback = {
 }
 
 export default function BroadcastPage() {
+  const formatDateTime = useFormatDateTime()
   const [deviceId, setDeviceId] = useState('')
   const [status, setStatus] = useState<'' | BroadcastStatus>('')
   const [queryInput, setQueryInput] = useState('')

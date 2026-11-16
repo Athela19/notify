@@ -236,6 +236,44 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteData(w, http.StatusOK, map[string]any{"user": user, "tenant": tenant}, nil)
 }
 
+func (h *Handler) sessions(w http.ResponseWriter, r *http.Request) {
+	user, ok := UserFrom(r.Context())
+	if !ok {
+		h.fail(w, r, ErrUnauthorized)
+		return
+	}
+	session, _ := SessionFrom(r.Context())
+	list, err := h.svc.ListSessions(r.Context(), user.ID, session.ID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	httpapi.WriteData(w, http.StatusOK, list, nil)
+}
+
+func (h *Handler) revokeSession(w http.ResponseWriter, r *http.Request) {
+	user, ok := UserFrom(r.Context())
+	if !ok {
+		h.fail(w, r, ErrUnauthorized)
+		return
+	}
+	tenant, ok := TenantFrom(r.Context())
+	if !ok {
+		h.fail(w, r, ErrUnauthorized)
+		return
+	}
+	session, _ := SessionFrom(r.Context())
+
+	if err := h.svc.RevokeSession(r.Context(), user.ID, tenant.ID, r.PathValue("id"), h.meta(r)); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	if r.PathValue("id") == session.ID {
+		h.clearCookies(w)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 	session, _ := SessionFrom(r.Context())
 	var body updateRequest

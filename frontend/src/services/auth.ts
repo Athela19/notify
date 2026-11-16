@@ -2,6 +2,7 @@ import { apiRequest } from './http.ts'
 import type {
   AuthResponse,
   SessionData,
+  SessionInfo,
   UpdateProfileInput,
   UpdateProfileResponse,
 } from '../types/auth.ts'
@@ -40,4 +41,9 @@ export const authApi = {
 
   updateProfile: (input: UpdateProfileInput) =>
     apiRequest<UpdateProfileResponse>('/auth/me', { method: 'PATCH', body: input }),
+
+  listSessions: () => apiRequest<SessionInfo[]>('/auth/sessions'),
+
+  revokeSession: (id: string) =>
+    apiRequest<void>(`/auth/sessions/${id}`, { method: 'DELETE' }),
 }

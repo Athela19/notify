@@ -24,9 +24,8 @@ import {
   useDisconnectDevice,
   useLogoutDevice,
 } from '../hooks/useDevices.ts'
-import { useMe } from '../hooks/useMe.ts'
+import { useFormatDateTime, useMe } from '../hooks/useMe.ts'
 import { errorMessage } from '../lib/errors.ts'
-import { formatDateTime } from '../lib/format.ts'
 import type { Device, DeviceStatus } from '../types/device.ts'
 
 const statusLabel: Record<DeviceStatus, string> = {
@@ -126,6 +125,7 @@ function statusTone(status: DeviceStatus): 'neutral' | 'success' | 'warning' | '
 
 export default function Devices() {
   const { data: session } = useMe()
+  const formatDateTime = useFormatDateTime()
   const toast = useToast()
   const [formOpen, setFormOpen] = useState(false)
   const [verifyOpen, setVerifyOpen] = useState(false)

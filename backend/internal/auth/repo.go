@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"notifwa/internal/audit"
 )
 
 type DBTX interface {
@@ -218,6 +220,38 @@ func revokeFamily(ctx context.Context, db DBTX, familyID string) error {
 	return err
 }
 
+func listSessions(ctx context.Context, db DBTX, userID string) ([]SessionInfo, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id::text, COALESCE(host(ip), ''), COALESCE(user_agent, ''), created_at, last_used_at
+		FROM auth_sessions
+		WHERE user_id = $1::uuid AND revoked_at IS NULL AND refresh_expires_at > now()
+		ORDER BY last_used_at DESC NULLS LAST, created_at DESC`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	sessions := make([]SessionInfo, 0)
+	for rows.Next() {
+		var s SessionInfo
+		if err := rows.Scan(&s.ID, &s.IP, &s.UserAgent, &s.CreatedAt, &s.LastUsedAt); err != nil {
+			return nil, err
+		}
+		sessions = append(sessions, s)
+	}
+	return sessions, rows.Err()
+}
+
+func revokeSession(ctx context.Context, db DBTX, userID, sessionID string) (bool, error) {
+	tag, err := db.Exec(ctx, `
+		UPDATE auth_sessions SET revoked_at = now()
+		WHERE id = $2::uuid AND user_id = $1::uuid AND revoked_at IS NULL`, userID, sessionID)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 func revokeOtherSessions(ctx context.Context, db DBTX, userID, keepSessionID string) error {
 	_, err := db.Exec(ctx, `
 		UPDATE auth_sessions SET revoked_at = now()
@@ -245,11 +279,17 @@ func touchSession(ctx context.Context, db DBTX, sessionID string) error {
 }
 
 func insertAudit(ctx context.Context, db DBTX, tenantID string, actorType string, actorID, action, resourceType, resourceID, ip, requestID, reason string) error {
-	_, err := db.Exec(ctx, `
-		INSERT INTO audit_logs (tenant_id, actor_type, actor_id, action, resource_type, resource_id, ip, request_id, reason)
-		VALUES (NULLIF($1, '')::uuid, $2, NULLIF($3, '')::uuid, $4, $5, NULLIF($6, '')::uuid, NULLIF($7, '')::inet, NULLIF($8, ''), NULLIF($9, ''))`,
-		tenantID, actorType, actorID, action, resourceType, resourceID, ip, requestID, reason)
-	return err
+	return audit.Insert(ctx, db, audit.Entry{
+		TenantID:     tenantID,
+		ActorType:    actorType,
+		ActorID:      actorID,
+		Action:       action,
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+		IP:           ip,
+		RequestID:    requestID,
+		Reason:       reason,
+	})
 }
 
 func isUniqueViolation(err error) bool {

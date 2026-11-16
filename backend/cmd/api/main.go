@@ -19,6 +19,7 @@ import (
 	"notifwa/internal/platform/db"
 	"notifwa/internal/platform/httpapi"
 	"notifwa/internal/platform/realtime"
+	"notifwa/internal/tenant"
 )
 
 func main() {
@@ -94,6 +95,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		}
 	}()
 	deviceHandler := device.NewHTTP(device.New(pool, log), guard, hub, origins, log)
+	tenantHandler := tenant.NewHTTP(tenant.New(pool, log), guard, log)
 	msgSvc := messaging.New(pool, log)
 	msgHTTP := messaging.NewHTTP(msgSvc, guard, log)
 	broadcastHTTP := broadcast.NewHTTP(broadcast.New(pool, msgSvc), guard, log)
@@ -127,9 +129,9 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}
 
 	srv := &http.Server{
-		Addr:    cfg.HTTPAddr,
+		Addr: cfg.HTTPAddr,
 		Handler: httpapi.New(httpapi.Deps{
-			Log: log, DB: pool, Origins: origins, Auth: authHandler, Devices: deviceHandler,
+			Log: log, DB: pool, Origins: origins, Auth: authHandler, Tenant: tenantHandler, Devices: deviceHandler,
 			Messages: msgHTTP, Conversations: msgHTTP, Broadcasts: broadcastHTTP,
 			Dashboard: dashboardHTTP,
 			Realtime:  http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
@@ -137,7 +139,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0,
 		WriteTimeout:      0,
-		IdleTimeout:  60 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
 	errCh := make(chan error, 1)

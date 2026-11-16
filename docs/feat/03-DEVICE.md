@@ -124,6 +124,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - Toolbar filter: `SearchFilterBar` + `SearchInput` + `FilterSelect` di `PageHeader`.
 - Pola modal Devices: area stage (loading/ikon/QR) di atas; status/error di bawahnya (`ModalStage` / `ModalMessage`) — pairing, confirm, delete, form, verify, feedback.
 - Tidak mengubah kontrak API/hooks/WS.
+- Tanggal `last_connected_at` dan `created_at` memakai timezone tenant (`useFormatDateTime`), bukan zona waktu browser.
 
 ### Keputusan
 

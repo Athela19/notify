@@ -65,6 +65,10 @@ Akun/tenant dapat berstatus `active`, `suspended`, `unverified`. Tenant `suspend
 | POST | `/auth/logout` | sesi |
 | GET | `/auth/me` | sesi |
 | PATCH | `/auth/me` | sesi |
+| GET | `/auth/sessions` | sesi |
+| DELETE | `/auth/sessions/:id` | sesi + CSRF |
+| GET | `/tenant` | sesi |
+| PATCH | `/tenant` | sesi + CSRF, email terverifikasi |
 | POST | `/auth/verify-email` | publik |
 | POST | `/auth/resend-verification` | publik |
 | POST | `/auth/forgot-password` | publik (P1) |
@@ -80,6 +84,8 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 - [x] Login gagal berulang dibatasi dan respons tidak membocorkan keberadaan email.
 - [ ] Akun `unverified` ditolak saat membuat device/API Key. *(Menunggu modul devices/API keys.)*
 - [x] Reset password mencabut seluruh sesi aktif (P1).
+- [x] Daftar sesi aktif dapat dilihat; sesi lain dapat dicabut tanpa menyentuh sesi user lain.
+- [x] Nama workspace, timezone, dan kode negara dapat diubah oleh user terverifikasi.
 
 ## Catatan Implementasi
 
@@ -105,7 +111,10 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 - Registrasi mengirim OTP sebelum transaksi di-commit. Jika pengiriman email gagal, tenant/user/token di-rollback sehingga tidak ada akun `unverified` yang tertinggal saat response `503 EMAIL_UNAVAILABLE`. Percobaan register ulang dengan email dan password yang sama pada akun `unverified` akan mengirim ulang OTP, bukan ditolak `EMAIL_ALREADY_USED`.
 - Jika `SMTP_*` kosong atau pengiriman gagal, endpoint OTP membalas `503 EMAIL_UNAVAILABLE` dengan pesan generik `Ada gangguan server, silakan hubungi admin.` dan API tetap berjalan. Penyebab asli (mis. koneksi/auth SMTP) dicatat di log bersama request ID dan operasi, tanpa OTP atau kredensial.
 - Kegagalan request dicatat terpusat oleh `Handler.fail`: 5xx level `error`, 401/403/429 level `warn`, 4xx lain level `info`. Detail validasi masuk field `details`.
-- Semua aksi penting ditulis ke `audit_logs` (`auth.register`, `auth.login`, `auth.logout`, `auth.email_changed`, `auth.password_reset`, `auth.refresh_reuse`, dll).
+- Semua aksi penting ditulis ke `audit_logs` (`auth.register`, `auth.login`, `auth.logout`, `auth.email_changed`, `auth.password_reset`, `auth.refresh_reuse`, `auth.session_revoke`, `tenant.update`, dll).
+- Insert audit dipusatkan di `backend/internal/audit` (`Insert`/`BestEffort`) dan dipakai oleh auth, device, whatsapp, serta tenant.
+- Manajemen sesi: `GET /auth/sessions` hanya mengembalikan sesi aktif (`revoked_at IS NULL`, `refresh_expires_at > now()`) berurutan `last_used_at DESC`, dengan field `id`, `ip`, `user_agent`, `created_at`, `last_used_at`, `current`. Hash token tidak pernah dikirim. `DELETE /auth/sessions/:id` hanya mencabut baris milik user tersebut, mengembalikan `204`, dan menghapus cookie bila sesi yang dicabut adalah sesi saat ini.
+- Modul `backend/internal/tenant`: `GET/PATCH /tenant`. `tenant_id` selalu diambil dari konteks sesi. Nama dinormalisasi (trim + rapikan spasi, 1–80 karakter), timezone divalidasi dengan `time.LoadLocation`, kode negara `^[0-9]{1,4}$`. PATCH tanpa perubahan menghasilkan `422 VALIDATION_ERROR`, membutuhkan email terverifikasi (`403 EMAIL_NOT_VERIFIED`), dan menulis audit `tenant.update` dengan `reason` berisi field yang berubah.
 - Setiap kegagalan request autentikasi juga ditulis ke `audit_logs` dengan action `auth.<operasi>.failed`, actor `user` bila sesi tersedia atau `system` untuk request publik, serta reason `HTTP <status> <kode>`. Contoh: kegagalan SMTP saat register menghasilkan `auth.register.failed` dengan reason `HTTP 503 EMAIL_UNAVAILABLE`. Detail teknis lengkap tetap hanya ada di log terstruktur.
 
 ### Frontend
@@ -125,7 +134,10 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 - Setelah login/verifikasi berhasil, cache `me` dihapus agar data sesi diambil ulang dari `GET /auth/me`. Perubahan profil memicu refetch `me`, bukan menimpa cache dengan objek buatan frontend.
 - Lupa password memakai alur yang sama: kirim kode OTP ke email, lalu atur password baru di `/reset-password`.
 - `services/http.ts` menangani refresh single-flight, retry 401 sekali, dan header CSRF otomatis.
-- Settings mencakup ubah nama, ubah email (dengan OTP), ubah password, dan info workspace.
+- Settings mencakup ubah nama, ubah email (dengan OTP), ubah password, form workspace (nama, timezone, kode negara), dan daftar sesi aktif.
+- Form workspace memakai `Select` berisi `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, `Asia/Singapore`, dan `UTC`; setelah simpan, cache `useMe` diinvalidasi agar nama/timezone baru langsung dipakai.
+- Kartu sesi menampilkan perangkat dari `user_agent`, IP, waktu terakhir dipakai, dan badge "Sesi ini". Pencabutan memakai dialog konfirmasi; bila sesi saat ini dicabut, pengguna diarahkan ke `/login`.
+- `formatDateTime(value, timeZone)` di `src/lib/format.ts` memakai cache `Intl.DateTimeFormat` per timezone. `useFormatDateTime()` membaca timezone tenant dari `useMe`, sehingga tanggal di Overview, Devices, Messages, dan Broadcast mengikuti workspace, bukan zona waktu browser.
 
 ### Verifikasi
 

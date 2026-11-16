@@ -1,7 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import { useMessage, useResendMessage } from '../../hooks/useMessages.ts'
+import { useFormatDateTime } from '../../hooks/useMe.ts'
 import { errorMessage } from '../../lib/errors.ts'
-import { formatDateTime } from '../../lib/format.ts'
 import {
   directionLabel,
   statusLabel,
@@ -29,6 +29,7 @@ function Meta({ label, value }: { label: string; value?: string | null }) {
 }
 
 export default function MessageDetailDialog({ messageId, onClose }: Props) {
+  const formatDateTime = useFormatDateTime()
   const query = useMessage(messageId)
   const resend = useResendMessage()
   const message = query.data?.message

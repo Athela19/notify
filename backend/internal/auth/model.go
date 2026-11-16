@@ -39,6 +39,15 @@ type Session struct {
 	FamilyID string
 }
 
+type SessionInfo struct {
+	ID         string     `json:"id"`
+	IP         string     `json:"ip"`
+	UserAgent  string     `json:"user_agent"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at"`
+	Current    bool       `json:"current"`
+}
+
 type Meta struct {
 	IP        string
 	UserAgent string

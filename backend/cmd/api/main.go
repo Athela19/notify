@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"time"
 
+	"notifwa/internal/apikey"
 	"notifwa/internal/auth"
 	"notifwa/internal/auth/mailer"
 	"notifwa/internal/broadcast"
@@ -85,6 +86,8 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}
 	authHandler := auth.NewHandler(svc, authCfg, log)
 	guard := auth.NewGuard(svc, log, origins)
+	keySvc := apikey.New(pool, log)
+	guard.SetAPIKeyAuthenticator(keySvc)
 	if err := realtime.Ensure(ctx, pool); err != nil {
 		return err
 	}
@@ -96,6 +99,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}()
 	deviceHandler := device.NewHTTP(device.New(pool, log), guard, hub, origins, log)
 	tenantHandler := tenant.NewHTTP(tenant.New(pool, log), guard, log)
+	apiKeyHandler := apikey.NewHTTP(keySvc, guard, log)
 	msgSvc := messaging.New(pool, log)
 	msgHTTP := messaging.NewHTTP(msgSvc, guard, log)
 	broadcastHTTP := broadcast.NewHTTP(broadcast.New(pool, msgSvc), guard, log)
@@ -133,8 +137,8 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		Handler: httpapi.New(httpapi.Deps{
 			Log: log, DB: pool, Origins: origins, Auth: authHandler, Tenant: tenantHandler, Devices: deviceHandler,
 			Messages: msgHTTP, Conversations: msgHTTP, Broadcasts: broadcastHTTP,
-			Dashboard: dashboardHTTP,
-			Realtime:  http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
+			Dashboard: dashboardHTTP, APIKeys: apiKeyHandler,
+			Realtime: http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0,

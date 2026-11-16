@@ -16,10 +16,16 @@ type Guard struct {
 	svc     *Service
 	log     *slog.Logger
 	origins []string
+	keys    APIKeyAuthenticator
 }
 
 func NewGuard(svc *Service, log *slog.Logger, origins []string) *Guard {
 	return &Guard{svc: svc, log: log, origins: append([]string{}, origins...)}
+}
+
+// SetAPIKeyAuthenticator enables Bearer API key authentication on SessionOrKey.
+func (g *Guard) SetAPIKeyAuthenticator(a APIKeyAuthenticator) {
+	g.keys = a
 }
 
 func (g *Guard) Session(next http.HandlerFunc) http.HandlerFunc {
@@ -35,15 +41,22 @@ func (g *Guard) Session(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		ctx := context.WithValue(r.Context(), userKey, user)
-		ctx = context.WithValue(ctx, tenantKey, tenant)
-		ctx = context.WithValue(ctx, sessionKey, session)
+		ctx := WithActor(r.Context(), Actor{
+			User:      user,
+			Tenant:    tenant,
+			Type:      "user",
+			SessionID: session.ID,
+		})
 		next(w, r.WithContext(ctx))
 	}
 }
 
 func (g *Guard) CSRF(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if actor, ok := ActorFrom(r.Context()); ok && actor.Type == "api_key" {
+			next(w, r)
+			return
+		}
 		header := r.Header.Get(csrfHeader)
 		cookieValue := cookie(r, CSRFCookie)
 		if header == "" || cookieValue == "" || !constantTimeEqual(header, cookieValue) {
@@ -60,7 +73,7 @@ func (g *Guard) Wrap(next http.Handler) http.Handler {
 
 func (g *Guard) origin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && !hasBearerScheme(r) {
 			origin := r.Header.Get("Origin")
 			if origin == "" || !slices.Contains(g.origins, origin) {
 				msg := "Asal permintaan tidak diizinkan."
@@ -124,8 +137,13 @@ func (g *Guard) auditFailure(r *http.Request, status int, code string) {
 	}
 
 	actorType, actorID, tenantID := "system", "", ""
-	if user, ok := UserFrom(r.Context()); ok {
-		actorType, actorID = "user", user.ID
+	if actor, ok := ActorFrom(r.Context()); ok {
+		switch actor.Type {
+		case "api_key":
+			actorType, actorID = "api_key", actor.KeyID
+		case "user":
+			actorType, actorID = "user", actor.User.ID
+		}
 	}
 	if tenant, ok := TenantFrom(r.Context()); ok {
 		tenantID = tenant.ID

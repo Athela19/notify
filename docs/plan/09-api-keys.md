@@ -2,7 +2,7 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/PRD.md` (§4.1), `docs/TRD.md` (§2.1–2.2), `docs/ERD.md` (§3.13), `docs/feat/05-API-KEY.md`.
 
-Status: belum dikerjakan.
+Status: selesai — unit/build lulus; integration test tersedia dan berjalan bila `TEST_DATABASE_URL` diisi.
 Prasyarat: plan 07 (paket `internal/audit`).
 
 ## 1. Tujuan
@@ -32,6 +32,8 @@ Saat ini seluruh endpoint hanya menerima sesi dashboard. Integrasi server-to-ser
 | 5 | Batas key aktif | Tidak ditegakkan sekarang (di luar scope free tier) |
 | 6 | Masa berlaku | Opsional saat pembuatan |
 | 7 | Update `last_used_at` | Maksimal sekali per menit per key |
+| 8 | Nama key | Unik per tenant, case-insensitive (termasuk key yang sudah dicabut) |
+| 9 | Origin untuk Bearer | Request dengan `Authorization: Bearer` tidak diwajibkan mengirim `Origin` |
 
 ## 4. Migrasi Database
 
@@ -54,6 +56,8 @@ CREATE TABLE IF NOT EXISTS api_keys (
 
 CREATE UNIQUE INDEX IF NOT EXISTS api_keys_prefix_uq ON api_keys (key_prefix);
 CREATE INDEX IF NOT EXISTS api_keys_tenant_idx ON api_keys (tenant_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS api_keys_tenant_name_uq
+    ON api_keys (tenant_id, lower(name));
 ```
 
 Catatan: secret tidak pernah disimpan plaintext; tidak ada kolom untuk menampilkannya kembali.
@@ -133,6 +137,7 @@ File: `backend/internal/messaging/routes.go`, `backend/internal/device/routes.go
 
 - `apikey.create` dan `apikey.revoke` lewat `internal/audit`.
 - Jangan audit setiap request; terlalu bising.
+- Request API key yang gagal di guard tercatat `actor_type = api_key` dengan `actor_id = key.ID`.
 
 ## 6. Kontrak API
 
@@ -179,6 +184,14 @@ Perilaku UI:
 - Pastikan header `Authorization` tidak pernah masuk log.
 - `go vet ./...`, `go test ./...`, `npm run build`.
 
+Verifikasi:
+
+```bash
+cd backend && go test ./internal/apikey ./internal/auth -count=1
+TEST_DATABASE_URL='postgres://...' go test ./tests/... -run TestAPIKeyHTTPIntegration -count=1 -v
+cd frontend && npm run build
+```
+
 ## 9. Urutan Pengerjaan
 
 1. Migrasi `0006_api_keys.sql`.
@@ -197,13 +210,14 @@ Perilaku UI:
 
 ## 11. Definisi Selesai
 
-- [ ] Key dibuat dan secret tampil sekali.
-- [ ] Bearer key bisa memakai endpoint yang diizinkan.
-- [ ] Revoke langsung berlaku.
-- [ ] Scope dan rate limit bekerja.
-- [ ] Isolasi tenant teruji.
-- [ ] Audit create/revoke tercatat.
-- [ ] Test dan build lulus.
+- [x] Key dibuat dan secret tampil sekali.
+- [x] Bearer key bisa memakai endpoint yang diizinkan.
+- [x] Revoke langsung berlaku.
+- [x] Scope dan rate limit bekerja.
+- [x] Isolasi tenant teruji.
+- [x] Audit create/revoke tercatat.
+- [x] Test dan build lulus.
+- [ ] Verifikasi manual di browser (butuh API/database berjalan).
 
 ## 12. Follow-up
 

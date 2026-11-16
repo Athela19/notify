@@ -128,6 +128,7 @@ func cleanupTenant(pool *pgxpool.Pool, tenantID string) {
 	_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE tenant_id = $1::uuid`, tenantID)
 	_, _ = pool.Exec(ctx, `DELETE FROM broadcast_recipients WHERE tenant_id = $1::uuid`, tenantID)
 	_, _ = pool.Exec(ctx, `DELETE FROM broadcasts WHERE tenant_id = $1::uuid`, tenantID)
+	_, _ = pool.Exec(ctx, `DELETE FROM api_keys WHERE tenant_id = $1::uuid`, tenantID)
 	_, _ = pool.Exec(ctx, `DELETE FROM jobs WHERE tenant_id = $1::uuid`, tenantID)
 	_, _ = pool.Exec(ctx, `DELETE FROM idempotency_keys WHERE tenant_id = $1::uuid`, tenantID)
 	_, _ = pool.Exec(ctx, `DELETE FROM message_status_events WHERE message_id IN (SELECT id FROM messages WHERE tenant_id = $1::uuid)`, tenantID)

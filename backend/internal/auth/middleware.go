@@ -27,6 +27,7 @@ const (
 	userKey ctxKey = iota
 	tenantKey
 	sessionKey
+	actorKey
 )
 
 func UserFrom(ctx context.Context) (User, bool) {
@@ -42,6 +43,31 @@ func TenantFrom(ctx context.Context) (Tenant, bool) {
 func SessionFrom(ctx context.Context) (Session, bool) {
 	s, ok := ctx.Value(sessionKey).(Session)
 	return s, ok
+}
+
+// Actor describes who performed a request: a dashboard user or an API key.
+type Actor struct {
+	User      User
+	Tenant    Tenant
+	Type      string // "user" | "api_key"
+	SessionID string
+	KeyID     string
+	Scopes    []string
+}
+
+func WithActor(ctx context.Context, a Actor) context.Context {
+	ctx = context.WithValue(ctx, actorKey, a)
+	ctx = context.WithValue(ctx, userKey, a.User)
+	ctx = context.WithValue(ctx, tenantKey, a.Tenant)
+	if a.SessionID != "" {
+		ctx = context.WithValue(ctx, sessionKey, Session{ID: a.SessionID, UserID: a.User.ID})
+	}
+	return ctx
+}
+
+func ActorFrom(ctx context.Context) (Actor, bool) {
+	a, ok := ctx.Value(actorKey).(Actor)
+	return a, ok
 }
 
 func truncate(v string, max int) string {

@@ -6,6 +6,7 @@ import Login from './pages/auth/Login.tsx'
 import Register from './pages/auth/Register.tsx'
 import ResetPassword from './pages/auth/ResetPassword.tsx'
 import VerifyEmail from './pages/auth/VerifyEmail.tsx'
+import ApiKeys from './pages/ApiKeys.tsx'
 import Broadcast from './pages/Broadcast.tsx'
 import Devices from './pages/Devices.tsx'
 import MessageHistory from './pages/MessageHistory.tsx'
@@ -31,7 +32,7 @@ export default function App() {
           <Route path="messages/history" element={<MessageHistory />} />
           <Route path="broadcast" element={<Broadcast />} />
           <Route path="inbox" element={<Navigate to="/messages" replace />} />
-          <Route path="api-keys" element={<Placeholder title="API Keys" />} />
+          <Route path="api-keys" element={<ApiKeys />} />
           <Route path="webhooks" element={<Placeholder title="Webhooks" />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />

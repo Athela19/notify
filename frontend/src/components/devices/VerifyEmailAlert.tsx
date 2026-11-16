@@ -7,10 +7,16 @@ import { ModalMessage, ModalStage } from '../ui/ModalStage.tsx'
 type Props = {
   open: boolean
   email?: string
+  message?: string
   onClose: () => void
 }
 
-export default function VerifyEmailAlert({ open, email, onClose }: Props) {
+export default function VerifyEmailAlert({
+  open,
+  email,
+  message = 'Verifikasi email dulu ya sebelum menambah device.',
+  onClose,
+}: Props) {
   const navigate = useNavigate()
 
   function goVerify() {
@@ -25,7 +31,7 @@ export default function VerifyEmailAlert({ open, email, onClose }: Props) {
           <MailWarning className="h-8 w-8 text-warning" strokeWidth={1.75} aria-hidden="true" />
         </ModalStage>
 
-        <ModalMessage detail="Verifikasi email dulu ya sebelum menambah device." />
+        <ModalMessage detail={message} />
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>

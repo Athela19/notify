@@ -4,7 +4,7 @@
 |---|---|
 | Modul | API |
 | Prioritas | P0 |
-| Status | Belum diimplementasikan — halaman placeholder |
+| Status | Selesai — API key, Bearer auth, scope, rate limit, UI |
 | Dokumen acuan | [PRD](../PRD.md) · [TRD §2](../TRD.md) |
 
 ## Tujuan
@@ -16,7 +16,7 @@ Memungkinkan integrasi eksternal memakai API Key dengan hak terbatas, serta meny
 ### FR-API-001 Create API Key
 
 - Atribut: Name, Key (ditampilkan sekali), Key Prefix, Created At, Last Used At, Expires At (opsional), Status (`active`/`revoked`).
-- Batas 5 key aktif per tenant (free tier).
+- Batas 5 key aktif per tenant (free tier) belum ditegakkan pada plan 09.
 
 ### FR-API-002 Keamanan API Key
 
@@ -44,23 +44,47 @@ Dashboard menyediakan: Authentication, Request Parameters, Response Format, HTTP
 
 | Method | Endpoint | Deskripsi |
 |---|---|---|
-| GET | `/api-keys` | Daftar (masked) |
+| GET | `/api-keys` | Daftar (masked, page-based: `page`, `per_page`, `status`, `q`) |
 | POST | `/api-keys` | Buat (secret sekali) |
 | DELETE | `/api-keys/:id` | Cabut |
 
 Endpoint yang dapat diakses API Key: `POST /messages`, `GET /messages*`, `GET /devices` (read-only), `GET /conversations*`.
 
+Pemakaian:
+
+```bash
+curl -H "Authorization: Bearer sk_live_xxxxxxxx_secret" \
+  https://api.example.com/api/v1/devices
+```
+
+Scope default: `messages:send`, `messages:read`. `POST /messages` dan `POST /conversations/:id/messages` memerlukan `messages:send`; endpoint baca pesan/kontak memerlukan `messages:read`. Rate limit 120 request/60 detik per key (in-memory), dengan header `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`; melebihi batas → `429 RATE_LIMITED` + `Retry-After`.
+
 ## Acceptance Criteria
 
-- [ ] Key dibuat dan secret ditampilkan tepat sekali.
-- [ ] Key dapat dipakai mengirim pesan melalui header Bearer.
-- [ ] Key yang dicabut langsung ditolak (`401 UNAUTHORIZED`).
-- [ ] Key tidak dapat mengakses data tenant lain.
-- [ ] Key tidak diterima lewat query string.
+- [x] Key dibuat dan secret ditampilkan tepat sekali.
+- [x] Key dapat dipakai mengirim pesan melalui header Bearer.
+- [x] Key yang dicabut langsung ditolak (`401 UNAUTHORIZED`).
+- [x] Key tidak dapat mengakses data tenant lain.
+- [x] Key tidak diterima lewat query string.
 - [ ] Dokumentasi OpenAPI tersedia dan sesuai implementasi.
-- [ ] `last_used_at` diperbarui saat key dipakai.
+- [x] `last_used_at` diperbarui saat key dipakai (maks. sekali per menit).
 
 ## Catatan Implementasi
 
-- Belum ada tabel `api_keys`, middleware Bearer API Key, atau endpoint `/api-keys`.
-- Menu `/api-keys` masih placeholder; dokumentasi OpenAPI belum dibuat.
+- Migrasi `0006_api_keys.sql`: tabel `api_keys` dengan prefix unik, hash SHA-256, scope `text[]`, status, expiry, `last_used_at`, dan nama unik per tenant (case-insensitive).
+- Modul `internal/apikey`: generate prefix base32 8 karakter + secret 32 byte base64url, verifikasi constant-time, list/create/revoke, autentikasi Bearer, serta rate limiter fixed-window in-memory.
+- `auth.Actor` + `WithActor`/`ActorFrom` menyatukan sesi dan API key. `Guard.SessionOrKey` memvalidasi Bearer tanpa CSRF/origin browser; `Guard.Scope` membatasi scope hanya untuk aktor API key.
+- Key yang dicabut/kedaluwarsa langsung ditolak (tanpa cache). Tenant suspended → `403 ACCOUNT_SUSPENDED`. Request Bearer tidak diwajibkan mengirim `Origin`, sehingga integrasi server-to-server bisa memakai `POST /messages`.
+- Audit `apikey.create` dan `apikey.revoke` dicatat lewat `internal/audit`; request API key yang gagal di audit-guard tercatat sebagai `actor_type = api_key`.
+- UI `/api-keys`: shared `PageHeader`, `SearchInput`, `FilterSelect`, `ResponsiveDataList`, `Pagination`, `Dialog`, `Badge`, `EmptyState`; secret tampil sekali di dialog terpisah dengan tombol salin, dan pencabutan memakai konfirmasi.
+- Batasan: rate limit in-memory tidak konsisten antar-instance; dokumentasi OpenAPI belum dibuat.
+
+### Verifikasi
+
+```bash
+cd backend && go vet ./... && go test ./... -count=1
+TEST_DATABASE_URL='postgres://...' go test ./tests/... -run TestAPIKeyHTTPIntegration -count=1 -v
+cd frontend && npm run build
+```
+
+Manual: buat key → salin secret → `curl -H "Authorization: Bearer <key>" /api/v1/devices` → cabut key → request berikutnya `401`.

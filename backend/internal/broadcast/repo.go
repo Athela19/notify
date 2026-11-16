@@ -178,20 +178,23 @@ func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Broad
 	return out, rows.Err()
 }
 
-func (r *Repo) ListRecipients(ctx context.Context, tenantID, broadcastID string, limit, offset int) ([]Recipient, error) {
-	if limit <= 0 || limit > 100 {
-		limit = 50
+func (r *Repo) ListRecipients(ctx context.Context, tenantID, broadcastID string, f RecipientFilter) ([]Recipient, error) {
+	if f.Limit <= 0 || f.Limit > 100 {
+		f.Limit = 50
 	}
-	if offset < 0 {
-		offset = 0
+	if f.Offset < 0 {
+		f.Offset = 0
 	}
+	where, args := recipientWhere(tenantID, broadcastID, f)
+	n := len(args) + 1
+	args = append(args, f.Limit, f.Offset)
 	rows, err := r.pool.Query(ctx, `
 		SELECT id::text, broadcast_id::text, phone_number, message_id::text, status,
 			failure_code, failure_reason, created_at, updated_at
 		FROM broadcast_recipients
-		WHERE tenant_id = $1::uuid AND broadcast_id = $2::uuid
-		ORDER BY created_at ASC
-		LIMIT $3 OFFSET $4`, tenantID, broadcastID, limit, offset)
+		WHERE `+strings.Join(where, " AND ")+`
+		ORDER BY created_at ASC, id ASC
+		LIMIT $`+fmt.Sprint(n)+` OFFSET $`+fmt.Sprint(n+1), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -208,6 +211,32 @@ func (r *Repo) ListRecipients(ctx context.Context, tenantID, broadcastID string,
 		out = append(out, rec)
 	}
 	return out, rows.Err()
+}
+
+func (r *Repo) CountRecipients(ctx context.Context, tenantID, broadcastID string, f RecipientFilter) (int, error) {
+	where, args := recipientWhere(tenantID, broadcastID, f)
+	var total int
+	err := r.pool.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM broadcast_recipients
+		WHERE `+strings.Join(where, " AND "), args...).Scan(&total)
+	return total, err
+}
+
+func recipientWhere(tenantID, broadcastID string, f RecipientFilter) ([]string, []any) {
+	where := []string{"tenant_id = $1::uuid", "broadcast_id = $2::uuid"}
+	args := []any{tenantID, broadcastID}
+	n := 3
+	if f.Status != "" {
+		where = append(where, fmt.Sprintf("status = $%d", n))
+		args = append(args, f.Status)
+		n++
+	}
+	if f.Q != "" {
+		where = append(where, fmt.Sprintf("phone_number ILIKE '%%' || $%d || '%%'", n))
+		args = append(args, f.Q)
+	}
+	return where, args
 }
 
 func (r *Repo) CancelOpen(ctx context.Context, tenantID, broadcastID string) (int64, error) {

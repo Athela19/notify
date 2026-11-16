@@ -117,16 +117,21 @@ export function useBroadcast(id: string | null) {
   })
 }
 
-export function useBroadcastRecipients(id: string | null, active = false) {
+export function useBroadcastRecipients(
+  id: string | null,
+  active = false,
+  params: { page?: number; per_page?: number; status?: string; q?: string } = {},
+) {
   const realtimeConnected = useSyncExternalStore(
     subscribeRealtimeConnected,
     getRealtimeConnected,
     () => false,
   )
   return useQuery({
-    queryKey: ['broadcast-recipients', id],
-    queryFn: () => broadcastsApi.recipients(id!, { per_page: 100 }),
+    queryKey: ['broadcast-recipients', id, params],
+    queryFn: () => broadcastsApi.recipients(id!, params),
     enabled: !!id,
+    placeholderData: (previous) => previous,
     refetchInterval: () => {
       if (!active) {
         return false

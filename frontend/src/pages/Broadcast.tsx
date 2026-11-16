@@ -15,7 +15,6 @@ import SearchFilterBar from '../components/ui/SearchFilterBar.tsx'
 import SearchInput from '../components/ui/SearchInput.tsx'
 import {
   useBroadcast,
-  useBroadcastRecipients,
   useBroadcasts,
   useCancelBroadcast,
   useCreateBroadcast,
@@ -102,9 +101,6 @@ export default function BroadcastPage() {
     { refetchInterval: openCreate ? false : undefined },
   )
   const detail = useBroadcast(selectedId)
-  const detailStatus = detail.data?.broadcast.status
-  const recipientsActive = detailStatus === 'queued' || detailStatus === 'running'
-  const recipients = useBroadcastRecipients(selectedId, recipientsActive)
   const create = useCreateBroadcast()
   const cancel = useCancelBroadcast()
 
@@ -191,6 +187,7 @@ export default function BroadcastPage() {
                 value={queryInput}
                 onChange={(event) => setQueryInput(event.target.value)}
                 placeholder="Cari nama atau device…"
+                maxLength={100}
               />
             }
             filters={
@@ -349,7 +346,6 @@ export default function BroadcastPage() {
       <BroadcastDetailDialog
         open={!!selectedId}
         broadcast={detail.data?.broadcast ?? null}
-        recipients={recipients.data?.recipients ?? []}
         loadingCancel={cancel.isPending}
         onClose={() => setSelectedId(null)}
         onCancel={() => {

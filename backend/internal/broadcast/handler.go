@@ -132,13 +132,25 @@ func (h *Handler) recipients(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	items, err := h.svc.Recipients(r.Context(), user, tenant.ID, r.PathValue("id"),
-		queryInt(q.Get("page"), 1), queryInt(q.Get("per_page"), 50))
+	page := queryInt(q.Get("page"), 1)
+	if page < 1 {
+		page = 1
+	}
+	perPage := queryInt(q.Get("per_page"), 50)
+	if perPage < 1 || perPage > 100 {
+		perPage = 50
+	}
+	items, meta, err := h.svc.Recipients(r.Context(), user, tenant.ID, r.PathValue("id"), RecipientFilter{
+		Status: strings.TrimSpace(q.Get("status")),
+		Q:      strings.TrimSpace(q.Get("q")),
+		Limit:  perPage,
+		Offset: (page - 1) * perPage,
+	})
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	httpapi.WriteData(w, http.StatusOK, map[string]any{"recipients": items}, nil)
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"recipients": items}, meta)
 }
 
 func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {

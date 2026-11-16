@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -223,6 +224,10 @@ func (s *Service) List(ctx context.Context, user auth.User, tenantID string, f L
 	if err := requireVerified(user); err != nil {
 		return nil, ListMeta{}, err
 	}
+	f.Q = strings.TrimSpace(f.Q)
+	if err := validateQuery(f.Q); err != nil {
+		return nil, ListMeta{}, err
+	}
 	if f.Page < 1 {
 		f.Page = 1
 	}
@@ -257,23 +262,74 @@ func (s *Service) Get(ctx context.Context, user auth.User, tenantID, id string) 
 	return s.repo.Get(ctx, tenantID, id)
 }
 
-func (s *Service) Recipients(ctx context.Context, user auth.User, tenantID, id string, page, perPage int) ([]Recipient, error) {
+func (s *Service) Recipients(ctx context.Context, user auth.User, tenantID, id string, f RecipientFilter) ([]Recipient, ListMeta, error) {
 	if err := requireVerified(user); err != nil {
-		return nil, err
+		return nil, ListMeta{}, err
 	}
 	if !validUUID(id) {
-		return nil, ErrNotFound
+		return nil, ListMeta{}, ErrNotFound
 	}
 	if _, err := s.repo.Get(ctx, tenantID, id); err != nil {
-		return nil, err
+		return nil, ListMeta{}, err
 	}
-	if page < 1 {
-		page = 1
+
+	f.Status = strings.TrimSpace(f.Status)
+	if err := validateRecipientStatus(f.Status); err != nil {
+		return nil, ListMeta{}, err
 	}
-	if perPage < 1 || perPage > 100 {
-		perPage = 50
+	f.Q = strings.TrimSpace(f.Q)
+	if err := validateQuery(f.Q); err != nil {
+		return nil, ListMeta{}, err
 	}
-	return s.repo.ListRecipients(ctx, tenantID, id, perPage, (page-1)*perPage)
+	if f.Limit < 1 || f.Limit > 100 {
+		f.Limit = 50
+	}
+	if f.Offset < 0 {
+		f.Offset = 0
+	}
+
+	total, err := s.repo.CountRecipients(ctx, tenantID, id, f)
+	if err != nil {
+		return nil, ListMeta{}, err
+	}
+	items, err := s.repo.ListRecipients(ctx, tenantID, id, f)
+	if err != nil {
+		return nil, ListMeta{}, err
+	}
+	pages := total / f.Limit
+	if total%f.Limit != 0 {
+		pages++
+	}
+	if pages == 0 {
+		pages = 1
+	}
+	page := f.Offset/f.Limit + 1
+	return items, ListMeta{Page: page, PerPage: f.Limit, Total: total, TotalPages: pages}, nil
+}
+
+var recipientStatuses = map[string]struct{}{
+	"pending": {},
+	"queued":  {},
+	"sent":    {},
+	"failed":  {},
+	"skipped": {},
+}
+
+func validateRecipientStatus(status string) error {
+	if status == "" {
+		return nil
+	}
+	if _, ok := recipientStatuses[status]; !ok {
+		return invalid("status", "Status penerima tidak valid.")
+	}
+	return nil
+}
+
+func validateQuery(q string) error {
+	if utf8.RuneCountInString(q) > 100 {
+		return invalid("q", "Kata kunci maksimal 100 karakter.")
+	}
+	return nil
 }
 
 func (s *Service) Cancel(ctx context.Context, user auth.User, tenantID, id string) (Broadcast, error) {

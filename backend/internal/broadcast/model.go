@@ -55,6 +55,13 @@ type ListFilter struct {
 	PerPage  int
 }
 
+type RecipientFilter struct {
+	Status string
+	Q      string
+	Limit  int
+	Offset int
+}
+
 type ListMeta struct {
 	Page       int `json:"page"`
 	PerPage    int `json:"per_page"`

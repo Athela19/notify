@@ -2,14 +2,14 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/TRD.md` (§2.2), `docs/ERD.md` (§3.9–3.10), `docs/feat/04-MESSAGING.md`.
 
-Status: sebagian — pencarian nama/device broadcast sudah server-side; pagination/filter penerima belum.
+Status: selesai — implementasi, unit/integration test, dan build lulus; verifikasi manual 200+ penerima di browser belum dijalankan.
 Prasyarat: tidak ada.
 
 ## 1. Tujuan
 
 Membuat daftar broadcast dan daftar penerima bisa ditelusuri pada data besar.
 
-Kondisi saat ini:
+Kondisi awal:
 
 - Detail broadcast mengambil penerima sekali dengan `per_page: 100`.
 - Pencarian penerima hanya memfilter halaman yang sedang tampil di klien.
@@ -31,9 +31,10 @@ Kondisi saat ini:
 |---|---|---|
 | 1 | Bentuk pagination | `page`/`per_page` + `meta.total` (konsisten dengan endpoint sekarang) |
 | 2 | Batas `per_page` | Maksimum 100, default 50 |
-| 3 | Pencarian nama broadcast | `ILIKE '%q%'`, hanya nama |
+| 3 | Pencarian nama broadcast | `ILIKE '%q%'` pada nama broadcast **dan** nama device |
 | 4 | Pencarian penerima | Nomor telepon, `ILIKE` dengan prefix index bila tersedia |
 | 5 | Filter status penerima | `pending`, `queued`, `sent`, `failed`, `skipped` |
+| 6 | `q` terlalu panjang | Ditolak `422 VALIDATION_ERROR` (maks 100 karakter), bukan dipotong |
 
 ## 4. Backend
 
@@ -42,8 +43,8 @@ Kondisi saat ini:
 File: `backend/internal/broadcast/model.go`, `repo.go`, `handler.go`.
 
 - Tambahkan `Q string` ke `ListFilter`.
-- `Count` dan `List` menambahkan `AND b.name ILIKE '%' || $n || '%'` bila `Q` tidak kosong.
-- Handler membaca `q` dari query; trim; batasi panjang 100 karakter.
+- `Count` dan `List` menambahkan `(COALESCE(NULLIF(b.name, ''), 'Broadcast') ILIKE '%' || $n || '%' OR d.name ILIKE '%' || $n || '%')` bila `Q` tidak kosong.
+- Handler membaca `q` dari query; trim; service menolak panjang >100 karakter dengan `422`.
 - Tidak perlu indeks baru untuk dataset kecil; catat bila nanti perlu `pg_trgm`.
 
 ### 4.2 Penerima
@@ -62,9 +63,10 @@ type RecipientFilter struct {
 ```
 
 - Tambahkan `CountRecipients` dengan filter yang sama.
-- `Service.Recipients` mengembalikan `([]Recipient, int, error)` atau struct hasil.
-- Handler mengembalikan `meta: { page, per_page, total }`.
+- `Service.Recipients` mengembalikan `([]Recipient, ListMeta, error)`; `ListMeta` berisi `page`, `per_page`, `total`, `total_pages` (dipakai shared `Pagination`).
+- Handler mengembalikan `meta: { page, per_page, total, total_pages }`.
 - Validasi status terhadap daftar yang diizinkan; nilai asing → `422 VALIDATION_ERROR`.
+- Urutkan `created_at ASC, id ASC` agar pagination stabil saat timestamp sama.
 - Pastikan query tetap menyertakan `tenant_id` dan verifikasi broadcast milik tenant.
 
 ### 4.3 Indeks
@@ -75,8 +77,8 @@ Tidak ada migrasi wajib. Bila data sudah besar dan pencarian nomor lambat, tamba
 
 | Method | Endpoint | Parameter baru | Meta |
 |---|---|---|---|
-| GET | `/api/v1/broadcasts` | `q` | `page`, `per_page`, `total` |
-| GET | `/api/v1/broadcasts/{id}/recipients` | `page`, `per_page`, `status`, `q` | `page`, `per_page`, `total` |
+| GET | `/api/v1/broadcasts` | `q` | `page`, `per_page`, `total`, `total_pages` |
+| GET | `/api/v1/broadcasts/{id}/recipients` | `page`, `per_page`, `status`, `q` | `page`, `per_page`, `total`, `total_pages` |
 
 Contoh respons penerima:
 
@@ -84,7 +86,7 @@ Contoh respons penerima:
 {
   "success": true,
   "data": { "recipients": [] },
-  "meta": { "page": 2, "per_page": 50, "total": 431 }
+  "meta": { "page": 2, "per_page": 50, "total": 431, "total_pages": 9 }
 }
 ```
 
@@ -135,11 +137,12 @@ Perilaku UI:
 
 ## 10. Definisi Selesai
 
-- [ ] Daftar broadcast bisa dicari dari server.
-- [ ] Penerima bisa dipaginasi, difilter, dan dicari.
-- [ ] Total dan rentang data ditampilkan.
-- [ ] Isolasi tenant tetap terjaga.
-- [ ] Test dan build lulus.
+- [x] Daftar broadcast bisa dicari dari server.
+- [x] Penerima bisa dipaginasi, difilter, dan dicari.
+- [x] Total dan rentang data ditampilkan.
+- [x] Isolasi tenant tetap terjaga.
+- [x] Test dan build lulus.
+- [ ] Verifikasi manual broadcast 200+ penerima di browser (butuh API/database berjalan).
 
 ## 11. Follow-up
 

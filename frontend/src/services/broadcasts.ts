@@ -31,8 +31,13 @@ export const broadcastsApi = {
 
   get: (id: string) => apiRequest<{ broadcast: Broadcast }>(`/broadcasts/${id}`),
 
-  recipients: (id: string, params: { page?: number; per_page?: number } = {}) =>
-    apiRequest<{ recipients: BroadcastRecipient[] }>(`/broadcasts/${id}/recipients${qs(params)}`),
+  recipients: (
+    id: string,
+    params: { page?: number; per_page?: number; status?: string; q?: string } = {},
+  ) =>
+    apiRequestWithMeta<{ recipients: BroadcastRecipient[] }, BroadcastListMeta>(
+      `/broadcasts/${id}/recipients${qs(params)}`,
+    ),
 
   create: (input: CreateBroadcastInput) => {
     const form = new FormData()

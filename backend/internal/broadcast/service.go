@@ -148,6 +148,7 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 			MediaMIME: in.MediaMIME,
 			MediaName: in.MediaName,
 			MsgType:   msgType,
+			RequestID: in.RequestID,
 		})
 		if eerr != nil {
 			if errors.Is(eerr, messaging.ErrQueueLimit) {

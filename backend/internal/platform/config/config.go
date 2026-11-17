@@ -39,6 +39,7 @@ type Config struct {
 	PairingTimeout     time.Duration
 
 	WebhookSecretKey string
+	MetricsToken     string
 
 	Retention RetentionConfig
 }
@@ -116,6 +117,7 @@ func Load() (Config, error) {
 		EngineSmokeDevices: split(env("ENGINE_SMOKE_DEVICE_IDS", "")),
 		PairingTimeout:     duration("PAIRING_TIMEOUT", "5m"),
 		WebhookSecretKey:   env("WEBHOOK_SECRET_KEY", ""),
+		MetricsToken:       env("METRICS_TOKEN", ""),
 		Retention: RetentionConfig{
 			Enabled:        boolean("RETENTION_ENABLED", true),
 			DryRun:         boolean("RETENTION_DRY_RUN", false),

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"notifwa/internal/platform/metrics"
 )
 
 const maxResponseSnippet = 2048
@@ -107,6 +109,7 @@ func (d *Dispatcher) deliver(ctx context.Context, delivery Claimed) {
 	started := time.Now()
 	resp, sendErr := d.client.Do(req)
 	elapsed := int(time.Since(started).Milliseconds())
+	metrics.Observe("notify_delivery_latency_ms", float64(elapsed), map[string]string{"event": delivery.EventType})
 	if sendErr != nil {
 		snippet := sanitizeSnippet(sendErr.Error())
 		d.log.Warn("webhook delivery failed", "delivery_id", delivery.ID, "endpoint_id", delivery.EndpointID, "error", sendErr)
@@ -118,6 +121,7 @@ func (d *Dispatcher) deliver(ctx context.Context, delivery Claimed) {
 	snippet := sanitizeSnippet(string(body))
 
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		metrics.Inc("notify_webhook_deliveries_total", map[string]string{"status": "success"})
 		if err := d.repo.MarkSuccess(ctx, delivery.ID, delivery.EndpointID, resp.StatusCode, elapsed, snippet); err != nil {
 			d.log.Error("webhook delivery success update failed", "delivery_id", delivery.ID, "error", err)
 		}
@@ -134,6 +138,13 @@ func (d *Dispatcher) deliver(ctx context.Context, delivery Claimed) {
 func (d *Dispatcher) recordFailure(ctx context.Context, delivery Claimed, httpStatus *int, elapsed int, snippet string, gone bool) {
 	nextAttemptNumber := delivery.Attempt + 1
 	exhausted := gone || nextAttemptNumber >= 5
+	status := "failed"
+	if gone {
+		status = "disabled"
+	} else if exhausted {
+		status = "exhausted"
+	}
+	metrics.Inc("notify_webhook_deliveries_total", map[string]string{"status": status})
 	var next *time.Time
 	if !exhausted {
 		at := time.Now().UTC().Add(retryDelay(nextAttemptNumber))

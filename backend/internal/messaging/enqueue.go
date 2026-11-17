@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"notifwa/internal/media"
+	"notifwa/internal/platform/metrics"
 )
 
 // EnqueueInTx inserts outbound message + job inside an existing transaction.
@@ -82,23 +83,36 @@ func (s *Service) EnqueueInTx(ctx context.Context, tx pgx.Tx, tenantID, country 
 	if err := s.store.TouchConversation(ctx, tx, conv.ID, msg.ID, now, 0); err != nil {
 		return Message{}, err
 	}
-	jobPayload := map[string]string{
-		"message_id": msg.ID,
+	jobPayload := sendJobPayload(msg.ID, phone, text, msgType, in)
+	if _, err := s.store.InsertJob(ctx, tx, tenantID, "send_message", jobPayload); err != nil {
+		return Message{}, err
+	}
+	metrics.Inc("notify_messages_enqueued_total", map[string]string{"type": msgType})
+	msg.To = &phone
+	return msg, nil
+}
+
+func sendJobPayload(messageID, phone, text, msgType string, in SendInput) map[string]string {
+	payload := map[string]string{
+		"message_id": messageID,
 		"device_id":  in.DeviceID,
 		"to":         phone,
 		"text":       text,
 		"msg_type":   msgType,
 	}
-	if hasMedia {
-		jobPayload["media_path"] = media.Abs(in.MediaPath)
-		jobPayload["media_mime"] = in.MediaMIME
-		jobPayload["media_name"] = in.MediaName
+	if in.RequestID != "" {
+		payload["request_id"] = in.RequestID
 	}
-	if _, err := s.store.InsertJob(ctx, tx, tenantID, "send_message", jobPayload); err != nil {
-		return Message{}, err
+	if hasMediaPath(in.MediaPath) {
+		payload["media_path"] = media.Abs(in.MediaPath)
+		payload["media_mime"] = in.MediaMIME
+		payload["media_name"] = in.MediaName
 	}
-	msg.To = &phone
-	return msg, nil
+	return payload
+}
+
+func hasMediaPath(path string) bool {
+	return strings.TrimSpace(path) != ""
 }
 
 // NormalizePhone exports E.164 normalization for other modules.

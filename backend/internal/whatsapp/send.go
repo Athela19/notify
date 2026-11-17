@@ -23,27 +23,32 @@ type sendCmd struct {
 	MediaPath string `json:"media_path"`
 	MediaMIME string `json:"media_mime"`
 	MediaName string `json:"media_name"`
+	RequestID string `json:"request_id"`
 }
 
 func (e *Engine) handleSend(ctx context.Context, deviceID string, cmd sendCmd) {
 	if cmd.JobID == "" || cmd.MessageID == "" || cmd.To == "" {
 		return
 	}
+	log := e.log.With("job_id", cmd.JobID, "message_id", cmd.MessageID, "request_id", cmd.RequestID, "device_id", deviceID)
 	var tenantStatus string
 	err := e.pool.QueryRow(ctx, `
 		SELECT t.status FROM devices d
 		JOIN tenants t ON t.id = d.tenant_id
 		WHERE d.id = $1::uuid`, deviceID).Scan(&tenantStatus)
 	if err == nil && tenantStatus == "suspended" {
+		log.Warn("send blocked: tenant suspended")
 		_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "ACCOUNT_SUSPENDED", "Akun sedang ditangguhkan.")
 		return
 	}
 	cli, err := e.clients.Ensure(ctx, deviceID)
 	if err != nil {
+		log.Warn("send failed: client unavailable", "error", err)
 		_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "PROVIDER_ERROR", "Client WhatsApp tidak siap.")
 		return
 	}
 	if !cli.IsConnected() || !cli.IsLoggedIn() {
+		log.Warn("send failed: device unavailable")
 		_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "DEVICE_UNAVAILABLE", "Device tidak terhubung.")
 		return
 	}
@@ -51,6 +56,7 @@ func (e *Engine) handleSend(ctx context.Context, deviceID string, cmd sendCmd) {
 	phone := digitsOnly(cmd.To)
 	onWA, err := cli.IsOnWhatsApp(ctx, []string{"+" + phone})
 	if err == nil && len(onWA) > 0 && !onWA[0].IsIn {
+		log.Warn("send failed: recipient not on whatsapp")
 		_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "RECIPIENT_NOT_ON_WHATSAPP", "Nomor tujuan tidak terdaftar di WhatsApp.")
 		return
 	}
@@ -58,18 +64,18 @@ func (e *Engine) handleSend(ctx context.Context, deviceID string, cmd sendCmd) {
 	jid := types.NewJID(phone, types.DefaultUserServer)
 	msg, err := buildOutbound(ctx, cli, cmd)
 	if err != nil {
-		e.log.Warn("build outbound failed", "device_id", deviceID, "error", err)
+		log.Warn("build outbound failed", "error", err)
 		_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "PROVIDER_ERROR", "Gagal menyiapkan pesan. Coba lagi nanti.")
 		return
 	}
 	resp, err := cli.SendMessage(ctx, jid, msg)
 	if err != nil {
-		e.log.Warn("send message failed", "device_id", deviceID, "error", err)
+		log.Warn("send message failed", "error", err)
 		_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "PROVIDER_ERROR", "Gagal mengirim pesan. Coba lagi nanti.")
 		return
 	}
 	if err := e.msg.FinishSend(ctx, cmd.MessageID, cmd.JobID, string(resp.ID), resp.Timestamp.UTC()); err != nil {
-		e.log.Error("finish send failed", "device_id", deviceID, "error", err)
+		log.Error("finish send failed", "error", err)
 	}
 }
 

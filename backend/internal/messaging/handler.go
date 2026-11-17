@@ -43,7 +43,10 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	in := SendInput{IdempotencyKey: strings.TrimSpace(r.Header.Get("Idempotency-Key"))}
+	in := SendInput{
+		IdempotencyKey: strings.TrimSpace(r.Header.Get("Idempotency-Key")),
+		RequestID:      httpapi.RequestIDFrom(r.Context()),
+	}
 	ct := r.Header.Get("Content-Type")
 	if strings.HasPrefix(ct, "multipart/form-data") {
 		r.Body = http.MaxBytesReader(w, r.Body, media.MaxBytes+1<<20)
@@ -174,7 +177,7 @@ func (h *Handler) resend(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	msg, err := h.svc.Resend(r.Context(), user, tenant, r.PathValue("id"))
+	msg, err := h.svc.Resend(r.Context(), user, tenant, r.PathValue("id"), httpapi.RequestIDFrom(r.Context()))
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -246,7 +249,7 @@ func (h *Handler) reply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	in := ReplyInput{}
+	in := ReplyInput{RequestID: httpapi.RequestIDFrom(r.Context())}
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		r.Body = http.MaxBytesReader(w, r.Body, media.MaxBytes+1<<20)
 		if err := r.ParseMultipartForm(media.MaxBytes + 1<<20); err != nil {

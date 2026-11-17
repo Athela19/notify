@@ -45,7 +45,7 @@ func (e *Engine) purgeSession(ctx context.Context, deviceID string) {
 func (e *Engine) handleLoggedOut(deviceID string) {
 	ctx := context.Background()
 	e.clearFails(deviceID)
-	e.log.Info("whatsapp logged out", "device_id", deviceID)
+	e.log.Warn("whatsapp logged out", "device_id", deviceID, "event", "device.logged_out")
 	e.purgeSession(ctx, deviceID)
 	if err := setLoggedOut(ctx, e.pool, deviceID); err != nil {
 		e.log.Error("set logged_out failed", "device_id", deviceID, "error", err)
@@ -60,7 +60,7 @@ func (e *Engine) handleTemporaryBan(deviceID string, ban *events.TemporaryBan) {
 		return
 	}
 	ctx := context.Background()
-	e.log.Warn("whatsapp temporary ban", "device_id", deviceID, "code", ban.Code)
+	e.log.Warn("whatsapp temporary ban", "device_id", deviceID, "code", ban.Code, "event", "device.temporary_ban")
 	changed, err := setSuspendedIfActive(ctx, e.pool, deviceID)
 	if err != nil {
 		e.log.Error("set suspended failed", "device_id", deviceID, "error", err)

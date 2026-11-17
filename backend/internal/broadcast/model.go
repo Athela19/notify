@@ -45,6 +45,7 @@ type CreateInput struct {
 	MediaPath  string
 	MediaMIME  string
 	MediaName  string
+	RequestID  string
 }
 
 type ListFilter struct {

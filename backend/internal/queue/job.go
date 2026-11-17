@@ -29,6 +29,7 @@ type SendPayload struct {
 	MediaPath string `json:"media_path"`
 	MediaMIME string `json:"media_mime"`
 	MediaName string `json:"media_name"`
+	RequestID string `json:"request_id"`
 }
 
 type Repo struct {

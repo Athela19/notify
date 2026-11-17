@@ -7,12 +7,17 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	metricspkg "notifwa/internal/platform/metrics"
 )
 
 type Deps struct {
 	Log           *slog.Logger
 	DB            *pgxpool.Pool
 	Origins       []string
+	Metrics       *metricspkg.Registry
+	MetricsToken  string
+	Env           string
 	Auth          http.Handler
 	Tenant        http.Handler
 	Devices       http.Handler
@@ -70,6 +75,9 @@ func New(d Deps) http.Handler {
 		mux.Handle("/api/v1/realtime/ws", d.Realtime)
 	}
 
+	metricsHTTP := &metricsEndpoint{deps: d}
+	mux.Handle("GET /internal/metrics", metricsHTTP)
+
 	for _, path := range []string{"/health/live", "/api/v1/health/live"} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			WriteData(w, http.StatusOK, map[string]string{"status": "ok"}, nil)
@@ -93,5 +101,5 @@ func New(d Deps) http.Handler {
 		WriteError(w, r, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan.")
 	})
 
-	return Chain(mux, RequestID, Recover(d.Log), Logger(d.Log), CORS(d.Origins))
+	return Chain(mux, RequestID, MetricsMiddleware(d.Metrics), Recover(d.Log), Logger(d.Log), CORS(d.Origins))
 }

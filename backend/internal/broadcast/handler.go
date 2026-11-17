@@ -38,7 +38,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	in := CreateInput{}
+	in := CreateInput{RequestID: httpapi.RequestIDFrom(r.Context())}
 	ct := r.Header.Get("Content-Type")
 	if strings.HasPrefix(ct, "multipart/form-data") {
 		r.Body = http.MaxBytesReader(w, r.Body, 20<<20)

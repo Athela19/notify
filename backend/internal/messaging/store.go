@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"notifwa/internal/platform/metrics"
 	"notifwa/internal/platform/realtime"
 )
 
@@ -226,6 +227,7 @@ func (s *Store) FinishSend(ctx context.Context, messageID, jobID, providerID str
 	}
 	publishBroadcastProgress(ctx, s.pool, progress)
 	if tag.RowsAffected() > 0 {
+		metrics.Inc("notify_messages_sent_total", map[string]string{"status": "sent"})
 		s.publishStatusByID(ctx, messageID)
 	}
 	return nil
@@ -275,6 +277,8 @@ func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason str
 	}
 	publishBroadcastProgress(ctx, s.pool, progress)
 	if tag.RowsAffected() > 0 {
+		metrics.Inc("notify_messages_sent_total", map[string]string{"status": "failed"})
+		metrics.Inc("notify_jobs_failed_total", map[string]string{"reason": code})
 		s.publishStatusByID(ctx, messageID)
 	}
 	return nil

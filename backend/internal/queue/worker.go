@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,20 +27,27 @@ type Worker struct {
 	wait  time.Duration
 	pace  time.Duration
 	poll  time.Duration
+
+	failMu         sync.Mutex
+	failures       []time.Time
+	lastFailWarn   time.Time
+	lastJob        time.Time
+	lastQueueCheck time.Time
 }
 
 func NewWorker(pool *pgxpool.Pool, log *slog.Logger) *Worker {
 	host, _ := os.Hostname()
 	return &Worker{
-		repo:  NewRepo(pool),
-		store: messaging.NewStore(pool),
-		pool:  pool,
-		log:   log,
-		id:    fmt.Sprintf("%s-%d", host, os.Getpid()),
-		lease: 2 * time.Minute,
-		wait:  60 * time.Second,
-		pace:  1500 * time.Millisecond,
-		poll:  500 * time.Millisecond,
+		repo:    NewRepo(pool),
+		store:   messaging.NewStore(pool),
+		pool:    pool,
+		log:     log,
+		id:      fmt.Sprintf("%s-%d", host, os.Getpid()),
+		lease:   2 * time.Minute,
+		wait:    60 * time.Second,
+		pace:    1500 * time.Millisecond,
+		poll:    500 * time.Millisecond,
+		lastJob: time.Now(),
 	}
 }
 
@@ -66,7 +74,11 @@ func (w *Worker) Run(ctx context.Context) error {
 				w.log.Info("reaper recovered", "count", n)
 			}
 		case <-tick.C:
-			if err := w.step(ctx); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			err := w.step(ctx)
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+				w.checkStuckQueue(ctx)
+			case err != nil:
 				w.log.Warn("worker step failed", "error", err)
 			}
 		}
@@ -81,15 +93,20 @@ func (w *Worker) step(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	w.lastJob = time.Now()
 	return w.handle(ctx, job)
 }
 
 func (w *Worker) handle(ctx context.Context, job Job) error {
 	p, err := ParseSend(job.Payload)
+	log := w.log.With("job_id", job.ID, "message_id", p.MessageID, "request_id", p.RequestID)
 	if err != nil || p.MessageID == "" || p.DeviceID == "" {
+		log.Warn("job payload invalid", "error", err)
 		_ = w.repo.Fail(ctx, job.ID, "payload invalid")
 		if p.MessageID != "" {
-			_ = w.store.FailSend(ctx, p.MessageID, job.ID, "PROVIDER_ERROR", "Payload job tidak valid.")
+			w.failSend(ctx, p.MessageID, job.ID, "PROVIDER_ERROR", "Payload job tidak valid.")
+		} else {
+			w.noteJobFailure("INVALID_PAYLOAD")
 		}
 		return nil
 	}
@@ -97,7 +114,7 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 	tenantStatus, err := w.repo.TenantStatus(ctx, job.TenantID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			_ = w.store.FailSend(ctx, p.MessageID, job.ID, "TENANT_DELETED", "Tenant tidak ditemukan.")
+			w.failSend(ctx, p.MessageID, job.ID, "TENANT_DELETED", "Tenant tidak ditemukan.")
 			return nil
 		}
 		return err
@@ -106,7 +123,7 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 		delay, fail := suspendDecision(job.CreatedAt, time.Now().UTC())
 		if fail {
 			_ = w.repo.Fail(ctx, job.ID, "Akun sedang ditangguhkan.")
-			_ = w.store.FailSend(ctx, p.MessageID, job.ID, "ACCOUNT_SUSPENDED", "Akun sedang ditangguhkan.")
+			w.failSend(ctx, p.MessageID, job.ID, "ACCOUNT_SUSPENDED", "Akun sedang ditangguhkan.")
 			return nil
 		}
 		if delay {
@@ -117,7 +134,7 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 
 	status, err := w.repo.DeviceStatus(ctx, p.DeviceID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		_ = w.store.FailSend(ctx, p.MessageID, job.ID, "DEVICE_DELETED", "Device sudah dihapus.")
+		w.failSend(ctx, p.MessageID, job.ID, "DEVICE_DELETED", "Device sudah dihapus.")
 		return nil
 	}
 	if err != nil {
@@ -126,30 +143,32 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 
 	switch status {
 	case "logged_out":
-		_ = w.store.FailSend(ctx, p.MessageID, job.ID, "DEVICE_LOGGED_OUT", "Device sudah logout dari WhatsApp.")
+		log.Warn("device logged out", "device_id", p.DeviceID)
+		w.failSend(ctx, p.MessageID, job.ID, "DEVICE_LOGGED_OUT", "Device sudah logout dari WhatsApp.")
 		return nil
 	case "suspended":
-		_ = w.store.FailSend(ctx, p.MessageID, job.ID, "ACCOUNT_SUSPENDED", "Device sedang ditangguhkan.")
+		log.Warn("device suspended", "device_id", p.DeviceID)
+		w.failSend(ctx, p.MessageID, job.ID, "ACCOUNT_SUSPENDED", "Device sedang ditangguhkan.")
 		return nil
 	case "connected":
 		// ok
 	default:
 		until := time.Now().UTC().Add(30 * time.Second)
 		if job.Attempts >= 30 {
-			_ = w.store.FailSend(ctx, p.MessageID, job.ID, "DEVICE_UNAVAILABLE", "Device tidak tersedia terlalu lama.")
+			w.failSend(ctx, p.MessageID, job.ID, "DEVICE_UNAVAILABLE", "Device tidak tersedia terlalu lama.")
 			return nil
 		}
 		return w.repo.Delay(ctx, job.ID, until, "device not connected")
 	}
 
 	if err := w.store.MarkProcessing(ctx, p.MessageID); err != nil {
-		w.log.Warn("mark processing failed", "job_id", job.ID, "error", err)
+		log.Warn("mark processing failed", "error", err)
 	}
 	if err := w.repo.SetStage(ctx, job.ID, "dispatching", w.lease); err != nil {
 		return err
 	}
 
-	cmd, _ := json.Marshal(map[string]string{
+	cmd := map[string]string{
 		"op":         "send",
 		"job_id":     job.ID,
 		"message_id": p.MessageID,
@@ -159,11 +178,15 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 		"media_path": p.MediaPath,
 		"media_mime": p.MediaMIME,
 		"media_name": p.MediaName,
-	})
+	}
+	if p.RequestID != "" {
+		cmd["request_id"] = p.RequestID
+	}
+	payload, _ := json.Marshal(cmd)
 	if err := realtime.Publish(ctx, w.pool, realtime.Event{
 		DeviceID: p.DeviceID,
 		Type:     "command",
-		Payload:  string(cmd),
+		Payload:  string(payload),
 	}); err != nil {
 		_ = w.repo.Delay(ctx, job.ID, time.Now().UTC().Add(5*time.Second), "publish failed")
 		return err
@@ -181,11 +204,59 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 			continue
 		}
 		if st == "done" || st == "failed" || st == "cancelled" {
+			if st == "failed" {
+				w.noteJobFailure("JOB_FAILED")
+			}
 			time.Sleep(w.pace)
 			return nil
 		}
 	}
 
-	_ = w.store.FailSend(ctx, p.MessageID, job.ID, "OUTCOME_UNKNOWN", "Hasil pengiriman tidak diketahui. Silakan kirim ulang.")
+	w.failSend(ctx, p.MessageID, job.ID, "OUTCOME_UNKNOWN", "Hasil pengiriman tidak diketahui. Silakan kirim ulang.")
 	return nil
+}
+
+func (w *Worker) failSend(ctx context.Context, messageID, jobID, code, reason string) {
+	if err := w.store.FailSend(ctx, messageID, jobID, code, reason); err != nil {
+		w.log.Warn("mark message failed", "job_id", jobID, "message_id", messageID, "reason", code, "error", err)
+	}
+	w.noteJobFailure(code)
+}
+
+func (w *Worker) noteJobFailure(reason string) {
+	now := time.Now()
+	cutoff := now.Add(-5 * time.Minute)
+	w.failMu.Lock()
+	kept := w.failures[:0]
+	for _, at := range w.failures {
+		if at.After(cutoff) {
+			kept = append(kept, at)
+		}
+	}
+	w.failures = append(kept, now)
+	count := len(w.failures)
+	shouldWarn := count > 10 && now.Sub(w.lastFailWarn) > 5*time.Minute
+	if shouldWarn {
+		w.lastFailWarn = now
+	}
+	w.failMu.Unlock()
+	if shouldWarn {
+		w.log.Warn("job failure threshold exceeded", "count", count, "window", "5m", "reason", reason)
+	}
+}
+
+func (w *Worker) checkStuckQueue(ctx context.Context) {
+	now := time.Now()
+	if !w.lastQueueCheck.IsZero() && now.Sub(w.lastQueueCheck) < time.Minute {
+		return
+	}
+	w.lastQueueCheck = now
+	var depth int
+	if err := w.pool.QueryRow(ctx, `SELECT COUNT(*) FROM jobs WHERE status = 'queued'`).Scan(&depth); err != nil {
+		w.log.Warn("queue depth check failed", "error", err)
+		return
+	}
+	if depth > 0 && now.Sub(w.lastJob) > 10*time.Minute {
+		w.log.Warn("worker idle with queued jobs", "queued", depth, "idle_seconds", int(now.Sub(w.lastJob).Seconds()))
+	}
 }

@@ -2,8 +2,7 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/TRD.md` (§5.1–5.5), `docs/AGENT.md` (§7).
 
-Status: belum dikerjakan.
-Prasyarat: tidak ada (manfaat paling besar setelah plan 05 dan 10).
+Status: selesai - request ID dipropagasikan, metrik Prometheus tersedia di `/internal/metrics`, peringatan log ditambahkan; verifikasi manual scrape/DB-down menunggu environment. Prasyarat: tidak ada (manfaat paling besar setelah plan 05 dan 10).
 
 ## 1. Tujuan
 
@@ -123,10 +122,11 @@ Jangan membuat subsystem alert baru; cukup log level `warn`/`error` dengan field
 
 ## 8. Definisi Selesai
 
-- [ ] `request_id` bisa dilacak dari HTTP sampai worker/engine.
-- [ ] Metrik utama tersedia dan terisi.
-- [ ] Peringatan log untuk kondisi kritis.
-- [ ] Test dan build lulus.
+- [x] `request_id` bisa dilacak dari HTTP sampai worker/engine.
+- [x] Metrik utama tersedia dan terisi.
+- [x] Peringatan log untuk kondisi kritis.
+- [x] Test dan build lulus.
+- [ ] Integration test `request_id` dan scrape manual sebelum/sesudah kirim pesan (butuh `TEST_DATABASE_URL` dan runtime API/worker).
 
 ## 9. Follow-up
 

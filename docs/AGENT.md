@@ -112,6 +112,7 @@ docker compose down
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | UUID device untuk smoke claim (tanpa `connect` API); ditolak jika `APP_ENV=production` |
 | `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing QR sebelum kembali `pending` |
 | `WEBHOOK_SECRET_KEY` | — | Wajib untuk API/dispatcher/worker/engine; AES-256-GCM 32 byte hex (64 karakter) |
+| `METRICS_TOKEN` | kosong | Bearer token `GET /internal/metrics`; kosong = hanya loopback saat production |
 | `RETENTION_ENABLED` | `true` | Mematikan seluruh job retensi worker |
 | `RETENTION_DRY_RUN` | `false` | Hanya hitung kandidat, tidak menghapus |
 | `RETENTION_INTERVAL` | `6h` | Jarak antar siklus retensi |

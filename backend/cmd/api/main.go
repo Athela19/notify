@@ -21,6 +21,7 @@ import (
 	"notifwa/internal/platform/config"
 	"notifwa/internal/platform/db"
 	"notifwa/internal/platform/httpapi"
+	"notifwa/internal/platform/metrics"
 	"notifwa/internal/platform/realtime"
 	"notifwa/internal/tenant"
 	"notifwa/internal/webhook"
@@ -72,6 +73,9 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 
 	if err := httpapi.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		return err
+	}
+	if cfg.Env == "production" && cfg.MetricsToken == "" {
+		log.Warn("METRICS_TOKEN kosong; /internal/metrics hanya menerima akses loopback")
 	}
 
 	origins := append([]string{}, cfg.CORSOrigins...)
@@ -152,6 +156,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 			Messages: msgHTTP, Conversations: msgHTTP, Broadcasts: broadcastHTTP,
 			Dashboard: dashboardHTTP, APIKeys: apiKeyHandler, Webhooks: webhookHandler, AuditLogs: auditHandler,
 			Realtime: http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
+			Metrics:  metrics.Default, MetricsToken: cfg.MetricsToken, Env: cfg.Env,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0,

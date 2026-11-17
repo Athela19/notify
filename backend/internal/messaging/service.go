@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"notifwa/internal/auth"
-	"notifwa/internal/media"
+	"notifwa/internal/platform/metrics"
 )
 
 const (
@@ -182,18 +182,7 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 	if err := s.store.TouchConversation(ctx, tx, conv.ID, msg.ID, now, 0); err != nil {
 		return Message{}, err
 	}
-	jobPayload := map[string]string{
-		"message_id": msg.ID,
-		"device_id":  in.DeviceID,
-		"to":         phone,
-		"text":       text,
-		"msg_type":   msgType,
-	}
-	if hasMedia {
-		jobPayload["media_path"] = media.Abs(in.MediaPath)
-		jobPayload["media_mime"] = in.MediaMIME
-		jobPayload["media_name"] = in.MediaName
-	}
+	jobPayload := sendJobPayload(msg.ID, phone, text, msgType, in)
 	if _, err := s.store.InsertJob(ctx, tx, tenant.ID, "send_message", jobPayload); err != nil {
 		return Message{}, err
 	}
@@ -206,6 +195,7 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 		return Message{}, err
 	}
 	msg.To = &phone
+	metrics.Inc("notify_messages_enqueued_total", map[string]string{"type": msgType})
 	publishMessageCreated(ctx, s.pool, msg)
 	publishConversationUpdated(ctx, s.pool, tenant.ID, in.DeviceID, conv.ID, 0, previewFromContent(msg.Content, msg.Type), msg.CreatedAt)
 	return msg, nil
@@ -268,7 +258,7 @@ func (s *Service) Media(ctx context.Context, tenantID, id string) (MediaFile, er
 	return MediaFile{Path: body.MediaPath, MIME: body.MediaMIME, Name: body.MediaName}, nil
 }
 
-func (s *Service) Resend(ctx context.Context, user auth.User, tenant auth.Tenant, id string) (Message, error) {
+func (s *Service) Resend(ctx context.Context, user auth.User, tenant auth.Tenant, id, requestID string) (Message, error) {
 	if err := requireVerified(user); err != nil {
 		return Message{}, err
 	}
@@ -297,6 +287,7 @@ func (s *Service) Resend(ctx context.Context, user auth.User, tenant auth.Tenant
 		MediaPath: body.MediaPath,
 		MediaMIME: body.MediaMIME,
 		MediaName: body.MediaName,
+		RequestID: requestID,
 	})
 }
 
@@ -384,6 +375,7 @@ func (s *Service) Reply(ctx context.Context, user auth.User, tenant auth.Tenant,
 		MediaPath: in.MediaPath,
 		MediaMIME: in.MediaMIME,
 		MediaName: in.MediaName,
+		RequestID: in.RequestID,
 	})
 }
 

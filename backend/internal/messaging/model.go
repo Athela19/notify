@@ -83,6 +83,7 @@ type SendInput struct {
 	MediaPath       string
 	MediaMIME       string
 	MediaName       string
+	RequestID       string
 }
 
 type ReplyInput struct {
@@ -91,6 +92,7 @@ type ReplyInput struct {
 	MediaPath string
 	MediaMIME string
 	MediaName string
+	RequestID string
 }
 
 type ListFilter struct {

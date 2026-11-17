@@ -118,19 +118,23 @@ func (s *Service) Stats(ctx context.Context, user auth.User, tenant auth.Tenant,
 	}, nil
 }
 
-func (s *Service) Activities(ctx context.Context, user auth.User, tenantID string, limit int) ([]Activity, error) {
+func (s *Service) Activities(ctx context.Context, user auth.User, tenantID string, limit, offset int) ([]Activity, error) {
 	if err := requireVerified(user); err != nil {
 		return nil, err
 	}
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
+	if offset < 0 {
+		offset = 0
+	}
+	fetch := limit + offset
 
-	audits, err := s.repo.RecentDeviceAudits(ctx, tenantID, limit)
+	audits, err := s.repo.RecentDeviceAudits(ctx, tenantID, fetch)
 	if err != nil {
 		return nil, err
 	}
-	msgs, err := s.repo.RecentMessageActivities(ctx, tenantID, limit)
+	msgs, err := s.repo.RecentMessageActivities(ctx, tenantID, fetch)
 	if err != nil {
 		return nil, err
 	}
@@ -164,6 +168,10 @@ func (s *Service) Activities(ctx context.Context, user auth.User, tenantID strin
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].OccurredAt.After(out[j].OccurredAt)
 	})
+	if offset >= len(out) {
+		return []Activity{}, nil
+	}
+	out = out[offset:]
 	if len(out) > limit {
 		out = out[:limit]
 	}

@@ -102,7 +102,7 @@ func (r *Repo) RecentDeviceAudits(ctx context.Context, tenantID string, limit in
 		FROM audit_logs
 		WHERE tenant_id = $1::uuid
 		  AND action IN ('device.connect', 'device.disconnect', 'device.connected')
-		ORDER BY created_at DESC
+		ORDER BY created_at DESC, id DESC
 		LIMIT $2`, tenantID, limit)
 	if err != nil {
 		return nil, err
@@ -137,7 +137,7 @@ func (r *Repo) RecentMessageActivities(ctx context.Context, tenantID string, lim
 			OR (direction = 'inbound')
 			OR status = 'failed'
 		  )
-		ORDER BY created_at DESC
+		ORDER BY created_at DESC, id DESC
 		LIMIT $2`, tenantID, limit)
 	if err != nil {
 		return nil, err

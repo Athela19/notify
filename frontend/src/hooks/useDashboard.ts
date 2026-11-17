@@ -1,6 +1,8 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { dashboardApi } from '../services/dashboard.ts'
 import type { StatsPeriod } from '../types/dashboard.ts'
+
+const ACTIVITY_PAGE_SIZE = 20
 
 export const dashboardKeys = {
   all: ['dashboard'] as const,
@@ -27,9 +29,15 @@ export function useDashboardStats(period: StatsPeriod) {
 }
 
 export function useDashboardActivities() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: dashboardKeys.activities(),
-    queryFn: async () => (await dashboardApi.activities(20)).activities,
+    queryFn: async ({ pageParam }) =>
+      (await dashboardApi.activities(ACTIVITY_PAGE_SIZE, pageParam)).activities,
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, pages) =>
+      lastPage.length < ACTIVITY_PAGE_SIZE
+        ? undefined
+        : pages.reduce((total, page) => total + page.length, 0),
     refetchInterval: 60_000,
   })
 }

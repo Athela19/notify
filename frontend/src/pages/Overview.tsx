@@ -1,15 +1,13 @@
 import {
   AlertCircle,
   Inbox,
+  Loader2,
   MessageSquare,
   Smartphone,
   Wallet,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import Badge from '../components/ui/Badge.tsx'
-import Button from '../components/ui/Button.tsx'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Card from '../components/ui/Card.tsx'
-import Dialog from '../components/ui/Dialog.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import ListRow from '../components/ui/ListRow.tsx'
@@ -30,8 +28,6 @@ const periodOptions = [
   { value: '30d', label: '30 hari' },
 ]
 
-const PREVIEW_LIMIT = 5
-
 const numberFmt = new Intl.NumberFormat('id-ID')
 
 function formatCount(value: number | undefined): string {
@@ -39,21 +35,6 @@ function formatCount(value: number | undefined): string {
     return '—'
   }
   return numberFmt.format(value)
-}
-
-function activityTone(type: string): 'success' | 'error' | 'info' | 'warning' | 'neutral' {
-  switch (type) {
-    case 'device.connected':
-    case 'message.sent':
-    case 'message.received':
-      return 'success'
-    case 'device.disconnected':
-      return 'warning'
-    case 'message.failed':
-      return 'error'
-    default:
-      return 'neutral'
-  }
 }
 
 function PeriodChart({
@@ -154,15 +135,7 @@ function ActivityRow({ item }: { item: Activity }) {
   const formatDateTime = useFormatDateTime()
   return (
     <ListRow className="px-5 py-3">
-      <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="truncate text-sm font-medium text-neutral-800">{item.title}</p>
-          <Badge tone={activityTone(item.type)}>{item.type.replace('.', ' · ')}</Badge>
-        </div>
-        {item.description && (
-          <p className="truncate text-[13px] text-neutral-500">{item.description}</p>
-        )}
-      </div>
+      <p className="min-w-0 truncate text-sm font-medium text-neutral-800">{item.title}</p>
       <time className="shrink-0 text-[12px] text-neutral-400" dateTime={item.occurred_at}>
         {formatDateTime(item.occurred_at)}
       </time>
@@ -172,7 +145,6 @@ function ActivityRow({ item }: { item: Activity }) {
 
 export default function Overview() {
   const [period, setPeriod] = useState<StatsPeriod>('today')
-  const [activityOpen, setActivityOpen] = useState(false)
 
   const overview = useOverview()
   const stats = useDashboardStats(period)
@@ -180,20 +152,48 @@ export default function Overview() {
 
   const o = overview.data
   const kpi = [
-    { label: 'Total Devices', value: o?.total_devices, empty: false as const, icon: Smartphone },
-    { label: 'Failed Messages', value: o?.failed_messages, empty: false as const, icon: AlertCircle },
-    { label: 'Received Messages', value: o?.received_messages, empty: false as const, icon: Inbox },
+    { label: 'Total Perangkat', value: o?.total_devices, empty: false as const, icon: Smartphone },
+    { label: 'Pesan Gagal', value: o?.failed_messages, empty: false as const, icon: AlertCircle },
+    { label: 'Pesan Diterima', value: o?.received_messages, empty: false as const, icon: Inbox },
     { label: 'Total Pengeluaran', value: undefined, empty: true as const, icon: Wallet },
   ]
 
-  const allActivities = activities.data ?? []
-  const preview = allActivities.slice(0, PREVIEW_LIMIT)
+  // Flatten all pages and deduplicate by ID
+  const flatActivities = useMemo(() => {
+    const seen = new Set<string>()
+    const out: Activity[] = []
+    for (const page of activities.data?.pages ?? []) {
+      for (const item of page) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id)
+          out.push(item)
+        }
+      }
+    }
+    return out
+  }, [activities.data?.pages])
+
+  const sentinelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!activities.hasNextPage || activities.isFetchingNextPage) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          activities.fetchNextPage()
+        }
+      },
+      { rootMargin: '100px', threshold: 0 },
+    )
+    if (sentinelRef.current) observer.observe(sentinelRef.current)
+    return () => observer.disconnect()
+  }, [activities.hasNextPage, activities.isFetchingNextPage])
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-      <PageHeader title="Overview" />
+    <section className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageHeader title="Ringkasan" className="shrink-0" />
 
-      <div className="grid shrink-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid shrink-0 grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {kpi.map((item) => (
           <Card key={item.label}>
             <div className="flex items-start justify-between gap-3">
@@ -218,11 +218,13 @@ export default function Overview() {
         ))}
       </div>
 
-      <div className="grid min-h-0 flex-1 gap-4 overflow-hidden xl:grid-cols-3">
-        <Card padding="none" className="flex min-h-0 flex-col overflow-hidden xl:col-span-2">
+      <div className="grid gap-4 xl:grid-cols-3 xl:flex-1 xl:min-h-0">
+        <Card
+          padding="none"
+          className="flex flex-col overflow-hidden xl:min-h-0 xl:col-span-2 sm:mx-0"
+        >
           <SectionHeader
-            title="Statistik periode"
-            description={`Volume pesan${stats.data?.timezone ? ` · ${stats.data.timezone}` : ''}`}
+            title="Statistik Periode"
             actions={
               <FilterSelect
                 label="Periode"
@@ -232,10 +234,10 @@ export default function Overview() {
                 onValueChange={(value) => setPeriod(value as StatsPeriod)}
               />
             }
-            className="items-center border-b border-neutral-200 px-5 py-4"
+            className="items-center border-b border-neutral-200 px-5 py-4 shrink-0"
           />
-          <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
-            <div className="min-h-0 flex-1">
+          <div className="flex-1 min-h-0 px-5 py-4">
+            <div className="h-48 sm:h-56 xl:h-auto xl:min-h-0 xl:flex-1">
               <PeriodChart
                 series={stats.data?.series ?? []}
                 loading={stats.isLoading && !stats.data}
@@ -262,67 +264,44 @@ export default function Overview() {
           </div>
         </Card>
 
-        <Card padding="none" className="flex min-h-0 flex-col overflow-hidden">
+        <Card padding="none" className="flex flex-col overflow-hidden xl:min-h-0 mb-5">
           <SectionHeader
             title="Aktivitas terbaru"
-            description="Perangkat dan pesan"
-            actions={
-              allActivities.length > 0 ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="shrink-0"
-                  onClick={() => setActivityOpen(true)}
-                >
-                  Lihat semua
-                </Button>
-              ) : undefined
-            }
-            className="items-start border-b border-neutral-200 px-5 py-4"
+            className="border-b border-neutral-200 px-5 py-4 shrink-0"
           />
-          {activities.isLoading && !activities.data ? (
-            <div className="space-y-3 px-5 py-5">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-10 animate-pulse rounded bg-neutral-100" />
-              ))}
-            </div>
-          ) : preview.length > 0 ? (
-            <ul className="min-h-0 flex-1 overflow-hidden">
-              {preview.map((item) => (
-                <ActivityRow key={item.id} item={item} />
-              ))}
-            </ul>
-          ) : (
-            <EmptyState
-              icon={MessageSquare}
-              title="Belum ada aktivitas"
-              description="Aktivitas muncul setelah perangkat terhubung dan pesan mulai dikirim."
-              className="flex-1 px-5 py-8"
-            />
-          )}
+          <div className="flex-1 min-h-0 card-content-scroll pb-4">
+            {activities.isLoading && !activities.data ? (
+              <div className="space-y-3 py-5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="h-10 animate-pulse rounded bg-neutral-100" />
+                ))}
+              </div>
+            ) : flatActivities.length > 0 ? (
+              <>
+                <ul>
+                  {flatActivities.map((item) => (
+                    <ActivityRow key={item.id} item={item} />
+                  ))}
+                </ul>
+                {activities.hasNextPage && (
+                  <div ref={sentinelRef} className="flex items-center justify-center py-3">
+                    {activities.isFetchingNextPage && (
+                      <Loader2 className="h-5 w-5 animate-spin text-neutral-400" aria-hidden="true" />
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <EmptyState
+                icon={MessageSquare}
+                title="Belum ada aktivitas"
+                description="Aktivitas muncul setelah perangkat terhubung dan pesan mulai dikirim."
+                className="py-8"
+              />
+            )}
+          </div>
         </Card>
       </div>
-
-      <Dialog
-        open={activityOpen}
-        onClose={() => setActivityOpen(false)}
-        title="Aktivitas terbaru"
-        description="Perubahan perangkat dan status pengiriman pesan."
-        className="max-w-lg"
-      >
-        <div className="ui-scroll max-h-[min(60vh,28rem)] overflow-y-auto rounded-md border border-neutral-200">
-          {allActivities.length > 0 ? (
-            <ul>
-              {allActivities.map((item) => (
-                <ActivityRow key={item.id} item={item} />
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="Belum ada aktivitas" className="py-10" />
-          )}
-        </div>
-      </Dialog>
     </section>
   )
 }

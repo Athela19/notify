@@ -112,4 +112,15 @@
     border: 2px solid transparent;
     background-clip: content-box;
   }
+
+  .card-content-scroll {
+    @apply overflow-y-auto;
+    max-height: calc(100vh - 380px);
+  }
+
+  @media (min-width: 1280px) {
+    .card-content-scroll {
+      max-height: none;
+    }
+  }
 }

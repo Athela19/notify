@@ -61,7 +61,13 @@ func (h *Handler) activities(w http.ResponseWriter, r *http.Request) {
 			limit = n
 		}
 	}
-	items, err := h.svc.Activities(r.Context(), user, tenant.ID, limit)
+	offset := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("offset")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			offset = n
+		}
+	}
+	items, err := h.svc.Activities(r.Context(), user, tenant.ID, limit, offset)
 	if err != nil {
 		h.fail(w, r, err)
 		return

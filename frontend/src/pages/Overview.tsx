@@ -237,7 +237,7 @@ export default function Overview() {
             className="items-center border-b border-neutral-200 px-5 py-4 shrink-0"
           />
           <div className="flex-1 min-h-0 px-5 py-4">
-            <div className="h-48 sm:h-56 xl:h-auto xl:min-h-0 xl:flex-1">
+            <div className="h-48 sm:h-56 xl:h-72 2xl:h-80">
               <PeriodChart
                 series={stats.data?.series ?? []}
                 loading={stats.isLoading && !stats.data}

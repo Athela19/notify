@@ -264,14 +264,14 @@ export default function Overview() {
           </div>
         </Card>
 
-        <Card padding="none" className="flex flex-col overflow-hidden xl:min-h-0 mb-5">
+        <Card padding="none" className="flex flex-col overflow-hidden xl:min-h-0 mb-5 md:mb-0">
           <SectionHeader
             title="Aktivitas terbaru"
             className="border-b border-neutral-200 px-5 py-4 shrink-0"
           />
           <div className="flex-1 min-h-0 card-content-scroll pb-4">
             {activities.isLoading && !activities.data ? (
-              <div className="space-y-3 py-5">
+              <div className="space-y-3 py-5 mx-5">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <div key={i} className="h-10 animate-pulse rounded bg-neutral-100" />
                 ))}

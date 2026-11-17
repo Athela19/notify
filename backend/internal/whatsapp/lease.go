@@ -42,7 +42,7 @@ func (l *Lease) secs() int {
 func (l *Lease) Claim(ctx context.Context, smokeIDs []string) (Dev, bool, error) {
 	row := l.pool.QueryRow(ctx, `
 		WITH candidate AS (
-			SELECT d.id
+			SELECT d.id, t.status AS tenant_status
 			FROM devices d
 			JOIN tenants t ON t.id = d.tenant_id
 			WHERE d.deleted_at IS NULL
@@ -63,7 +63,7 @@ func (l *Lease) Claim(ctx context.Context, smokeIDs []string) (Dev, bool, error)
 			updated_at = now()
 		FROM candidate c
 		WHERE d.id = c.id
-		RETURNING d.id::text, d.tenant_id::text, d.name, d.status, t.status`,
+		RETURNING d.id::text, d.tenant_id::text, d.name, d.status, c.tenant_status`,
 		l.id, l.secs(), smokeIDs)
 
 	var d Dev

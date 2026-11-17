@@ -7,11 +7,10 @@ import MenuItem, { MenuLink } from './ui/MenuItem.tsx'
 
 type Props = {
   name: string
-  role: string
   onLogout: () => void
 }
 
-export default function UserMenu({ name, role, onLogout }: Props) {
+export default function UserMenu({ name, onLogout }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const menuId = useId()
@@ -56,9 +55,8 @@ export default function UserMenu({ name, role, onLogout }: Props) {
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-600">
           {initials(name)}
         </span>
-        <span className="hidden min-w-0 text-left sm:block">
-          <span className="block truncate text-[13px] font-medium text-neutral-800">{name}</span>
-          <span className="block truncate text-xs text-neutral-500">{role}</span>
+        <span className="hidden truncate text-[13px] font-medium text-neutral-800 sm:block">
+          {name}
         </span>
       </Button>
 

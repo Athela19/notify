@@ -4,10 +4,10 @@ import {
   LayoutDashboard,
   Megaphone,
   MessageSquare,
-  PanelLeftClose,
   Settings,
   Smartphone,
   Webhook,
+  X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
@@ -26,23 +26,23 @@ const sections: { label: string; items: NavItem[] }[] = [
   {
     label: 'Utama',
     items: [
-      { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
-      { to: '/devices', label: 'Devices', icon: Smartphone },
+      { to: '/', label: 'Ringkasan', icon: LayoutDashboard, end: true },
+      { to: '/devices', label: 'Perangkat', icon: Smartphone },
       { to: '/messages', label: 'Percakapan', icon: MessageSquare, end: true },
-      { to: '/messages/history', label: 'Riwayat', icon: History },
-      { to: '/broadcast', label: 'Broadcast', icon: Megaphone },
+      { to: '/messages/history', label: 'Riwayat Pesan', icon: History },
+      { to: '/broadcast', label: 'Siaran', icon: Megaphone },
     ],
   },
   {
-    label: 'Developer',
+    label: 'Pengembang',
     items: [
-      { to: '/api-keys', label: 'API Keys', icon: KeyRound },
-      { to: '/webhooks', label: 'Webhooks', icon: Webhook },
+      { to: '/api-keys', label: 'Kunci API', icon: KeyRound },
+      { to: '/webhooks', label: 'Webhook', icon: Webhook },
     ],
   },
   {
     label: 'Akun',
-    items: [{ to: '/settings', label: 'Settings', icon: Settings }],
+    items: [{ to: '/settings', label: 'Pengaturan', icon: Settings }],
   },
 ]
 
@@ -75,7 +75,7 @@ export default function Sidebar({ onNavigate, onClose, className }: Props) {
             onClick={onClose}
             className="absolute right-3 text-white/70 hover:bg-sidebar-hover hover:text-white focus-visible:ring-brand-400 md:hidden"
           >
-            <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
         )}
       </div>

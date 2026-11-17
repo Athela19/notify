@@ -10,13 +10,6 @@ import RealtimeProvider from './RealtimeProvider.tsx'
 import Sidebar from './Sidebar.tsx'
 import IconButton from './ui/IconButton.tsx'
 
-function roleLabel(role?: string): string {
-  if (role === 'super_admin') {
-    return 'Super Admin'
-  }
-  return 'Pengguna'
-}
-
 export default function Layout() {
   const [drawer, setDrawer] = useState(false)
   const { data } = useMe()
@@ -87,8 +80,8 @@ export default function Layout() {
             aria-modal="true"
             aria-label="Navigasi utama"
             className={cn(
-              'absolute inset-y-0 left-0 w-sidebar shadow-lg transition-transform duration-sidebar',
-              drawer ? 'translate-x-0' : '-translate-x-full',
+              'absolute inset-y-0 right-0 w-sidebar shadow-lg transition-transform duration-sidebar',
+              drawer ? 'translate-x-0' : 'translate-x-full',
             )}
           >
             <Sidebar onNavigate={closeDrawer} onClose={closeDrawer} />
@@ -98,7 +91,6 @@ export default function Layout() {
         <div className="flex min-h-0 flex-1 flex-col md:pl-sidebar">
           <Header
             name={name}
-            role={roleLabel(user?.role)}
             onOpenNav={() => setDrawer(true)}
             onLogout={() => logout.mutate()}
           />

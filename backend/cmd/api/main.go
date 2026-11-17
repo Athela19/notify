@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"notifwa/internal/apikey"
+	"notifwa/internal/audit"
+	"notifwa/internal/auditapi"
 	"notifwa/internal/auth"
 	"notifwa/internal/auth/mailer"
 	"notifwa/internal/broadcast"
@@ -109,6 +111,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	tenantHandler := tenant.NewHTTP(tenant.New(pool, log), guard, log)
 	apiKeyHandler := apikey.NewHTTP(keySvc, guard, log)
 	webhookHandler := webhook.NewHTTP(webhookSvc, guard, log)
+	auditHandler := auditapi.NewHTTP(audit.New(pool, log), guard, log)
 	msgSvc := messaging.New(pool, log)
 	msgSvc.Store().SetEventSink(webhookSvc)
 	msgHTTP := messaging.NewHTTP(msgSvc, guard, log)
@@ -147,7 +150,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		Handler: httpapi.New(httpapi.Deps{
 			Log: log, DB: pool, Origins: origins, Auth: authHandler, Tenant: tenantHandler, Devices: deviceHandler,
 			Messages: msgHTTP, Conversations: msgHTTP, Broadcasts: broadcastHTTP,
-			Dashboard: dashboardHTTP, APIKeys: apiKeyHandler, Webhooks: webhookHandler,
+			Dashboard: dashboardHTTP, APIKeys: apiKeyHandler, Webhooks: webhookHandler, AuditLogs: auditHandler,
 			Realtime: http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

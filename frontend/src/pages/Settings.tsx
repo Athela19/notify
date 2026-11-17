@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ScrollText, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Alert from '../components/ui/Alert.tsx'
 import Badge from '../components/ui/Badge.tsx'
@@ -12,17 +13,20 @@ import SectionHeader from '../components/ui/SectionHeader.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
 import SessionsCard from '../components/settings/SessionsCard.tsx'
 import WorkspaceForm from '../components/settings/WorkspaceForm.tsx'
+import AuditCard from '../components/settings/AuditCard.tsx'
 import { authKeys, useMe } from '../hooks/useMe.ts'
+import { cn } from '../lib/cn.ts'
 import { errorMessage, fieldErrors } from '../lib/errors.ts'
 import { authApi } from '../services/auth.ts'
 import type { User } from '../types/auth.ts'
 
 export default function Settings() {
   const { data, isLoading } = useMe()
+  const [tab, setTab] = useState<'general' | 'audit'>('general')
 
   if (isLoading && !data) {
     return (
-      <section className="max-w-3xl space-y-6">
+      <section className="max-w-4xl space-y-6">
         <PageHeader title="Settings" />
         <Card padding="lg" className="space-y-4">
           <Skeleton className="h-5 w-40" />
@@ -43,15 +47,63 @@ export default function Settings() {
   }
 
   return (
-    <section className="max-w-3xl space-y-6">
+    <section className="max-w-4xl space-y-6">
       <PageHeader title="Settings" />
 
-      <ProfileSection user={data.user} />
-      <EmailSection user={data.user} />
-      <PasswordSection />
-      <WorkspaceForm />
-      <SessionsCard />
+      <div
+        className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
+        role="tablist"
+        aria-label="Bagian settings"
+      >
+        <TabButton active={tab === 'general'} onClick={() => setTab('general')}>
+          <UserRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          Umum
+        </TabButton>
+        <TabButton active={tab === 'audit'} onClick={() => setTab('audit')}>
+          <ScrollText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          Audit
+        </TabButton>
+      </div>
+
+      {tab === 'general' ? (
+        <>
+          <ProfileSection user={data.user} />
+          <EmailSection user={data.user} />
+          <PasswordSection />
+          <WorkspaceForm />
+          <SessionsCard />
+        </>
+      ) : (
+        <AuditCard />
+      )}
     </section>
+  )
+}
+
+function TabButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={cn(
+        'inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition',
+        active
+          ? 'bg-brand-50 text-brand-700'
+          : 'text-neutral-500 hover:bg-neutral-50 hover:text-neutral-700',
+      )}
+    >
+      {children}
+    </button>
   )
 }
 

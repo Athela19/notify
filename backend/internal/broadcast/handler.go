@@ -9,9 +9,11 @@ import (
 	"strconv"
 	"strings"
 
+	"notifwa/internal/audit"
 	"notifwa/internal/auth"
 	"notifwa/internal/media"
 	"notifwa/internal/messaging"
+	"notifwa/internal/platform/auditmeta"
 	"notifwa/internal/platform/httpapi"
 )
 
@@ -90,6 +92,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	audit.BestEffort(r.Context(), h.log, h.svc.pool, auditmeta.Entry(r, tenant.ID, "broadcast.create", "broadcast", b.ID))
 	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"broadcast": b}, nil)
 }
 
@@ -163,6 +166,7 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	audit.BestEffort(r.Context(), h.log, h.svc.pool, auditmeta.Entry(r, tenant.ID, "broadcast.cancel", "broadcast", b.ID))
 	httpapi.WriteData(w, http.StatusOK, map[string]any{"broadcast": b}, nil)
 }
 

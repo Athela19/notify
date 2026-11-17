@@ -10,8 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"notifwa/internal/audit"
 	"notifwa/internal/auth"
 	"notifwa/internal/media"
+	"notifwa/internal/platform/auditmeta"
 	"notifwa/internal/platform/httpapi"
 )
 
@@ -84,6 +86,7 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	audit.BestEffort(r.Context(), h.svc.log, h.svc.pool, auditmeta.Entry(r, tenant.ID, "message.send", "message", msg.ID))
 	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"message": msg}, nil)
 }
 
@@ -176,6 +179,7 @@ func (h *Handler) resend(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	audit.BestEffort(r.Context(), h.svc.log, h.svc.pool, auditmeta.Entry(r, tenant.ID, "message.resend", "message", msg.ID))
 	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"message": msg}, nil)
 }
 
@@ -272,6 +276,7 @@ func (h *Handler) reply(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	audit.BestEffort(r.Context(), h.svc.log, h.svc.pool, auditmeta.Entry(r, tenant.ID, "message.reply", "message", msg.ID))
 	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"message": msg}, nil)
 }
 

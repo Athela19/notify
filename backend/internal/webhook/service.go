@@ -258,7 +258,7 @@ func (s *Service) Rotate(ctx context.Context, user auth.User, tenantID, id strin
 		TenantID:     tenantID,
 		ActorType:    "user",
 		ActorID:      user.ID,
-		Action:       "webhook.rotate",
+		Action:       "webhook.rotate_secret",
 		ResourceType: "webhook_endpoint",
 		ResourceID:   rotated.ID,
 		IP:           meta.IP,

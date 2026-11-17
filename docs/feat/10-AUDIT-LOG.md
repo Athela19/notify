@@ -4,7 +4,7 @@
 |---|---|
 | Modul | AUDIT |
 | Prioritas | P0 |
-| Status | Sebagian — audit autentikasi sudah berjalan |
+| Status | Selesai — audit tulis utama, API baca cursor/filter, tab Audit |
 | Dokumen acuan | [PRD](../PRD.md) · [ERD §3.18](../ERD.md) · [TRD §4.3](../TRD.md) |
 
 ## Tujuan
@@ -36,11 +36,11 @@ Aturan:
 
 ## Acceptance Criteria
 
-- [ ] Aktivitas pada daftar di atas tercatat lengkap dengan actor, tenant, resource, IP, dan request ID.
+- [x] Aktivitas pada daftar di atas tercatat lengkap dengan actor, tenant, resource, IP, dan request ID.
 - [ ] Aksi admin memuat alasan.
-- [ ] Tidak ada secret atau isi pesan di audit log.
-- [ ] Entri tidak dapat diubah atau dihapus dari aplikasi.
-- [ ] Audit log dapat difilter di halaman admin (P1).
+- [x] Tidak ada secret atau isi pesan di audit log.
+- [x] Entri tidak dapat diubah atau dihapus dari aplikasi.
+- [x] Audit log dapat difilter di halaman admin (P1).
 - [ ] Retensi 12 bulan dijalankan oleh job.
 
 ## Kebutuhan UI
@@ -50,8 +50,11 @@ Aturan:
 
 ## Catatan Implementasi
 
-- Tabel `audit_logs` dibuat di `backend/migrations/0001_auth.sql` dengan indeks `(tenant_id, created_at DESC)` dan `(action, created_at DESC)`.
+- Tabel `audit_logs` dibuat di `backend/migrations/0001_auth.sql`; migrasi `0008_audit_logs_read.sql` menambahkan indeks cursor `(tenant_id, created_at DESC, id DESC)` dan filter aksi per tenant.
+- Migrasi `0007_webhooks.sql` dan `0008_audit_logs_read.sql` berurutan setelah migrasi webhook. API key dicatat sebagai `apikey.create`/`apikey.revoke`, webhook sebagai `webhook.*` (termasuk `webhook.rotate_secret`), messaging sebagai `message.send`/`message.resend`/`message.reply`, broadcast sebagai `broadcast.create`/`broadcast.cancel`.
 - Aksi autentikasi dicatat lewat `Service.audit`: `auth.register`, `auth.login`, `auth.logout`, `auth.verify_email`, `auth.email_change_requested`, `auth.email_changed`, `auth.profile_update`, `auth.password_change`, `auth.password_reset_requested`, `auth.password_reset`, `auth.refresh_reuse`.
 - Setiap kegagalan request autentikasi dicatat lewat `Handler.auditFailure` dengan action `<aksi>.failed` (mis. `auth.login.failed`, `auth.register.failed`) dan `resource_type = http_request`. Entri memuat aktor (`user` bila sesi tersedia, selain itu `system`), tenant bila tersedia, IP, request ID, serta alasan `HTTP <status> <kode>`. Penyebab teknis lengkap tetap dicatat di log terstruktur, bukan di audit log.
-- Entri memuat actor user, tenant, resource, IP, request ID, dan reason opsional. Secret/token/OTP tidak dicatat.
-- Belum ada endpoint baca audit, filter admin, job retensi, atau pencatatan aksi device/API key/Webhook/admin.
+- Entri memuat actor user/API key, tenant, resource, IP, request ID, dan reason opsional. Secret/token/OTP/isi pesan tidak dicatat. Helper `internal/platform/auditmeta` membangun entri dari request dan mengisi `actor_id` API key dengan key ID.
+- Endpoint baca `GET /api/v1/audit-logs` memakai cursor `(created_at,id)` menurun, default limit 50/maksimum 100, filter `action`, `resource_type`, `actor_type`, `from`, `to` (RFC3339). Handler berada di paket `internal/auditapi` untuk menghindari import cycle `auth` ↔ `audit`.
+- UI: tab **Audit** di Settings (`components/settings/AuditCard.tsx`) memakai infinite query, filter aksi/resource/aktor/rentang tanggal, tabel klik-baris, dialog detail `request_id`/`reason`, dan tombol muat lebih banyak.
+- Retensi 12 bulan belum aktif; dikerjakan di plan 12.

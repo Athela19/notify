@@ -2,7 +2,7 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/ERD.md` (§3.18), `docs/feat/10-AUDIT-LOG.md`.
 
-Status: belum dikerjakan.
+Status: selesai - audit aksi tulis, endpoint baca cursor/filter, UI tab Audit, unit/build lulus; integration dan verifikasi manual menunggu environment.
 Prasyarat: plan 07 (`internal/audit`), plan 08/09/10 untuk aksi yang diaudit.
 
 ## 1. Tujuan
@@ -71,10 +71,10 @@ Tambahkan ke paket `internal/audit`:
 
 | File | Isi |
 |---|---|
-| `repo.go` | `List(ctx, tenantID, Filter) ([]Entry, Cursor, error)` |
+| `repo.go` | `List(ctx, tenantID, Filter) ([]Log, error)` + cursor |
 | `service.go` | validasi filter, batas limit |
-| `handler.go` | envelope + meta |
-| `routes.go` | `GET /api/v1/audit-logs` |
+| `auditapi/handler.go` | envelope + meta (dipisah agar tidak ada import cycle `auth` ↔ `audit`) |
+| `auditapi/routes.go` | `GET /api/v1/audit-logs` |
 
 Aturan query:
 
@@ -167,11 +167,12 @@ Perilaku UI:
 
 ## 11. Definisi Selesai
 
-- [ ] Aksi tulis utama tercatat.
-- [ ] Endpoint baca dengan filter dan cursor berfungsi.
-- [ ] UI Audit tersedia dan hanya menampilkan data tenant sendiri.
-- [ ] Tidak ada data sensitif di audit.
-- [ ] Test dan build lulus.
+- [x] Aksi tulis utama tercatat.
+- [x] Endpoint baca dengan filter dan cursor berfungsi.
+- [x] UI Audit tersedia dan hanya menampilkan data tenant sendiri.
+- [x] Tidak ada data sensitif di audit.
+- [x] Test dan build lulus.
+- [ ] Integration test isolasi/cursor dan verifikasi manual browser (butuh `TEST_DATABASE_URL` serta API berjalan).
 
 ## 12. Follow-up
 

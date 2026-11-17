@@ -15,6 +15,7 @@ type Props<T> = {
   rowKey: (row: T) => string
   empty?: ReactNode
   className?: string
+  onRowClick?: (row: T) => void
 }
 
 export default function DataTable<T>({
@@ -23,6 +24,7 @@ export default function DataTable<T>({
   rowKey,
   empty = 'Belum ada data',
   className,
+  onRowClick,
 }: Props<T>) {
   return (
     <table className={cn('w-full text-left text-sm', className)}>
@@ -44,7 +46,25 @@ export default function DataTable<T>({
           </tr>
         ) : (
           rows.map((row) => (
-            <tr key={rowKey(row)} className="border-t border-neutral-100">
+            <tr
+              key={rowKey(row)}
+              className={cn(
+                'border-t border-neutral-100',
+                onRowClick && 'cursor-pointer hover:bg-neutral-50 focus:bg-neutral-50 focus:outline-none',
+              )}
+              tabIndex={onRowClick ? 0 : undefined}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              onKeyDown={
+                onRowClick
+                  ? (event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        onRowClick(row)
+                      }
+                    }
+                  : undefined
+              }
+            >
               {columns.map((column) => (
                 <td key={column.key} className={cn('px-3 py-2', column.className)}>
                   {column.cell(row)}

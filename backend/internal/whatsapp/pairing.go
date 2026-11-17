@@ -200,6 +200,7 @@ func (e *Engine) onPaired(ctx context.Context, d Dev, cli *whatsmeow.Client) err
 	if err := auditConnected(ctx, e.pool, d.TenantID, d.ID); err != nil {
 		e.log.Warn("audit device.connected failed", "device_id", d.ID, "error", err)
 	}
+	e.emitDeviceEvent(ctx, d.TenantID, d.ID, "device.connected", "connected")
 	e.log.Info("device connected", "device_id", d.ID)
 	return nil
 }

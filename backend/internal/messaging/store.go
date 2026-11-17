@@ -14,11 +14,22 @@ import (
 )
 
 type Store struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	events EventSink
+}
+
+// EventSink writes webhook outbox events inside the caller's transaction.
+type EventSink interface {
+	Emit(ctx context.Context, tx pgx.Tx, tenantID, eventType string, data any) error
 }
 
 func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
+}
+
+// SetEventSink enables transactional webhook events for message state changes.
+func (s *Store) SetEventSink(events EventSink) {
+	s.events = events
 }
 
 type txish interface {
@@ -169,6 +180,11 @@ func (s *Store) FinishSend(ctx context.Context, messageID, jobID, providerID str
 	}
 	defer tx.Rollback(ctx)
 
+	tenantID, deviceID, err := messageOwner(ctx, tx, messageID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+
 	tag, err := tx.Exec(ctx, `
 		UPDATE messages
 		SET status = 'sent',
@@ -184,6 +200,14 @@ func (s *Store) FinishSend(ctx context.Context, messageID, jobID, providerID str
 	if tag.RowsAffected() > 0 {
 		if err := s.AppendStatus(ctx, tx, messageID, "sent", at, nil); err != nil {
 			return err
+		}
+		if s.events != nil {
+			if err := s.events.Emit(ctx, tx, tenantID, "message.sent", map[string]any{
+				"message_id": messageID, "device_id": deviceID,
+				"provider_message_id": providerID, "status": "sent", "sent_at": at,
+			}); err != nil {
+				return err
+			}
 		}
 	}
 	_, err = tx.Exec(ctx, `
@@ -214,6 +238,10 @@ func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason str
 	}
 	defer tx.Rollback(ctx)
 	now := time.Now().UTC()
+	tenantID, deviceID, err := messageOwner(ctx, tx, messageID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
 	tag, err := tx.Exec(ctx, `
 		UPDATE messages
 		SET status = 'failed', failure_code = $2, failure_reason = $3
@@ -222,6 +250,14 @@ func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason str
 		return err
 	}
 	_ = s.AppendStatus(ctx, tx, messageID, "failed", now, nil)
+	if tag.RowsAffected() > 0 && s.events != nil {
+		if err := s.events.Emit(ctx, tx, tenantID, "message.failed", map[string]any{
+			"message_id": messageID, "device_id": deviceID,
+			"status": "failed", "failure_code": code, "failure_reason": reason, "failed_at": now,
+		}); err != nil {
+			return err
+		}
+	}
 	_, err = tx.Exec(ctx, `
 		UPDATE jobs
 		SET status = 'failed', stage = 'done', last_error = $2,
@@ -370,10 +406,10 @@ func (s *Store) MarkProcessing(ctx context.Context, messageID string) error {
 }
 
 func (s *Store) AdvanceByProvider(ctx context.Context, deviceID, providerID, status string, at time.Time) error {
-	var id, cur string
+	var id, cur, tenantID, msgDeviceID string
 	err := s.pool.QueryRow(ctx, `
-		SELECT id::text, status FROM messages
-		WHERE device_id = $1::uuid AND provider_message_id = $2`, deviceID, providerID).Scan(&id, &cur)
+		SELECT id::text, status, tenant_id::text, device_id::text FROM messages
+		WHERE device_id = $1::uuid AND provider_message_id = $2`, deviceID, providerID).Scan(&id, &cur, &tenantID, &msgDeviceID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -403,6 +439,14 @@ func (s *Store) AdvanceByProvider(ctx context.Context, deviceID, providerID, sta
 	}
 	if err := s.AppendStatus(ctx, tx, id, status, at, nil); err != nil {
 		return err
+	}
+	if s.events != nil && (status == "delivered" || status == "read") {
+		if err := s.events.Emit(ctx, tx, tenantID, "message."+status, map[string]any{
+			"message_id": id, "device_id": msgDeviceID,
+			"provider_message_id": providerID, "status": status, "occurred_at": at,
+		}); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
@@ -464,6 +508,19 @@ func (s *Store) SaveInbound(ctx context.Context, tenantID, deviceID, jid string,
 	if err := s.TouchConversation(ctx, tx, conv.ID, m.ID, at, unread); err != nil {
 		return err
 	}
+	if !fromMe && s.events != nil {
+		data := map[string]any{
+			"message_id": m.ID, "device_id": deviceID, "conversation_id": conv.ID,
+			"contact_id": contact.ID, "direction": "inbound", "type": msgType,
+			"status": "received", "provider_message_id": providerID, "received_at": at,
+		}
+		if phone != nil {
+			data["from"] = *phone
+		}
+		if err := s.events.Emit(ctx, tx, tenantID, "message.received", data); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
@@ -482,6 +539,13 @@ func (s *Store) TenantDevice(ctx context.Context, deviceID string) (tenantID str
 		return "", ErrNotFound
 	}
 	return tenantID, err
+}
+
+func messageOwner(ctx context.Context, q txish, messageID string) (tenantID, deviceID string, err error) {
+	err = q.QueryRow(ctx, `
+		SELECT tenant_id::text, device_id::text FROM messages WHERE id = $1::uuid`, messageID).
+		Scan(&tenantID, &deviceID)
+	return tenantID, deviceID, err
 }
 
 func isUnique(err error, name string) bool {

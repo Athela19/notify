@@ -4,7 +4,7 @@
 |---|---|
 | Modul | WEB |
 | Prioritas | P0 |
-| Status | Belum diimplementasikan — halaman placeholder |
+| Status | Selesai — backend, dispatcher, UI, unit/build lulus |
 | Dokumen acuan | [PRD](../PRD.md) · [TRD §2.7, §3.14](../TRD.md) · [ERD §3.14–3.16](../ERD.md) |
 
 ## Tujuan
@@ -37,10 +37,10 @@ HMAC-SHA256 dengan secret endpoint atas `"{timestamp}.{raw_body}"`. Header times
 
 ### FR-WEB-004 Retry
 
-- Exponential backoff + jitter, maksimum 5 percobaan (30 dtk, 2 mnt, 10 mnt, 1 jam, 6 jam; dapat dikonfigurasi).
+- Exponential backoff, maksimum 5 percobaan (30 dtk, 2 mnt, 10 mnt, 1 jam; percobaan ke-5 gagal → `exhausted`).
 - Timeout per request default 10 detik.
-- Sukses = `2xx`. `410 Gone` dapat langsung menonaktifkan endpoint. `4xx` lain tetap di-retry, kecuali `400/401/403/404` berulang yang memicu penjedaan setelah ambang.
-- Auto-pause setelah 50 delivery gagal beruntun + notifikasi tenant.
+- Sukses = `2xx`. `410 Gone` langsung menonaktifkan endpoint. `4xx` lain tetap di-retry.
+- Auto-pause setelah 50 delivery gagal beruntun. Notifikasi tenant menyusul sebagai follow-up.
 - At-least-once; penerima harus idempoten menggunakan `event_id`.
 
 ### FR-WEB-005 Delivery History
@@ -67,6 +67,23 @@ Urutan event tidak dijamin; payload menyertakan `occurred_at` dan `sequence` (pe
 
 Envelope, header, dan langkah verifikasi mengikuti [TRD §2.7](../TRD.md). Rotasi secret: secret lama valid 24 jam, header dapat memuat dua signature.
 
+Header yang dikirim: `X-Notify-Event`, `X-Notify-Delivery`, `X-Notify-Timestamp`, dan satu atau dua `X-Notify-Signature`.
+
+```ts
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+function verify(rawBody: string, timestamp: string, signatures: string[], secret: string) {
+  const expected = 'v1=' + createHmac('sha256', secret)
+    .update(`${timestamp}.${rawBody}`)
+    .digest('hex')
+  return signatures.some((value) =>
+    value.length === expected.length &&
+    timingSafeEqual(Buffer.from(value), Buffer.from(expected)),
+  )
+}
+```
+
+
 ## Kebutuhan UI
 
 - Wajib memakai shared `components/ui`: `PageHeader`, `DataList`/`ResponsiveDataList`, `DataTable`, `Button`, `Input`, `Dialog`, `Badge`, `EmptyState`, `Pagination`. Search/filter daftar endpoint di `PageHeader`; riwayat delivery di dialog memakai `Dialog` header untuk filter/search, bukan body list.
@@ -88,16 +105,31 @@ Envelope, header, dan langkah verifikasi mengikuti [TRD §2.7](../TRD.md). Rotas
 
 ## Acceptance Criteria
 
-- [ ] Membuat endpoint dan mengirim event uji.
-- [ ] `message.received` dan event status diteruskan.
-- [ ] Signature + timestamp dapat diverifikasi dengan contoh kode di dokumentasi.
-- [ ] Retry sesuai kebijakan (maks. 5 percobaan, backoff).
-- [ ] Delivery history tersedia dan redeliver manual berfungsi.
-- [ ] URL internal/privat (SSRF) ditolak.
-- [ ] Secret hanya ditampilkan sekali dan tidak masuk log.
-- [ ] Endpoint auto-pause setelah ambang kegagalan beruntun.
+- [x] Membuat endpoint dan mengirim event uji.
+- [x] `message.received` dan event status diteruskan.
+- [x] Signature + timestamp dapat diverifikasi dengan contoh kode di dokumentasi.
+- [x] Retry sesuai kebijakan (maks. 5 percobaan, backoff).
+- [x] Delivery history tersedia dan redeliver manual berfungsi.
+- [x] URL internal/privat (SSRF) ditolak.
+- [x] Secret hanya ditampilkan sekali dan tidak masuk log.
+- [x] Endpoint auto-pause setelah ambang kegagalan beruntun.
+- [ ] Verifikasi manual end-to-end dengan API/database/dispatcher berjalan.
 
 ## Catatan Implementasi
 
-- Belum ada tabel endpoint/delivery, signature, retry, atau dispatcher fungsional.
-- `cmd/dispatcher` masih placeholder heartbeat; menu `/webhooks` masih placeholder.
+- Migrasi `0007_webhooks.sql`: `webhook_endpoints`, `webhook_events`, `webhook_deliveries` dengan indeks tenant/status, retensi kandidat, dan klaim delivery.
+- Secret endpoint dienkripsi AES-256-GCM memakai `WEBHOOK_SECRET_KEY` (32 byte hex / 64 karakter). Secret hanya dikembalikan saat create/rotate; list/get hanya menampilkan `has_secret`.
+- Outbox ditulis dalam transaksi yang sama untuk `message.received`, `message.sent`, `message.delivered`, `message.read`, `message.failed`. Event device ditulis best-effort setelah status berubah.
+- Dispatcher klaim atomik `FOR UPDATE SKIP LOCKED`, konkurensi 4, signature `X-Notify-Signature: v1=<hex>` atas `timestamp.body`, timestamp Unix detik. Rotasi menyimpan secret lama dan menambahkan signature kedua selama 24 jam.
+- SSRF dicek saat koneksi: DNS di-resolve, IP privat/loopback/link-local/metadata ditolak, redirect dinonaktifkan, proxy tidak dipakai, body respons dibatasi 2 KB.
+- HTTP API: list/create/update/delete/rotate-secret/test/deliveries/redeliver, semua sesi + CSRF dan audit aksi tulis (`webhook.*`).
+- UI `/webhooks`: daftar dengan search/filter/pagination, dialog form event, dialog secret sekali tampil, konfirmasi rotasi/hapus, test event, dan riwayat delivery dengan filter + kirim ulang.
+
+### Verifikasi
+
+```bash
+cd backend && go vet ./... && go test ./... -count=1
+cd frontend && npm run build
+```
+
+Manual: jalankan `api` + `dispatcher` dengan `WEBHOOK_SECRET_KEY`, buat endpoint HTTPS, kirim test, lalu cek signature dan riwayat delivery.

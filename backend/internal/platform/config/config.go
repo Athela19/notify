@@ -37,6 +37,8 @@ type Config struct {
 	EngineLeaseTTL     time.Duration
 	EngineSmokeDevices []string
 	PairingTimeout     time.Duration
+
+	WebhookSecretKey string
 }
 
 type SMTPConfig struct {
@@ -98,6 +100,7 @@ func Load() (Config, error) {
 		EngineLeaseTTL:     duration("ENGINE_LEASE_TTL", "60s"),
 		EngineSmokeDevices: split(env("ENGINE_SMOKE_DEVICE_IDS", "")),
 		PairingTimeout:     duration("PAIRING_TIMEOUT", "5m"),
+		WebhookSecretKey:   env("WEBHOOK_SECRET_KEY", ""),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL wajib diisi")

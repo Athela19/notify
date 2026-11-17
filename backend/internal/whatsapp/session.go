@@ -52,6 +52,7 @@ func (e *Engine) handleLoggedOut(deviceID string) {
 		return
 	}
 	publishStatus(ctx, e.pool, deviceID, "logged_out")
+	e.emitDeviceEventByID(ctx, deviceID, "device.logged_out", "logged_out")
 }
 
 func (e *Engine) handleTemporaryBan(deviceID string, ban *events.TemporaryBan) {
@@ -88,6 +89,7 @@ func (e *Engine) handleStreamReplaced(deviceID string) {
 		return
 	}
 	publishStatus(ctx, e.pool, deviceID, "disconnected")
+	e.emitDeviceEventByID(ctx, deviceID, "device.disconnected", "disconnected")
 	e.clients.Drop(deviceID)
 }
 
@@ -174,6 +176,7 @@ func (e *Engine) finishAutoReconnect(ctx context.Context, deviceID string) {
 	}
 	e.log.Info("whatsapp auto-reconnected", "device_id", deviceID)
 	publishStatus(ctx, e.pool, deviceID, "connected")
+	e.emitDeviceEventByID(ctx, deviceID, "device.connected", "connected")
 }
 
 func (e *Engine) reconnDue(deviceID string) bool {
@@ -244,6 +247,7 @@ func (e *Engine) markDead(ctx context.Context, deviceID, reason string) {
 	}
 	e.log.Info("device marked disconnected", "device_id", deviceID, "reason", reason)
 	publishStatus(ctx, e.pool, deviceID, "disconnected")
+	e.emitDeviceEventByID(ctx, deviceID, "device.disconnected", "disconnected")
 	e.clients.Drop(deviceID)
 }
 

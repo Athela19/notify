@@ -12,8 +12,8 @@ import Devices from './pages/Devices.tsx'
 import MessageHistory from './pages/MessageHistory.tsx'
 import Messages from './pages/Messages.tsx'
 import Overview from './pages/Overview.tsx'
-import Placeholder from './pages/Placeholder.tsx'
 import Settings from './pages/Settings.tsx'
+import Webhooks from './pages/Webhooks.tsx'
 
 export default function App() {
   return (
@@ -33,7 +33,7 @@ export default function App() {
           <Route path="broadcast" element={<Broadcast />} />
           <Route path="inbox" element={<Navigate to="/messages" replace />} />
           <Route path="api-keys" element={<ApiKeys />} />
-          <Route path="webhooks" element={<Placeholder title="Webhooks" />} />
+          <Route path="webhooks" element={<Webhooks />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

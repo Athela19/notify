@@ -22,6 +22,13 @@ type Options struct {
 	PollEvery      time.Duration
 	PairingTimeout time.Duration
 	SmokeIDs       []string
+	Events         EventSink
+}
+
+// EventSink receives message and device lifecycle events.
+type EventSink interface {
+	messaging.EventSink
+	EmitBestEffort(ctx context.Context, tenantID, eventType string, data any)
 }
 
 type Engine struct {
@@ -32,6 +39,7 @@ type Engine struct {
 	msg     *messaging.Store
 	lease   *Lease
 	clients *Clients
+	events  EventSink
 
 	pairMu    sync.Mutex
 	pairing   map[string]*pairJob
@@ -82,6 +90,10 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 		pairing: map[string]*pairJob{},
 		fails:   map[string]int{},
 		reconn:  map[string]*reconnState{},
+		events:  opts.Events,
+	}
+	if opts.Events != nil {
+		eng.msg.SetEventSink(opts.Events)
 	}
 	eng.clients = newClients(store, log, eng.onClientEvent)
 	eng.initCommandCursor(ctx)

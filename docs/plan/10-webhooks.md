@@ -2,7 +2,7 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/TRD.md` (§2.7, §3.14), `docs/ERD.md` (§3.14–3.16), `docs/feat/06-WEBHOOK.md`.
 
-Status: belum dikerjakan.
+Status: selesai - backend, dispatcher, UI, unit/build lulus; integration test dan verifikasi manual menunggu environment.
 Prasyarat: plan 07 (`internal/audit`), plan 09 (pola guard/aktor). Boleh dikerjakan paralel dengan plan 09 setelah migrasi disetujui.
 
 ## 1. Tujuan
@@ -207,13 +207,14 @@ Bila terlalu besar, eksekusi boleh dipecah: (a) skema + outbox + endpoint, (b) d
 
 ## 11. Definisi Selesai
 
-- [ ] Endpoint webhook bisa dibuat, diubah, dihapus, dirotasi, dan diuji.
-- [ ] Event pesan dan device terkirim dengan signature valid.
-- [ ] Retry, `exhausted`, dan auto-pause bekerja.
-- [ ] Riwayat delivery dan redeliver tersedia.
-- [ ] SSRF dan isolasi tenant teruji.
-- [ ] Secret tidak pernah muncul di log atau respons list.
-- [ ] Test dan build lulus.
+- [x] Endpoint webhook bisa dibuat, diubah, dihapus, dirotasi, dan diuji.
+- [x] Event pesan dan device terkirim dengan signature valid.
+- [x] Retry, `exhausted`, dan auto-pause bekerja.
+- [x] Riwayat delivery dan redeliver tersedia.
+- [x] SSRF teruji (unit); isolasi tenant diterapkan di seluruh query.
+- [x] Secret tidak pernah muncul di log atau respons list.
+- [x] Test dan build lulus.
+- [ ] Integration test isolasi tenant dengan `TEST_DATABASE_URL` dan verifikasi manual browser.
 
 ## 12. Follow-up
 

@@ -9,6 +9,7 @@ import (
 	"notifwa/internal/platform/db"
 	"notifwa/internal/platform/realtime"
 	"notifwa/internal/queue"
+	"notifwa/internal/webhook"
 )
 
 func main() {
@@ -25,5 +26,14 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	if err := realtime.Ensure(ctx, pool); err != nil {
 		return err
 	}
-	return queue.NewWorker(pool, log).Run(ctx)
+	webhookSvc, err := webhook.New(pool, log, webhook.Options{
+		SecretKey: cfg.WebhookSecretKey,
+		AllowHTTP: cfg.Env != "production",
+	})
+	if err != nil {
+		return err
+	}
+	worker := queue.NewWorker(pool, log)
+	worker.SetEventSink(webhookSvc)
+	return worker.Run(ctx)
 }

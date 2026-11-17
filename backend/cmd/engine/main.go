@@ -9,6 +9,7 @@ import (
 	"notifwa/internal/platform/config"
 	"notifwa/internal/platform/db"
 	"notifwa/internal/platform/realtime"
+	"notifwa/internal/webhook"
 	"notifwa/internal/whatsapp"
 )
 
@@ -39,6 +40,13 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	if pairTimeout <= 0 {
 		pairTimeout = 5 * time.Minute
 	}
+	webhookSvc, err := webhook.New(pool, log, webhook.Options{
+		SecretKey: cfg.WebhookSecretKey,
+		AllowHTTP: cfg.Env != "production",
+	})
+	if err != nil {
+		return err
+	}
 
 	eng, err := whatsapp.New(ctx, pool, whatsapp.Options{
 		DSN:            dsn,
@@ -48,6 +56,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		PollEvery:      5 * time.Second,
 		PairingTimeout: pairTimeout,
 		SmokeIDs:       cfg.EngineSmokeDevices,
+		Events:         webhookSvc,
 	}, log)
 	if err != nil {
 		return err

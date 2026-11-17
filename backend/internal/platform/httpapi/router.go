@@ -22,6 +22,7 @@ type Deps struct {
 	Dashboard     http.Handler
 	Realtime      http.Handler
 	APIKeys       http.Handler
+	Webhooks      http.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -56,6 +57,10 @@ func New(d Deps) http.Handler {
 	if d.APIKeys != nil {
 		mux.Handle("/api/v1/api-keys", d.APIKeys)
 		mux.Handle("/api/v1/api-keys/", d.APIKeys)
+	}
+	if d.Webhooks != nil {
+		mux.Handle("/api/v1/webhooks", d.Webhooks)
+		mux.Handle("/api/v1/webhooks/", d.Webhooks)
 	}
 	if d.Realtime != nil {
 		mux.Handle("/api/v1/realtime/ws", d.Realtime)

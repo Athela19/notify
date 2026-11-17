@@ -17,15 +17,15 @@ import (
 )
 
 type Worker struct {
-	repo   *Repo
-	store  *messaging.Store
-	pool   *pgxpool.Pool
-	log    *slog.Logger
-	id     string
-	lease  time.Duration
-	wait   time.Duration
-	pace   time.Duration
-	poll   time.Duration
+	repo  *Repo
+	store *messaging.Store
+	pool  *pgxpool.Pool
+	log   *slog.Logger
+	id    string
+	lease time.Duration
+	wait  time.Duration
+	pace  time.Duration
+	poll  time.Duration
 }
 
 func NewWorker(pool *pgxpool.Pool, log *slog.Logger) *Worker {
@@ -41,6 +41,10 @@ func NewWorker(pool *pgxpool.Pool, log *slog.Logger) *Worker {
 		pace:  1500 * time.Millisecond,
 		poll:  500 * time.Millisecond,
 	}
+}
+
+func (w *Worker) SetEventSink(events messaging.EventSink) {
+	w.store.SetEventSink(events)
 }
 
 func (w *Worker) Run(ctx context.Context) error {

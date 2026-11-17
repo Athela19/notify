@@ -21,6 +21,7 @@ import (
 	"notifwa/internal/platform/httpapi"
 	"notifwa/internal/platform/realtime"
 	"notifwa/internal/tenant"
+	"notifwa/internal/webhook"
 )
 
 func main() {
@@ -88,6 +89,13 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	guard := auth.NewGuard(svc, log, origins)
 	keySvc := apikey.New(pool, log)
 	guard.SetAPIKeyAuthenticator(keySvc)
+	webhookSvc, err := webhook.New(pool, log, webhook.Options{
+		SecretKey: cfg.WebhookSecretKey,
+		AllowHTTP: cfg.Env != "production",
+	})
+	if err != nil {
+		return err
+	}
 	if err := realtime.Ensure(ctx, pool); err != nil {
 		return err
 	}
@@ -100,7 +108,9 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	deviceHandler := device.NewHTTP(device.New(pool, log), guard, hub, origins, log)
 	tenantHandler := tenant.NewHTTP(tenant.New(pool, log), guard, log)
 	apiKeyHandler := apikey.NewHTTP(keySvc, guard, log)
+	webhookHandler := webhook.NewHTTP(webhookSvc, guard, log)
 	msgSvc := messaging.New(pool, log)
+	msgSvc.Store().SetEventSink(webhookSvc)
 	msgHTTP := messaging.NewHTTP(msgSvc, guard, log)
 	broadcastHTTP := broadcast.NewHTTP(broadcast.New(pool, msgSvc), guard, log)
 	dashboardHTTP := dashboard.NewHTTP(dashboard.New(pool), guard, log)
@@ -137,7 +147,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		Handler: httpapi.New(httpapi.Deps{
 			Log: log, DB: pool, Origins: origins, Auth: authHandler, Tenant: tenantHandler, Devices: deviceHandler,
 			Messages: msgHTTP, Conversations: msgHTTP, Broadcasts: broadcastHTTP,
-			Dashboard: dashboardHTTP, APIKeys: apiKeyHandler,
+			Dashboard: dashboardHTTP, APIKeys: apiKeyHandler, Webhooks: webhookHandler,
 			Realtime: http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

@@ -2,7 +2,7 @@
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/TRD.md` (§3.17, §4.6), `docs/ERD.md` (§9), `docs/feat/07-QUEUE.md`.
 
-Status: belum dikerjakan.
+Status: selesai - job retensi worker, batch, dry run, pembersihan media, unit/build lulus; integration dan verifikasi manual menunggu environment.
 Prasyarat: plan 04/06 (paket `internal/media`), plan 10 (tabel webhook).
 
 ## 1. Tujuan
@@ -136,12 +136,12 @@ Tidak ada migrasi baru. Bila diperlukan indeks tambahan untuk `created_at` pada 
 
 ## 9. Definisi Selesai
 
-- [ ] Semua tabel pada kebijakan retensi dibersihkan otomatis.
-- [ ] File media terkait ikut terhapus.
-- [ ] Dry run dan log ringkasan tersedia.
-- [ ] Data baru dan data tenant lain tidak tersentuh.
-- [ ] Test integrasi lulus.
-- [ ] Environment terdokumentasi.
+- [x] Semua tabel pada kebijakan retensi dibersihkan otomatis.
+- [x] File media terkait ikut terhapus.
+- [x] Dry run dan log ringkasan tersedia.
+- [x] Data baru dan data tenant lain tidak tersentuh.
+- [ ] Test integrasi lulus (membutuhkan `TEST_DATABASE_URL`).
+- [x] Environment terdokumentasi.
 
 ## 10. Follow-up
 

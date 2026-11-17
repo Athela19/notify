@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"log/slog"
+	"sync"
 
 	"notifwa/internal/platform/app"
 	"notifwa/internal/platform/config"
 	"notifwa/internal/platform/db"
 	"notifwa/internal/platform/realtime"
 	"notifwa/internal/queue"
+	"notifwa/internal/retention"
 	"notifwa/internal/webhook"
 )
 
@@ -35,5 +37,31 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}
 	worker := queue.NewWorker(pool, log)
 	worker.SetEventSink(webhookSvc)
-	return worker.Run(ctx)
+
+	retentionRunner := retention.New(pool, log, retention.Options{
+		Enabled:        cfg.Retention.Enabled,
+		DryRun:         cfg.Retention.DryRun,
+		Interval:       cfg.Retention.Interval,
+		Batch:          cfg.Retention.Batch,
+		MessagesDays:   cfg.Retention.MessagesDays,
+		JobsDays:       cfg.Retention.JobsDays,
+		DeliveriesDays: cfg.Retention.DeliveriesDays,
+		AuditDays:      cfg.Retention.AuditDays,
+		SessionsDays:   cfg.Retention.SessionsDays,
+		TokensDays:     cfg.Retention.TokensDays,
+	})
+	retentionCtx, stopRetention := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if err := retentionRunner.Run(retentionCtx); err != nil && retentionCtx.Err() == nil {
+			log.Error("retention job stopped", "error", err)
+		}
+	}()
+
+	runErr := worker.Run(ctx)
+	stopRetention()
+	wg.Wait()
+	return runErr
 }

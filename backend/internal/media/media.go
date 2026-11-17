@@ -157,6 +157,26 @@ func Open(tenantID, path string) (*os.File, os.FileInfo, error) {
 	return f, info, nil
 }
 
+// Remove deletes a stored media file but only inside the tenant directory.
+// Missing files are treated as already removed.
+func Remove(tenantID, path string) error {
+	if tenantID == "" || strings.TrimSpace(path) == "" {
+		return ErrInvalidPath
+	}
+	base, err := filepath.Abs(filepath.Join(Root(), tenantID))
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrStorage, err)
+	}
+	target := Abs(path)
+	if !within(base, target) {
+		return ErrInvalidPath
+	}
+	if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("%w: %v", ErrStorage, err)
+	}
+	return nil
+}
+
 func CanInline(mimeType string) bool {
 	switch strings.ToLower(strings.TrimSpace(strings.Split(mimeType, ";")[0])) {
 	case "image/jpeg", "image/png", "image/webp", "image/gif",

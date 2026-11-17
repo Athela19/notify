@@ -39,6 +39,21 @@ type Config struct {
 	PairingTimeout     time.Duration
 
 	WebhookSecretKey string
+
+	Retention RetentionConfig
+}
+
+type RetentionConfig struct {
+	Enabled        bool
+	DryRun         bool
+	Interval       time.Duration
+	Batch          int
+	MessagesDays   int
+	JobsDays       int
+	DeliveriesDays int
+	AuditDays      int
+	SessionsDays   int
+	TokensDays     int
 }
 
 type SMTPConfig struct {
@@ -101,6 +116,18 @@ func Load() (Config, error) {
 		EngineSmokeDevices: split(env("ENGINE_SMOKE_DEVICE_IDS", "")),
 		PairingTimeout:     duration("PAIRING_TIMEOUT", "5m"),
 		WebhookSecretKey:   env("WEBHOOK_SECRET_KEY", ""),
+		Retention: RetentionConfig{
+			Enabled:        boolean("RETENTION_ENABLED", true),
+			DryRun:         boolean("RETENTION_DRY_RUN", false),
+			Interval:       duration("RETENTION_INTERVAL", "6h"),
+			Batch:          integer("RETENTION_BATCH", 1000),
+			MessagesDays:   integer("RETENTION_MESSAGES_DAYS", 30),
+			JobsDays:       integer("RETENTION_JOBS_DAYS", 7),
+			DeliveriesDays: integer("RETENTION_DELIVERIES_DAYS", 30),
+			AuditDays:      integer("RETENTION_AUDIT_DAYS", 365),
+			SessionsDays:   integer("RETENTION_SESSIONS_DAYS", 7),
+			TokensDays:     integer("RETENTION_TOKENS_DAYS", 7),
+		},
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL wajib diisi")

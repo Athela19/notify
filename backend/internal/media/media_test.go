@@ -150,3 +150,35 @@ func TestCanInline(t *testing.T) {
 		t.Fatal("html must not be inline")
 	}
 }
+
+func TestRemoveScopedToTenant(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("MEDIA_DIR", root)
+	tenantA := "11111111-1111-1111-1111-111111111111"
+	tenantB := "22222222-2222-2222-2222-222222222222"
+
+	pathA, _, _, err := SaveReader(tenantA, "a.txt", bytes.NewReader([]byte("a")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pathB, _, _, err := SaveReader(tenantB, "b.txt", bytes.NewReader([]byte("b")))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Remove(tenantA, pathB); !errors.Is(err, ErrInvalidPath) {
+		t.Fatalf("cross-tenant remove err=%v", err)
+	}
+	if _, err := os.Stat(Abs(pathB)); err != nil {
+		t.Fatalf("tenant B file should remain: %v", err)
+	}
+	if err := Remove(tenantA, pathA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(Abs(pathA)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("file should be removed, stat err=%v", err)
+	}
+	if err := Remove(tenantA, pathA); err != nil {
+		t.Fatalf("removing missing file should be ignored: %v", err)
+	}
+}

@@ -111,6 +111,17 @@ docker compose down
 | `ENGINE_LEASE_TTL` | `60s` | Umur lease sebelum bisa diklaim ulang |
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | UUID device untuk smoke claim (tanpa `connect` API); ditolak jika `APP_ENV=production` |
 | `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing QR sebelum kembali `pending` |
+| `WEBHOOK_SECRET_KEY` | — | Wajib untuk API/dispatcher/worker/engine; AES-256-GCM 32 byte hex (64 karakter) |
+| `RETENTION_ENABLED` | `true` | Mematikan seluruh job retensi worker |
+| `RETENTION_DRY_RUN` | `false` | Hanya hitung kandidat, tidak menghapus |
+| `RETENTION_INTERVAL` | `6h` | Jarak antar siklus retensi |
+| `RETENTION_BATCH` | `1000` | Baris per batch (maksimum 10000) |
+| `RETENTION_MESSAGES_DAYS` | `30` | Retensi pesan + media |
+| `RETENTION_JOBS_DAYS` | `7` | Retensi job terminal |
+| `RETENTION_DELIVERIES_DAYS` | `30` | Retensi delivery/event webhook |
+| `RETENTION_AUDIT_DAYS` | `365` | Retensi audit |
+| `RETENTION_SESSIONS_DAYS` | `7` | Tambahan setelah sesi kedaluwarsa/dicabut |
+| `RETENTION_TOKENS_DAYS` | `7` | Retensi token auth terpakai/kedaluwarsa |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `SHUTDOWN_TIMEOUT` | `10s` | Batas graceful shutdown |
 | `COOKIE_SECURE` | mengikuti `APP_ENV` | Set `false` untuk HTTP lokal |

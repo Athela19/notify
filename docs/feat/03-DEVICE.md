@@ -108,7 +108,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - Migrasi `0002_devices.sql`, modul `internal/device`, UI daftar/tambah/hapus/aksi lifecycle.
 - Modul `internal/whatsapp`: store, lease, pairing, event logout/disconnect/ban, companion name dari `AppName`.
 - List API: filter `q`/`status` + pagination page-based.
-- UI: wizard tambah device (Detail → Connect → Konfirmasi), search/filter, pagination 10/page di desktop + infinite scroll di mobile, modal feedback.
+- UI: wizard tambah device (Detail → Connect → Konfirmasi), search/filter, pagination 10/page di desktop + infinite scroll di mobile, feedback aksi via toast.
 - Engine claim: `connecting|qr_pending|connected` saja (bukan `disconnected`/`suspended`).
 - Event `Disconnected` bersifat transient: status DB tetap `connected`; `keepAlive` reconnect. Baru `disconnected` setelah **10** gagal reconnect beruntun (atau `StreamReplaced` / logout / ban).
 - Engine meng-claim `disconnected` (kecuali Disconnect manual `engine_instance_id=user-paused`) dan `autoReconnect` dengan backoff+jitter; sukses → `connected`. `POST /reconnect` tetap untuk trigger manual.
@@ -121,13 +121,13 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - Layout: shell `h-full` → main `flex-1` (sisa viewport setelah header 72px + padding) → datagrid `flex-1` mengisi sisa area.
 - Kolom datagrid hanya **Nama, Nomor, Status, Terakhir terhubung**. Kolom Device ID dan Dibuat tidak ditampilkan.
 - Desktop: datagrid dengan **pagination footer** 10 data per page. Header kolom (`DataListHeader`) dan footer pagination (`Pagination`) dibuat **sama persis**: tinggi `h-11`, font Inter `text-xs font-semibold`, warna `text-neutral-500`, padding horizontal `px-5`, border `neutral-200`.
-- Mobile: setiap device ditampilkan sebagai **kartu data tanpa background** (item card saja); **tidak ada card pembungkus utama** dan tanpa padding container. Tanpa pagination; memakai **infinite scroll** 10 data per fetch (`page`/`per_page=10`) dengan sentinel `IntersectionObserver` sampai semua data termuat.
+- Mobile: setiap device ditampilkan sebagai **kartu data dengan background putih** (item card saja); **tidak ada card pembungkus utama** dan tanpa padding container. Tanpa pagination; memakai **infinite scroll** 10 data per fetch (`page`/`per_page=10`) dengan sentinel `IntersectionObserver` sampai semua data termuat.
 - Kolom aksi memakai ikon tiga titik **vertikal** (`MoreVertical`) yang membuka dropdown menu (`DeviceActionsMenu`), bukan tombol aksi terpisah.
 - Pagination desain standar untuk semua daftar di halaman (Devices desktop, Broadcast, Webhooks, API Keys, dialog delivery/penerima, riwayat pesan) adalah **10 data per page** (`PER_PAGE = 10`).
 - Loading baris memakai `ListRowsSkeleton`/`ListCardsSkeleton` dari `components/ui/DataListSkeleton.tsx`; desktop menampilkan pagination saat loading, mobile menampilkan skeleton kartu.
 - `Select` = custom listbox (bukan native `<select>`/OS dropdown); selected `brand-50` + check icon.
 - Toolbar filter: `SearchFilterBar` + `SearchInput` + `FilterSelect` di `PageHeader`.
-- Pola modal Devices: area stage (loading/ikon/QR) di atas; status/error di bawahnya (`ModalStage` / `ModalMessage`) — pairing, confirm, delete, form, verify, feedback.
+- Pola modal Devices: area stage (loading/ikon/QR) di atas; status/error di bawahnya (`ModalStage` / `ModalMessage`) — pairing, confirm, delete, form, verify. Dialog selalu tampil di tengah layar (mobile maupun desktop); response aksi memakai toast, bukan modal feedback.
 - Tidak mengubah kontrak API/hooks/WS.
 - Tanggal `last_connected_at` dan `created_at` memakai timezone tenant (`useFormatDateTime`), bukan zona waktu browser.
 

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -20,10 +19,7 @@ import (
 )
 
 func TestDeviceWSIsolation(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL tidak diisi")
-	}
+	dsn := testDSN(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -90,8 +86,8 @@ func TestDeviceWSIsolation(t *testing.T) {
 
 	var deviceID string
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO devices (tenant_id, name, status)
-		VALUES ($1::uuid, $2, 'pending')
+		INSERT INTO devices (tenant_id, name, status, engine_instance_id)
+		VALUES ($1::uuid, $2, 'pending', 'user-paused')
 		RETURNING id::text`, userA.TenantID, fmt.Sprintf("ws-%d", time.Now().UnixNano())).Scan(&deviceID); err != nil {
 		t.Fatal(err)
 	}

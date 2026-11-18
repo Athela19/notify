@@ -15,7 +15,6 @@ import DataList, {
 } from '../components/ui/DataList.tsx'
 import { ListCardsSkeleton, ListRowsSkeleton } from '../components/ui/DataListSkeleton.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
-import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import Pagination from '../components/ui/Pagination.tsx'
@@ -69,12 +68,6 @@ const skeletonColumns = [
 
 type ConfirmKind = 'disconnect' | 'logout' | 'deactivate'
 
-type Feedback = {
-  title: string
-  message: string
-  tone: 'success' | 'error' | 'info'
-}
-
 function statusTone(status: DeviceStatus): 'neutral' | 'success' | 'warning' | 'error' | 'info' {
   switch (status) {
     case 'connected':
@@ -102,8 +95,6 @@ export default function Devices() {
   const [pendingDelete, setPendingDelete] = useState<Device | null>(null)
   const [pairingDevice, setPairingDevice] = useState<Device | null>(null)
   const [confirm, setConfirm] = useState<{ kind: ConfirmKind; device: Device } | null>(null)
-  const [confirmError, setConfirmError] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [queryInput, setQueryInput] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'' | DeviceStatus>('')
@@ -179,13 +170,13 @@ export default function Devices() {
 
   useEffect(() => {
     if (devices.isError) {
-      setFeedback({
+      toast.push({
         title: 'Gagal memuat',
         message: errorMessage(devices.error),
         tone: 'error',
       })
     }
-  }, [devices.isError, devices.error])
+  }, [devices.isError, devices.error, toast])
 
   function requireVerified(): boolean {
     if (!verified) {
@@ -216,7 +207,7 @@ export default function Devices() {
     activate.mutate(device, {
       onSuccess: (data) => setPairingDevice(data.device),
       onError: (err) =>
-        setFeedback({ title: 'Gagal mengaktifkan', message: errorMessage(err), tone: 'error' }),
+        toast.push({ title: 'Gagal mengaktifkan', message: errorMessage(err), tone: 'error' }),
     })
   }
 
@@ -239,15 +230,13 @@ export default function Devices() {
         : kind === 'logout'
           ? `Device “${device.name}” sudah keluar dari WhatsApp.`
           : `Device “${device.name}” dinonaktifkan.`
-    setConfirmError(null)
     action.mutate(device, {
       onSuccess: () => {
         setConfirm(null)
-        setConfirmError(null)
         toast.push({ title: okTitle, message: okMessage, tone: 'success' })
       },
       onError: (err) => {
-        setConfirmError(errorMessage(err))
+        toast.push({ title: 'Gagal memproses', message: errorMessage(err), tone: 'error' })
       },
     })
   }
@@ -265,17 +254,14 @@ export default function Devices() {
     onConnect,
     onDisconnect: (device: Device) => {
       if (!requireVerified()) return
-      setConfirmError(null)
       setConfirm({ kind: 'disconnect', device })
     },
     onLogout: (device: Device) => {
       if (!requireVerified()) return
-      setConfirmError(null)
       setConfirm({ kind: 'logout', device })
     },
     onDeactivate: (device: Device) => {
       if (!requireVerified()) return
-      setConfirmError(null)
       setConfirm({ kind: 'deactivate', device })
     },
     onActivate,
@@ -489,11 +475,9 @@ export default function Devices() {
         }
         destructive={confirm?.kind === 'logout'}
         loading={confirmLoading}
-        error={confirmError}
         onConfirm={runConfirm}
         onClose={() => {
           setConfirm(null)
-          setConfirmError(null)
         }}
       />
       <PairingDialog
@@ -506,13 +490,6 @@ export default function Devices() {
             tone: 'success',
           })
         }
-      />
-      <FeedbackDialog
-        open={feedback !== null && feedback.tone === 'error'}
-        title={feedback?.title ?? ''}
-        message={feedback?.message ?? ''}
-        tone="error"
-        onClose={() => setFeedback(null)}
       />
     </section>
   )

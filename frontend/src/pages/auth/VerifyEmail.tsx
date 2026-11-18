@@ -6,6 +6,7 @@ import AuthLayout from '../../components/AuthLayout.tsx'
 import Alert from '../../components/ui/Alert.tsx'
 import Button from '../../components/ui/Button.tsx'
 import Input from '../../components/ui/Input.tsx'
+import { useToast } from '../../components/ui/Toast.tsx'
 import { authKeys } from '../../hooks/useMe.ts'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
 import { authApi } from '../../services/auth.ts'
@@ -15,6 +16,7 @@ export default function VerifyEmail() {
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const toast = useToast()
 
   const email = (params.get('email') ?? '').trim()
   const [code, setCode] = useState('')
@@ -45,7 +47,12 @@ export default function VerifyEmail() {
 
   const resend = useMutation({
     mutationFn: () => authApi.resendVerification(email),
-    onSuccess: () => setCooldown(60),
+    onSuccess: (data) => {
+      setCooldown(60)
+      toast.push({ title: 'Kode dikirim', message: data.message, tone: 'success' })
+    },
+    onError: (err) =>
+      toast.push({ title: 'Gagal mengirim ulang', message: errorMessage(err), tone: 'error' }),
   })
 
   const fields = fieldErrors(verify.error)
@@ -84,8 +91,6 @@ export default function VerifyEmail() {
         {verify.isError && !Object.keys(fields).length && (
           <Alert tone="error">{errorMessage(verify.error)}</Alert>
         )}
-        {resend.isSuccess && <Alert tone="success">{resend.data.message}</Alert>}
-        {resend.isError && <Alert tone="error">{errorMessage(resend.error)}</Alert>}
 
         <Input
           label="Kode OTP"

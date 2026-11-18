@@ -4,7 +4,7 @@
 |---|---|
 | Modul | SHELL |
 | Prioritas | P1 |
-| Status | Sebagian — toast + skeleton Ringkasan/Messages/Broadcast/Settings; Devices sukses via toast |
+| Status | Sebagian — toast untuk semua response aksi + skeleton Ringkasan/Messages/Broadcast/Settings/Devices |
 | Dokumen acuan | [DESIGN](../DESIGN.md) · [02-DASHBOARD](./02-DASHBOARD.md) · [03-DEVICE](./03-DEVICE.md) |
 
 Menyelaraskan shell aplikasi (sidebar, header, token, komponen `ui/*`) dengan [DESIGN.md](../DESIGN.md), dan mencatat backlog fitur yang masih UI placeholder atau belum dikerjakan.
@@ -38,7 +38,7 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 
 ### Feedback & loading (DESIGN §9)
 
-- [x] **Toast system** — `ToastProvider` + `useToast`; sukses Devices memakai toast (error tetap dialog).
+- [x] **Toast system** — `ToastProvider` + `useToast`; semua response aksi (sukses/error) memakai toast: desktop kanan bawah, mobile kanan atas. Tidak ada lagi modal feedback.
 - [x] **Skeleton datagrid Devices** — memakai `DataListSkeleton` bersama dengan Broadcast (baris tabel di desktop, kartu di mobile; lihat [03-DEVICE](./03-DEVICE.md)).
 - [x] **Skeleton loaders halaman lain** — Ringkasan KPI, Messages, Broadcast, Settings.
 

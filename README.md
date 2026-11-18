@@ -1303,15 +1303,16 @@ go vet ./...
 go test ./... -count=1
 ```
 
-Integration test memerlukan database terpisah dan **tidak boleh** memakai database produksi/dev. Go **tidak** baca `.env` otomatis. Ekspor ke shell atau set inline:
+Integration test memakai database dari `TEST_DATABASE_URL`, lalu `DATABASE_URL`. Jika keduanya tidak diekspor, helper test membaca `.env` di root repo otomatis, sehingga secara default memakai database yang sama dengan aplikasi. Test membuat tenant dan data sendiri lalu membersihkannya.
 
 ```bash
 cd backend
-# Opsi 1: Ekspor dari .env (Linux/macOS)
-export $(grep -v '^#' ../.env | xargs) 2>/dev/null
 go test ./tests/... -count=1 -v
+```
 
-# Opsi 2: Set inline
+Untuk memakai database lain secara eksplisit:
+
+```bash
 TEST_DATABASE_URL='postgres://user:pass@host:5432/db_test?sslmode=require' go test ./tests/... -count=1 -v
 ```
 
@@ -1319,16 +1320,11 @@ PowerShell:
 
 ```powershell
 cd backend
-# Opsi 1: Muat dari .env
-Get-Content ..\.env | Where-Object { $_ -match '^[A-Za-z_][A-Za-z0-9_]*=' } | ForEach-Object { $n,$v = $_ -split '=',2; [Environment]::SetEnvironmentVariable($n,$v.Trim().Trim("'").Trim('"'),'Process') }
-go test ./tests/... -count=1 -v
-
-# Opsi 2: Set inline
 $env:TEST_DATABASE_URL = 'postgres://user:pass@host:5432/db_test?sslmode=require'
 go test ./tests/... -count=1 -v
 ```
 
-Tanpa `TEST_DATABASE_URL`, test di `backend/tests/` di-skip. Test membuat tenant dan data sendiri lalu membersihkannya. **Jangan arahkan ke database produksi.**
+Tanpa `TEST_DATABASE_URL`/`DATABASE_URL` dan tanpa `.env`, test di `backend/tests/` di-skip.
 
 Test yang tersedia:
 

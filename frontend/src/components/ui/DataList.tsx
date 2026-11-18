@@ -102,7 +102,7 @@ export function DataListCard({
   className?: string
 }) {
   return (
-    <div className={cn('space-y-3 rounded-lg border border-neutral-200 p-4', className)}>
+    <div className={cn('space-y-3 rounded-lg border border-neutral-200 bg-white p-4', className)}>
       {children}
     </div>
   )

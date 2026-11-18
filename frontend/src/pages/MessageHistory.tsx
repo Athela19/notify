@@ -5,11 +5,11 @@ import MessageHistory, {
   type MessageHistoryFilters,
 } from '../components/messages/MessageHistory.tsx'
 import NewMessageButton from '../components/messages/NewMessageButton.tsx'
-import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import ListToolbar from '../components/ui/ListToolbar.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import SearchInput from '../components/ui/SearchInput.tsx'
+import { useToast } from '../components/ui/Toast.tsx'
 import { useDevices } from '../hooks/useDevices.ts'
 
 const statusOptions = [
@@ -38,8 +38,8 @@ const rangeOptions = [
 
 export default function MessageHistoryPage() {
   const navigate = useNavigate()
+  const toast = useToast()
   const [detailId, setDetailId] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<{ title: string; message: string } | null>(null)
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
   const [deviceId, setDeviceId] = useState('')
@@ -81,7 +81,9 @@ export default function MessageHistoryPage() {
             onSent={(conversationId, deviceId) =>
               navigate('/messages', { state: { conversationId, deviceId } })
             }
-            onError={(message) => setFeedback({ title: 'Gagal mengirim', message })}
+            onError={(message) =>
+              toast.push({ title: 'Gagal mengirim', message, tone: 'error' })
+            }
             className="h-10 shrink-0 self-start sm:self-auto"
           />
         }
@@ -147,16 +149,6 @@ export default function MessageHistoryPage() {
       />
 
       <MessageDetailDialog messageId={detailId} onClose={() => setDetailId(null)} />
-
-      {feedback && (
-        <FeedbackDialog
-          open
-          title={feedback.title}
-          message={feedback.message}
-          tone="error"
-          onClose={() => setFeedback(null)}
-        />
-      )}
     </section>
   )
 }

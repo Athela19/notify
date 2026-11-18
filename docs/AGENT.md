@@ -150,7 +150,7 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 4. Buat perubahan sekecil mungkin yang memenuhi requirement.
 5. Verifikasi:
    - `go vet ./...` dan `go test ./...` untuk backend.
-   - Test HTTP/integration lintas-package ada di `backend/tests/` dan memerlukan `TEST_DATABASE_URL`; tanpa variabel itu test di-skip.
+   - Test HTTP/integration lintas-package ada di `backend/tests/` dan memakai `TEST_DATABASE_URL` atau `DATABASE_URL` (fallback otomatis ke `.env` di root repo); tanpa keduanya test di-skip.
    - `npm run build` untuk frontend (sudah mencakup `tsc --noEmit`).
    - Test manual jalur utama bila menyentuh device, queue, atau webhook.
 6. Pastikan tidak ada regresi dan tidak ada kebocoran data lintas-tenant. Periksa juga bahwa kegagalan 5xx memakai pesan generik dan penyebab teknisnya tercatat di log.

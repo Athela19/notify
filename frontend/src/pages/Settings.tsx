@@ -3,7 +3,6 @@ import { ScrollText, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Alert from '../components/ui/Alert.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
@@ -11,6 +10,7 @@ import Input from '../components/ui/Input.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import SectionHeader from '../components/ui/SectionHeader.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
+import { useToast } from '../components/ui/Toast.tsx'
 import SessionsCard from '../components/settings/SessionsCard.tsx'
 import WorkspaceForm from '../components/settings/WorkspaceForm.tsx'
 import AuditCard from '../components/settings/AuditCard.tsx'
@@ -115,6 +115,7 @@ function useRefreshUser() {
 function ProfileSection({ user }: { user: User }) {
   const [name, setName] = useState(user.name)
   const refreshUser = useRefreshUser()
+  const toast = useToast()
 
   useEffect(() => {
     setName(user.name)
@@ -122,7 +123,15 @@ function ProfileSection({ user }: { user: User }) {
 
   const save = useMutation({
     mutationFn: () => authApi.updateProfile({ name }),
-    onSuccess: () => refreshUser(),
+    onSuccess: (data) => {
+      refreshUser()
+      toast.push({ title: 'Profil diperbarui', message: data.message, tone: 'success' })
+    },
+    onError: (err) => {
+      if (!Object.keys(fieldErrors(err)).length) {
+        toast.push({ title: 'Gagal menyimpan', message: errorMessage(err), tone: 'error' })
+      }
+    },
   })
   const fields = fieldErrors(save.error)
 
@@ -139,11 +148,6 @@ function ProfileSection({ user }: { user: User }) {
         className="mb-5"
       />
       <form onSubmit={submit} className="space-y-4" noValidate>
-        {save.isSuccess && <Alert tone="success">{save.data.message}</Alert>}
-        {save.isError && !Object.keys(fields).length && (
-          <Alert tone="error">{errorMessage(save.error)}</Alert>
-        )}
-
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label="Nama"
@@ -172,6 +176,7 @@ function EmailSection({ user }: { user: User }) {
   const [password, setPassword] = useState('')
   const navigate = useNavigate()
   const refreshUser = useRefreshUser()
+  const toast = useToast()
 
   const change = useMutation({
     mutationFn: () =>
@@ -179,9 +184,21 @@ function EmailSection({ user }: { user: User }) {
     onSuccess: (data) => {
       refreshUser()
       if (data.email_change_pending) {
+        toast.push({
+          title: 'Kode verifikasi dikirim',
+          message: 'Cek email baru Anda untuk menyelesaikan perubahan.',
+          tone: 'info',
+        })
         navigate(`/verify-email?email=${encodeURIComponent(data.user.pending_email ?? newEmail)}`, {
           state: { next: '/settings' },
         })
+      } else {
+        toast.push({ title: 'Email diperbarui', message: data.message, tone: 'success' })
+      }
+    },
+    onError: (err) => {
+      if (!Object.keys(fieldErrors(err)).length) {
+        toast.push({ title: 'Gagal mengubah email', message: errorMessage(err), tone: 'error' })
       }
     },
   })
@@ -214,10 +231,6 @@ function EmailSection({ user }: { user: User }) {
         className="space-y-4"
         noValidate
       >
-        {change.isError && !Object.keys(fields).length && (
-          <Alert tone="error">{errorMessage(change.error)}</Alert>
-        )}
-
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label="Email baru"
@@ -263,14 +276,21 @@ function PasswordSection() {
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
   const [mismatch, setMismatch] = useState('')
+  const toast = useToast()
 
   const change = useMutation({
     mutationFn: () =>
       authApi.updateProfile({ current_password: current, new_password: next }),
-    onSuccess: () => {
+    onSuccess: (data) => {
       setCurrent('')
       setNext('')
       setConfirm('')
+      toast.push({ title: 'Password diperbarui', message: data.message, tone: 'success' })
+    },
+    onError: (err) => {
+      if (!Object.keys(fieldErrors(err)).length) {
+        toast.push({ title: 'Gagal mengubah password', message: errorMessage(err), tone: 'error' })
+      }
     },
   })
   const fields = fieldErrors(change.error)
@@ -293,11 +313,6 @@ function PasswordSection() {
         className="mb-5"
       />
       <form onSubmit={submit} className="space-y-4" noValidate>
-        {change.isSuccess && <Alert tone="success">{change.data.message}</Alert>}
-        {change.isError && !Object.keys(fields).length && (
-          <Alert tone="error">{errorMessage(change.error)}</Alert>
-        )}
-
         <Input
           label="Password saat ini"
           type="password"

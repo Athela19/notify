@@ -10,6 +10,7 @@ import Dialog from '../ui/Dialog.tsx'
 import EmptyState from '../ui/EmptyState.tsx'
 import SectionHeader from '../ui/SectionHeader.tsx'
 import Skeleton from '../ui/Skeleton.tsx'
+import { useToast } from '../ui/Toast.tsx'
 import { authKeys, useFormatDateTime } from '../../hooks/useMe.ts'
 import { errorMessage } from '../../lib/errors.ts'
 import { authApi } from '../../services/auth.ts'
@@ -21,6 +22,7 @@ export default function SessionsCard() {
   const formatDateTime = useFormatDateTime()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const toast = useToast()
   const [pending, setPending] = useState<SessionInfo | null>(null)
 
   const sessions = useQuery({
@@ -38,8 +40,12 @@ export default function SessionsCard() {
       if (target?.current) {
         queryClient.removeQueries({ queryKey: authKeys.me })
         navigate('/login', { replace: true })
+      } else {
+        toast.push({ title: 'Sesi dicabut', tone: 'success' })
       }
     },
+    onError: (err) =>
+      toast.push({ title: 'Gagal mencabut sesi', message: errorMessage(err), tone: 'error' }),
   })
 
   const rows = sessions.data ?? []
@@ -133,7 +139,6 @@ export default function SessionsCard() {
               </p>
             </div>
           )}
-          {revoke.isError && <Alert tone="error">{errorMessage(revoke.error)}</Alert>}
           <div className="flex justify-end gap-2">
             <Button
               variant="outline"

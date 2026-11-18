@@ -7,6 +7,7 @@ import Input from '../ui/Input.tsx'
 import SectionHeader from '../ui/SectionHeader.tsx'
 import Select from '../ui/Select.tsx'
 import Skeleton from '../ui/Skeleton.tsx'
+import { useToast } from '../ui/Toast.tsx'
 import { useTenant, useUpdateTenant } from '../../hooks/useTenant.ts'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
 
@@ -21,6 +22,7 @@ const timezoneOptions = [
 export default function WorkspaceForm() {
   const tenant = useTenant()
   const update = useUpdateTenant()
+  const toast = useToast()
 
   const [name, setName] = useState('')
   const [timezone, setTimezone] = useState('Asia/Jakarta')
@@ -42,11 +44,26 @@ export default function WorkspaceForm() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    update.mutate({
-      name,
-      timezone,
-      default_country_code: country,
-    })
+    update.mutate(
+      {
+        name,
+        timezone,
+        default_country_code: country,
+      },
+      {
+        onSuccess: () =>
+          toast.push({ title: 'Workspace diperbarui', tone: 'success' }),
+        onError: (err) => {
+          if (!Object.keys(fieldErrors(err)).length) {
+            toast.push({
+              title: 'Gagal memperbarui workspace',
+              message: errorMessage(err),
+              tone: 'error',
+            })
+          }
+        },
+      },
+    )
   }
 
   return (
@@ -67,11 +84,6 @@ export default function WorkspaceForm() {
         <Alert tone="error">{errorMessage(tenant.error)}</Alert>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
-          {update.isSuccess && <Alert tone="success">Workspace berhasil diperbarui.</Alert>}
-          {update.isError && !Object.keys(fields).length && (
-            <Alert tone="error">{errorMessage(update.error)}</Alert>
-          )}
-
           <Input
             label="Nama workspace"
             name="name"

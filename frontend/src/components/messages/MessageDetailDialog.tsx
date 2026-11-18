@@ -12,6 +12,7 @@ import Badge from '../ui/Badge.tsx'
 import Button from '../ui/Button.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import Skeleton, { SkeletonLines } from '../ui/Skeleton.tsx'
+import { useToast } from '../ui/Toast.tsx'
 import MediaPreview from './MediaPreview.tsx'
 
 type Props = {
@@ -30,6 +31,7 @@ function Meta({ label, value }: { label: string; value?: string | null }) {
 
 export default function MessageDetailDialog({ messageId, onClose }: Props) {
   const formatDateTime = useFormatDateTime()
+  const toast = useToast()
   const query = useMessage(messageId)
   const resend = useResendMessage()
   const message = query.data?.message
@@ -128,11 +130,6 @@ export default function MessageDetailDialog({ messageId, onClose }: Props) {
             )}
           </div>
 
-          {resend.isSuccess && (
-            <p className="text-[13px] text-success">Pesan dimasukkan kembali ke antrean pengiriman.</p>
-          )}
-          {resend.isError && <p className="text-[13px] text-danger">{errorMessage(resend.error)}</p>}
-
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>
               Tutup
@@ -141,7 +138,22 @@ export default function MessageDetailDialog({ messageId, onClose }: Props) {
               <Button
                 loading={resend.isPending}
                 disabled={resend.isPending}
-                onClick={() => resend.mutate(message.id)}
+                onClick={() =>
+                  resend.mutate(message.id, {
+                    onSuccess: () =>
+                      toast.push({
+                        title: 'Pesan dikirim ulang',
+                        message: 'Pesan dimasukkan kembali ke antrean pengiriman.',
+                        tone: 'success',
+                      }),
+                    onError: (err) =>
+                      toast.push({
+                        title: 'Gagal mengirim ulang',
+                        message: errorMessage(err),
+                        tone: 'error',
+                      }),
+                  })
+                }
               >
                 <RefreshCw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 Kirim ulang

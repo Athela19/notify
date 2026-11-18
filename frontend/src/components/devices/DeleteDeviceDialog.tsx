@@ -1,8 +1,9 @@
 import { Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import Button from '../ui/Button.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import { ModalMessage, ModalStage } from '../ui/ModalStage.tsx'
+import { useToast } from '../ui/Toast.tsx'
 import { useDeleteDevice } from '../../hooks/useDevices.ts'
 import { errorMessage } from '../../lib/errors.ts'
 import type { Device } from '../../types/device.ts'
@@ -15,12 +16,11 @@ type Props = {
 
 export default function DeleteDeviceDialog({ device, onClose, onDeleted }: Props) {
   const remove = useDeleteDevice()
-  const [error, setError] = useState<string | null>(null)
+  const toast = useToast()
 
   useEffect(() => {
     if (device) {
       remove.reset()
-      setError(null)
     }
   }, [device?.id])
 
@@ -28,14 +28,13 @@ export default function DeleteDeviceDialog({ device, onClose, onDeleted }: Props
     if (!device) {
       return
     }
-    setError(null)
     remove.mutate(device, {
       onSuccess: () => {
         onDeleted(device.name)
         onClose()
       },
       onError: (err) => {
-        setError(errorMessage(err))
+        toast.push({ title: 'Gagal menghapus', message: errorMessage(err), tone: 'error' })
       },
     })
   }
@@ -51,12 +50,7 @@ export default function DeleteDeviceDialog({ device, onClose, onDeleted }: Props
         )}
 
         <ModalMessage
-          title={error ? 'Gagal menghapus.' : undefined}
-          detail={
-            error ??
-            (device ? `Device “${device.name}” akan dihapus dari daftar.` : undefined)
-          }
-          tone={error ? 'error' : 'neutral'}
+          detail={device ? `Device “${device.name}” akan dihapus dari daftar.` : undefined}
         />
 
         {!remove.isPending && (
@@ -65,7 +59,7 @@ export default function DeleteDeviceDialog({ device, onClose, onDeleted }: Props
               Batal
             </Button>
             <Button type="button" variant="destructive" onClick={confirm}>
-              {error ? 'Coba lagi' : 'Hapus'}
+              Hapus
             </Button>
           </div>
         )}

@@ -70,7 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       <div
-        className="pointer-events-none fixed bottom-4 right-4 z-[80] flex w-[min(100%-2rem,360px)] flex-col gap-2"
+        className="pointer-events-none fixed right-4 top-4 z-[80] flex w-[min(100%-2rem,360px)] flex-col gap-2 sm:bottom-4 sm:top-auto"
         aria-live="polite"
       >
         {items.map((item) => {

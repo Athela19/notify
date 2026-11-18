@@ -32,10 +32,7 @@ type mediaContent struct {
 }
 
 func TestMessagingMediaHTTPIntegration(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL tidak diisi")
-	}
+	dsn := testDSN(t)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
@@ -108,8 +105,8 @@ func TestMessagingMediaHTTPIntegration(t *testing.T) {
 
 	var deviceID string
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO devices (tenant_id, name, status)
-		VALUES ($1::uuid, 'Device Media', 'connected')
+		INSERT INTO devices (tenant_id, name, status, engine_instance_id)
+		VALUES ($1::uuid, 'Device Media', 'connected', 'user-paused')
 		RETURNING id::text`, userA.TenantID).Scan(&deviceID); err != nil {
 		t.Fatal(err)
 	}

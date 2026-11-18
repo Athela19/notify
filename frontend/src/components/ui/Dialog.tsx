@@ -52,7 +52,7 @@ export default function Dialog({ open, title, description, header, onClose, chil
   }
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
       <IconButton
         label="Tutup dialog"
         variant="unstyled"
@@ -67,7 +67,7 @@ export default function Dialog({ open, title, description, header, onClose, chil
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          'relative z-10 w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown',
+          'relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown',
           className,
         )}
       >

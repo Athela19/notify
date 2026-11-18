@@ -33,7 +33,7 @@ export function ListCardsSkeleton({ cards = 6 }: CardsProps) {
   return (
     <>
       {Array.from({ length: cards }).map((_, i) => (
-        <div key={i} className="space-y-3 rounded-lg border border-neutral-200 p-4">
+        <div key={i} className="space-y-3 rounded-lg border border-neutral-200 bg-white p-4">
           <Skeleton className="h-4 w-2/3" />
           <Skeleton className="h-3 w-1/2" />
           <Skeleton className="h-5 w-24 rounded-full" />

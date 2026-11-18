@@ -6,13 +6,13 @@ import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import DataListSkeleton from '../components/ui/DataListSkeleton.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
-import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import Pagination from '../components/ui/Pagination.tsx'
 import ResponsiveDataList from '../components/ui/ResponsiveDataList.tsx'
 import SearchFilterBar from '../components/ui/SearchFilterBar.tsx'
 import SearchInput from '../components/ui/SearchInput.tsx'
+import { useToast } from '../components/ui/Toast.tsx'
 import {
   useBroadcast,
   useBroadcasts,
@@ -72,14 +72,9 @@ function tone(status: BroadcastStatus): 'neutral' | 'success' | 'warning' | 'err
 
 const PER_PAGE = 10
 
-type Feedback = {
-  title: string
-  message: string
-  tone: 'success' | 'error' | 'info'
-}
-
 export default function BroadcastPage() {
   const formatDateTime = useFormatDateTime()
+  const toast = useToast()
   const [deviceId, setDeviceId] = useState('')
   const [status, setStatus] = useState<'' | BroadcastStatus>('')
   const [queryInput, setQueryInput] = useState('')
@@ -87,7 +82,6 @@ export default function BroadcastPage() {
   const [page, setPage] = useState(1)
   const [openCreate, setOpenCreate] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
 
   const devices = useDevices({ per_page: 50, page: 1 })
   const list = useBroadcasts(
@@ -327,14 +321,14 @@ export default function BroadcastPage() {
             onSuccess: (res) => {
               setOpenCreate(false)
               setSelectedId(res.broadcast.id)
-              setFeedback({
+              toast.push({
                 title: 'Broadcast dibuat',
                 message: 'Pesan masuk antrean pengiriman.',
                 tone: 'success',
               })
             },
             onError: (err) =>
-              setFeedback({
+              toast.push({
                 title: 'Gagal membuat broadcast',
                 message: errorMessage(err),
                 tone: 'error',
@@ -354,23 +348,15 @@ export default function BroadcastPage() {
           }
           cancel.mutate(selectedId, {
             onSuccess: () =>
-              setFeedback({
+              toast.push({
                 title: 'Broadcast dibatalkan',
                 message: 'Sisa antrean dihentikan.',
                 tone: 'success',
               }),
             onError: (err) =>
-              setFeedback({ title: 'Gagal membatalkan', message: errorMessage(err), tone: 'error' }),
+              toast.push({ title: 'Gagal membatalkan', message: errorMessage(err), tone: 'error' }),
           })
         }}
-      />
-
-      <FeedbackDialog
-        open={feedback !== null}
-        title={feedback?.title ?? ''}
-        message={feedback?.message ?? ''}
-        tone={feedback?.tone}
-        onClose={() => setFeedback(null)}
       />
     </section>
   )

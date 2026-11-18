@@ -10,7 +10,6 @@ import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
 import DataList from '../components/ui/DataList.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
-import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import FileInput from '../components/ui/FileInput.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import IconButton from '../components/ui/IconButton.tsx'
@@ -22,6 +21,7 @@ import Pressable from '../components/ui/Pressable.tsx'
 import SearchFilterBar from '../components/ui/SearchFilterBar.tsx'
 import SearchInput from '../components/ui/SearchInput.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
+import { useToast } from '../components/ui/Toast.tsx'
 import { useDevices } from '../hooks/useDevices.ts'
 import {
   useConvMessages,
@@ -47,6 +47,7 @@ export default function Messages() {
   const location = useLocation()
   const navigate = useNavigate()
   const formatDateTime = useFormatDateTime()
+  const toast = useToast()
   const [deviceId, setDeviceId] = useState('')
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
@@ -56,9 +57,6 @@ export default function Messages() {
   const [detailId, setDetailId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [file, setFile] = useState<File | null>(null)
-  const [feedback, setFeedback] = useState<{ title: string; message: string; tone: 'success' | 'error' } | null>(
-    null,
-  )
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -164,9 +162,10 @@ export default function Messages() {
           if (fileInput.current) {
             fileInput.current.value = ''
           }
+          toast.push({ title: 'Pesan terkirim', tone: 'success' })
         },
         onError: (err) =>
-          setFeedback({ title: 'Gagal mengirim', message: errorMessage(err), tone: 'error' }),
+          toast.push({ title: 'Gagal mengirim', message: errorMessage(err), tone: 'error' }),
       },
     )
   }
@@ -175,7 +174,7 @@ export default function Messages() {
     const picked = event.target.files?.[0] ?? null
     if (picked && picked.size > maxMediaBytes) {
       event.target.value = ''
-      setFeedback({
+      toast.push({
         title: 'File terlalu besar',
         message: 'Ukuran file maksimal 16 MB.',
         tone: 'error',
@@ -247,7 +246,7 @@ export default function Messages() {
             onOpenChat={openConversation}
             onSent={openSentConversation}
             onError={(message) =>
-              setFeedback({ title: 'Gagal mengirim', message, tone: 'error' })
+              toast.push({ title: 'Gagal mengirim', message, tone: 'error' })
             }
             className="h-10 shrink-0 self-center"
           />
@@ -522,16 +521,6 @@ export default function Messages() {
       )}
 
       <MessageDetailDialog messageId={detailId} onClose={() => setDetailId(null)} />
-
-      {feedback && (
-        <FeedbackDialog
-          open
-          title={feedback.title}
-          message={feedback.message}
-          tone={feedback.tone}
-          onClose={() => setFeedback(null)}
-        />
-      )}
     </section>
   )
 }

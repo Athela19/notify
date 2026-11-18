@@ -5,6 +5,7 @@ import Button from '../ui/Button.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import Input from '../ui/Input.tsx'
 import { ModalMessage, ModalStage } from '../ui/ModalStage.tsx'
+import { useToast } from '../ui/Toast.tsx'
 import { useCreateDevice } from '../../hooks/useDevices.ts'
 import { useFormatDateTime } from '../../hooks/useMe.ts'
 import { cn } from '../../lib/cn.ts'
@@ -38,6 +39,7 @@ export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
   const [created, setCreated] = useState<Device | null>(null)
   const [confirmed, setConfirmed] = useState<Device | null>(null)
   const create = useCreateDevice()
+  const toast = useToast()
   const fields = fieldErrors(create.error)
 
   useEffect(() => {
@@ -59,6 +61,11 @@ export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
         onSuccess: (data) => {
           setCreated(data.device)
           setStep(2)
+        },
+        onError: (err) => {
+          if (!Object.keys(fieldErrors(err)).length) {
+            toast.push({ title: 'Gagal menyimpan', message: errorMessage(err), tone: 'error' })
+          }
         },
       },
     )
@@ -104,9 +111,6 @@ export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
                 placeholder="Nomor Utama"
                 required
               />
-              {create.isError && !Object.keys(fields).length && (
-                <ModalMessage title="Gagal menyimpan." detail={errorMessage(create.error)} tone="error" />
-              )}
               <div className="flex justify-end gap-2 pt-1">
                 <Button type="button" variant="outline" onClick={onClose}>
                   Batal

@@ -437,6 +437,8 @@ Specifications:
 - Padding: 24px.
 - Maximum width: 480px for standard dialogs.
 - Overlay: dark translucent background.
+- Position: always centered horizontally and vertically on all viewport sizes (mobile and desktop). Never anchor the panel to the bottom of the screen.
+- On short viewports the panel scrolls internally with `max-height: calc(100dvh - 2rem)`.
 
 Requirements:
 - Clear title.
@@ -568,13 +570,17 @@ Every interactive component must provide appropriate visual feedback.
 
 ### 9.2 Notifications
 
-Use toast notifications for temporary feedback.
+Use toast notifications for all action responses (success, error, warning, information). Do not use a modal dialog for temporary action feedback.
 
 Types:
 - Success.
 - Error.
 - Warning.
 - Information.
+
+Position:
+- Desktop: bottom-right.
+- Mobile: top-right.
 
 Toasts should not block important application workflows.
 

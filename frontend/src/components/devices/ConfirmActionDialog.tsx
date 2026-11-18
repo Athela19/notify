@@ -9,7 +9,6 @@ type Props = {
   description: string
   confirmLabel: string
   loading?: boolean
-  error?: string | null
   destructive?: boolean
   onConfirm: () => void
   onClose: () => void
@@ -21,7 +20,6 @@ export default function ConfirmActionDialog({
   description,
   confirmLabel,
   loading = false,
-  error = null,
   destructive = false,
   onConfirm,
   onClose,
@@ -36,11 +34,7 @@ export default function ConfirmActionDialog({
           </ModalStage>
         )}
 
-        <ModalMessage
-          title={error ? 'Gagal memproses.' : undefined}
-          detail={error ?? description}
-          tone={error ? 'error' : 'neutral'}
-        />
+        <ModalMessage detail={description} />
 
         {!loading && (
           <div className="flex justify-end gap-2">
@@ -52,7 +46,7 @@ export default function ConfirmActionDialog({
               variant={destructive ? 'destructive' : 'primary'}
               onClick={onConfirm}
             >
-              {error ? 'Coba lagi' : confirmLabel}
+              {confirmLabel}
             </Button>
           </div>
         )}

@@ -8,7 +8,6 @@ import WebhookFormDialog from '../components/webhooks/WebhookFormDialog.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
-import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import IconButton from '../components/ui/IconButton.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
@@ -48,12 +47,6 @@ const skeletonColumns = [
   'ml-auto h-8 w-44',
 ]
 
-type Feedback = {
-  title: string
-  message: string
-  tone: 'success' | 'error' | 'info'
-}
-
 export default function Webhooks() {
   const { data: session } = useMe()
   const formatDateTime = useFormatDateTime()
@@ -70,13 +63,10 @@ export default function Webhooks() {
   const [secret, setSecret] = useState<string | null>(null)
   const [secretTitle, setSecretTitle] = useState('Endpoint webhook dibuat')
   const [rotateTarget, setRotateTarget] = useState<WebhookEndpoint | null>(null)
-  const [rotateError, setRotateError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<WebhookEndpoint | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deliveriesTarget, setDeliveriesTarget] = useState<WebhookEndpoint | null>(null)
   const [testingID, setTestingID] = useState<string | null>(null)
   const [verifyOpen, setVerifyOpen] = useState(false)
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
 
   const create = useCreateWebhook()
   const update = useUpdateWebhook()
@@ -109,13 +99,13 @@ export default function Webhooks() {
 
   useEffect(() => {
     if (webhooks.isError) {
-      setFeedback({
+      toast.push({
         title: 'Gagal memuat webhook',
         message: errorMessage(webhooks.error),
         tone: 'error',
       })
     }
-  }, [webhooks.isError, webhooks.error])
+  }, [webhooks.isError, webhooks.error, toast])
 
   function requireVerified(action: () => void) {
     if (!verified) {
@@ -171,7 +161,6 @@ export default function Webhooks() {
     if (!rotateTarget) {
       return
     }
-    setRotateError(null)
     rotate.mutate(rotateTarget.id, {
       onSuccess: (result) => {
         setRotateTarget(null)
@@ -183,7 +172,8 @@ export default function Webhooks() {
           tone: 'success',
         })
       },
-      onError: (err) => setRotateError(errorMessage(err)),
+      onError: (err) =>
+        toast.push({ title: 'Gagal merotasi secret', message: errorMessage(err), tone: 'error' }),
     })
   }
 
@@ -191,13 +181,13 @@ export default function Webhooks() {
     if (!deleteTarget) {
       return
     }
-    setDeleteError(null)
     remove.mutate(deleteTarget.id, {
       onSuccess: () => {
         setDeleteTarget(null)
         toast.push({ title: 'Endpoint dihapus', tone: 'success' })
       },
-      onError: (err) => setDeleteError(errorMessage(err)),
+      onError: (err) =>
+        toast.push({ title: 'Gagal menghapus endpoint', message: errorMessage(err), tone: 'error' }),
     })
   }
 
@@ -290,7 +280,6 @@ export default function Webhooks() {
           size="sm"
           variant="ghost"
           onClick={() => {
-            setRotateError(null)
             setRotateTarget(endpoint)
           }}
         >
@@ -302,7 +291,6 @@ export default function Webhooks() {
           variant="ghost"
           className="text-danger"
           onClick={() => {
-            setDeleteError(null)
             setDeleteTarget(endpoint)
           }}
         >
@@ -480,7 +468,6 @@ export default function Webhooks() {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  setRotateError(null)
                   setRotateTarget(endpoint)
                 }}
               >
@@ -492,7 +479,6 @@ export default function Webhooks() {
                 variant="outline"
                 className="text-danger"
                 onClick={() => {
-                  setDeleteError(null)
                   setDeleteTarget(endpoint)
                 }}
               >
@@ -533,12 +519,10 @@ export default function Webhooks() {
         description="Secret baru ditampilkan sekali. Signature dengan secret lama masih diterima selama 24 jam agar penerima dapat beralih dengan aman."
         confirmLabel="Rotasi secret"
         loading={rotate.isPending}
-        error={rotateError}
         onConfirm={runRotate}
         onClose={() => {
           if (!rotate.isPending) {
             setRotateTarget(null)
-            setRotateError(null)
           }
         }}
       />
@@ -550,12 +534,10 @@ export default function Webhooks() {
         confirmLabel="Hapus endpoint"
         destructive
         loading={remove.isPending}
-        error={deleteError}
         onConfirm={runDelete}
         onClose={() => {
           if (!remove.isPending) {
             setDeleteTarget(null)
-            setDeleteError(null)
           }
         }}
       />
@@ -565,14 +547,6 @@ export default function Webhooks() {
         email={session?.user.email}
         message="Verifikasi email dulu ya sebelum mengelola webhook."
         onClose={() => setVerifyOpen(false)}
-      />
-
-      <FeedbackDialog
-        open={feedback !== null}
-        title={feedback?.title ?? ''}
-        message={feedback?.message ?? ''}
-        tone={feedback?.tone ?? 'info'}
-        onClose={() => setFeedback(null)}
       />
     </section>
   )

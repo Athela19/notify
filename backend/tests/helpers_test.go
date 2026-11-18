@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -20,6 +21,62 @@ import (
 	"notifwa/internal/auth"
 	"notifwa/internal/auth/mailer"
 )
+
+var (
+	dotenvOnce sync.Once
+	dotenvVals map[string]string
+)
+
+func loadDotenv() map[string]string {
+	dotenvOnce.Do(func() {
+		dotenvVals = map[string]string{}
+		dir, err := os.Getwd()
+		if err != nil {
+			return
+		}
+		for i := 0; i < 4; i++ {
+			data, err := os.ReadFile(filepath.Join(dir, ".env"))
+			if err == nil {
+				for _, line := range strings.Split(string(data), "\n") {
+					line = strings.TrimSpace(line)
+					if line == "" || strings.HasPrefix(line, "#") {
+						continue
+					}
+					key, val, ok := strings.Cut(line, "=")
+					if !ok {
+						continue
+					}
+					dotenvVals[strings.TrimSpace(key)] = strings.Trim(strings.TrimSpace(val), `"'`)
+				}
+				return
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				return
+			}
+			dir = parent
+		}
+	})
+	return dotenvVals
+}
+
+func testDSN(t *testing.T) string {
+	t.Helper()
+	keys := []string{"TEST_DATABASE_URL", "DATABASE_URL"}
+	for _, key := range keys {
+		if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+			return v
+		}
+	}
+	vals := loadDotenv()
+	for _, key := range keys {
+		if v := strings.TrimSpace(vals[key]); v != "" {
+			return v
+		}
+	}
+	t.Skip("TEST_DATABASE_URL / DATABASE_URL tidak diisi")
+	return ""
+}
 
 type captureMailer struct {
 	mu    sync.Mutex

@@ -80,15 +80,6 @@ func (s *Store) Close() error {
 
 func (s *Store) ensureLink(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `
-		DO $$
-		BEGIN
-			-- Nama tabel lama sebelum rebranding; dipertahankan agar data link tidak hilang.
-			IF to_regclass('public.wanot_device_link') IS NOT NULL
-				AND to_regclass('public.notify_device_link') IS NULL THEN
-				ALTER TABLE wanot_device_link RENAME TO notify_device_link;
-			END IF;
-		END $$;
-
 		CREATE TABLE IF NOT EXISTS notify_device_link (
 			business_device_id uuid PRIMARY KEY,
 			jid text NOT NULL UNIQUE,

@@ -7,7 +7,6 @@ import VerifyEmailAlert from '../components/devices/VerifyEmailAlert.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
-import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import Pagination from '../components/ui/Pagination.tsx'
@@ -54,12 +53,6 @@ function maskedKey(key: ApiKey): string {
   return `sk_live_${key.key_prefix}…`
 }
 
-type Feedback = {
-  title: string
-  message: string
-  tone: 'success' | 'error' | 'info'
-}
-
 export default function ApiKeys() {
   const { data: session } = useMe()
   const formatDateTime = useFormatDateTime()
@@ -70,8 +63,6 @@ export default function ApiKeys() {
   const [created, setCreated] = useState<ApiKeyCreateResult | null>(null)
   const [verifyOpen, setVerifyOpen] = useState(false)
   const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null)
-  const [revokeError, setRevokeError] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
 
   const [queryInput, setQueryInput] = useState('')
   const [query, setQuery] = useState('')
@@ -106,13 +97,13 @@ export default function ApiKeys() {
 
   useEffect(() => {
     if (apiKeys.isError) {
-      setFeedback({
+      toast.push({
         title: 'Gagal memuat API key',
         message: errorMessage(apiKeys.error),
         tone: 'error',
       })
     }
-  }, [apiKeys.isError, apiKeys.error])
+  }, [apiKeys.isError, apiKeys.error, toast])
 
   function onAdd() {
     if (!verified) {
@@ -138,7 +129,6 @@ export default function ApiKeys() {
     if (!revokeTarget) {
       return
     }
-    setRevokeError(null)
     revoke.mutate(revokeTarget.id, {
       onSuccess: () => {
         const name = revokeTarget.name
@@ -149,7 +139,8 @@ export default function ApiKeys() {
           tone: 'success',
         })
       },
-      onError: (err) => setRevokeError(errorMessage(err)),
+      onError: (err) =>
+        toast.push({ title: 'Gagal mencabut API key', message: errorMessage(err), tone: 'error' }),
     })
   }
 
@@ -294,7 +285,6 @@ export default function ApiKeys() {
                   variant="outline"
                   className="text-danger"
                   onClick={() => {
-                    setRevokeError(null)
                     setRevokeTarget(key)
                   }}
                 >
@@ -347,7 +337,6 @@ export default function ApiKeys() {
                 variant="outline"
                 className="w-full text-danger"
                 onClick={() => {
-                  setRevokeError(null)
                   setRevokeTarget(key)
                 }}
               >
@@ -380,12 +369,10 @@ export default function ApiKeys() {
         confirmLabel="Cabut key"
         destructive
         loading={revoke.isPending}
-        error={revokeError}
         onConfirm={runRevoke}
         onClose={() => {
           if (!revoke.isPending) {
             setRevokeTarget(null)
-            setRevokeError(null)
           }
         }}
       />
@@ -395,14 +382,6 @@ export default function ApiKeys() {
         email={session?.user.email}
         message="Verifikasi email dulu ya sebelum membuat API key."
         onClose={() => setVerifyOpen(false)}
-      />
-
-      <FeedbackDialog
-        open={feedback !== null}
-        title={feedback?.title ?? ''}
-        message={feedback?.message ?? ''}
-        tone={feedback?.tone ?? 'info'}
-        onClose={() => setFeedback(null)}
       />
     </section>
   )

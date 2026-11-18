@@ -121,6 +121,7 @@ Semua endpoint mutation mengirim `X-CSRF-Token` dan menulis audit dengan `reason
 - [ ] User biasa tidak dapat mengakses `/admin/*` (`403`).
 - [ ] Statistik antrean dan device tampil sesuai kondisi nyata.
 - [ ] Tidak ada akses admin ke isi pesan tenant.
+- [ ] `docs/feat/09-ADMIN.md` diperbarui penuh (status, kontrak aktual, catatan implementasi).
 
 ## 10. Risiko
 

@@ -403,7 +403,7 @@ Catatan:
 - [ ] `go vet`, `go test`, dan `npm run build` lulus.
 - [ ] Integration test dijalankan atau keterbatasannya dicatat.
 - [ ] Dokumentasi OpenAPI/route diperbarui bila kontrak berubah.
-- [ ] Hasil dicatat di `docs/feat/`.
+- [ ] Setiap `docs/feat/*.md` yang menyimpang dari kode ditemukan selama audit diperbarui (minimal: `05-API-KEY.md`, `06-WEBHOOK.md`, `08-RATE-LIMIT.md`, `10-AUDIT-LOG.md`).
 
 ## 12. Follow-up
 

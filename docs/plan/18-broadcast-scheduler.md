@@ -135,7 +135,8 @@ LIMIT 10;
 - [ ] Jadwal dapat diubah/dibatalkan selama status `scheduled`.
 - [ ] Zona waktu tenant ditampilkan dan divalidasi dengan benar.
 - [ ] Broadcast terlewat memiliki status akhir yang jelas.
-- [ ] Dokumentasi `docs/feat/04-MESSAGING.md` diperbarui.
+- [ ] Dokumentasi `docs/feat/04-MESSAGING.md` diperbarui (bagian broadcast terjadwal).
+- [ ] `docs/feat/07-QUEUE.md` diperbarui bila perilaku worker/queue berubah.
 
 ## 10. Risiko
 

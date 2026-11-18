@@ -152,6 +152,7 @@ Backfill: setiap `users.tenant_id` existing menjadi baris `tenant_members` denga
 - [ ] Semua aksi anggota tercatat di audit.
 - [ ] Data existing dimigrasikan menjadi owner.
 - [ ] Isolasi antar-tenant tetap terjaga.
+- [ ] `docs/feat/23-MULTI-USER.md` diperbarui penuh; `docs/feat/01-AUTHENTICATION.md` diperbarui (role & keanggotaan).
 
 ## 10. Risiko
 

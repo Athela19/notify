@@ -169,7 +169,7 @@ Jika plan 17 belum dikerjakan, endpoint dapat ditunda; enforce memakai nilai def
 - [ ] Rate limit konsisten untuk deployment multi-instance.
 - [ ] Header rate limit tersedia pada respons yang relevan.
 - [ ] Tidak ada referensi `DAILY_LIMIT_EXCEEDED` tersisa.
-- [ ] Dokumentasi `docs/feat/08-RATE-LIMIT.md` diperbarui.
+- [ ] `docs/feat/08-RATE-LIMIT.md` diperbarui penuh (FR baru, acceptance, catatan implementasi).
 
 ## 10. Risiko
 

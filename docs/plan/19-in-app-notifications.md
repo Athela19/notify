@@ -135,7 +135,7 @@ Semua endpoint tenant-scoped dan hanya untuk user yang login.
 - [ ] Notifikasi baru muncul realtime tanpa refresh.
 - [ ] Notifikasi terisolasi per tenant/user.
 - [ ] Event device, broadcast, webhook, dan (opsional) biaya tercakup.
-- [ ] Dokumentasi `docs/feat/11-APP-SHELL.md` diperbarui.
+- [ ] `docs/feat/21-NOTIFICATIONS.md` diperbarui penuh; `docs/feat/11-APP-SHELL.md` diperbarui (bel + badge di shell).
 
 ## 10. Risiko
 

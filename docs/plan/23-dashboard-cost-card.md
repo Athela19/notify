@@ -114,7 +114,7 @@ WHERE tenant_id = $1::uuid
 - [ ] Periode perhitungan mengikuti zona waktu tenant.
 - [ ] Harga per pesan dapat diubah lewat konfigurasi tanpa deploy.
 - [ ] Kartu placeholder “Belum tersedia” dihapus.
-- [ ] Dokumentasi `docs/feat/02-DASHBOARD.md` diperbarui.
+- [ ] `docs/feat/02-DASHBOARD.md` dan `docs/feat/18-BILLING.md` diperbarui penuh.
 
 ## 9. Risiko
 

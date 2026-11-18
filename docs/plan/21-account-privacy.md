@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS data_export_jobs (
 - [ ] Masa tenggang 7 hari berjalan dan dapat dipantau.
 - [ ] Hard delete membersihkan data dan file media.
 - [ ] Audit mencatat permintaan dan penyelesaian.
-- [ ] Dokumentasi privasi/README diperbarui.
+- [ ] `docs/feat/22-ACCOUNT-PRIVACY.md` diperbarui penuh; `docs/feat/01-AUTHENTICATION.md` diperbarui (alur hapus/ekspor akun).
 
 ## 10. Risiko
 

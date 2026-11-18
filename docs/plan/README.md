@@ -14,7 +14,7 @@ Folder ini hanya berisi **rencana yang belum dikerjakan**.
 
 | No | Plan | Fokus | Prasyarat |
 |---|---|---|---|
-| 14 | [swagger](./14-swagger.md) | OpenAPI 3.1 + Swagger UI | — |
+| 14 | [swagger](./14-swagger.md) | OpenAPI 3.1 + Swagger UI | 16, 23 |
 | 15 | [audit-code](./15-audit-code.md) | Audit keamanan, performa, standardisasi | — |
 | 16 | [usage-limits](./16-usage-limits.md) | Limit paket, rate limit terdistribusi, konfigurasi harga Rp.500/pesan | — |
 | 17 | [admin-console](./17-admin-console.md) | Super admin: tenant, device, antrean, limit, harga, audit | 16 |
@@ -24,14 +24,27 @@ Folder ini hanya berisi **rencana yang belum dikerjakan**.
 | 21 | [account-privacy](./21-account-privacy.md) | Ekspor dan hapus akun | 22 (opsional) |
 | 22 | [multi-user-tenant](./22-multi-user-tenant.md) | Anggota tenant, undangan, role | 17 (opsional) |
 | 23 | [dashboard-cost-card](./23-dashboard-cost-card.md) | Total Pengeluaran = pesan outbound × Rp.500 | 16 |
+| 24 | [feature-map](./24-feature-map.md) | Peta 15 modul kompetitor → kode/plan/feat docs (bukan eksekusi) | — |
+| 25 | [contact-management](./25-contact-management.md) | Kontak: CRUD, CSV import/export, groups/tags/custom fields | — |
+| 26 | [multi-cs](./26-multi-cs.md) | Assignment, transfer, departemen, internal notes, performa CS | 22 |
+| 27 | [campaign-drip](./27-campaign-drip.md) | Campaign builder, drip, follow-up, segmentasi | 25, 18 |
+| 28 | [automation-chatbot](./28-automation-chatbot.md) | Autoreply keyword, jadwal aktif, offline reply | — |
+| 29 | [message-reports](./29-message-reports.md) | Laporan sent/delivered/read/failed + ekspor CSV | — |
+| 30 | [chat-widget](./30-chat-widget.md) | Widget website (fase 1: click-to-chat + analytics) | 26 (multi-agent; fase lanjutan) |
+| 31 | [billing-subscription](./31-billing-subscription.md) | Metering → paket & pembayaran (fase 2 menunggu keputusan bisnis) | 16, 23 |
 
 Ketergantungan penting:
 
 - **16 → 17, 16 → 23**: admin memakai konfigurasi limit/harga dari plan 16; kartu Total Pengeluaran memakai resolver harga yang sama.
+- **16 → 23 → 14**: 14 dikerjakan terakhir agar kontrak `GET /usage` (plan 23) final saat spec ditulis; stage A spec dulu, stage B Swagger UI.
 - **14 → 20**: item navigasi Dokumentasi API baru ditampilkan setelah Swagger UI tersedia.
+- **22 → 26 → 30**: multi-user (22) → multi-CS (26) → multi-agent widget (30 fase lanjutan).
+- **25 → 27 → (28)**: contacts memasok segmentasi untuk campaign drip; automation (28) independen, boleh kapan pun.
+- **18 → 27**: campaign runner memakai mesin waktu scheduler broadcast.
 - **17 → 22**: penetapan role `super_admin` dan guard admin dipakai sebagai acuan role tenant.
 - **22 → 21**: jika tenant punya banyak user, hapus akun harus menangani transfer ownership.
 - **18 + 23**: broadcast terjadwal tetap menghitung biaya Rp.500/pesan saat dieksekusi.
+- **24 (feature-map)**: dokumen peta 15 modul kompetitor; bukan menunggu atau mengunci urutan eksekusi.
 
 **Keputusan produk (2026-11-18):** kuota harian outbound dibatalkan. Pemakaian dihitung sebagai Rp.500 per pesan outbound; tidak ada `DAILY_LIMIT_EXCEEDED`.
 
@@ -51,6 +64,8 @@ Dokumen berikut masih tidak sesuai kode dan perlu diperbarui saat plan terkait d
 | `docs/feat/11-APP-SHELL.md` | Checklist API Keys/Webhooks belum dicentang padahal restyle selesai | sinkronisasi cepat |
 | `docs/feat/02-DASHBOARD.md` | Menyebut limit outbound harian 500 dan kartu Total Pengeluaran placeholder; keputusan revisi: tampilkan pengeluaran Rp.500/pesan | 23 |
 | `PRD.md` navigasi | API Documentation tidak ada di sidebar | 14/20 |
+| `docs/feat/12-CONTACTS.md` s/d `docs/feat/23-MULTI-USER.md` | Stub baru status “Belum diimplementasikan”; diisi penuh saat plan 25–31/14/19/21/22 dikerjakan | masing-masing plan |
+| `docs/plan/24-feature-map.md` | Peta 15 modul; perbarui status di tabel "Ringkasan 15 modul" setiap plan terkait ditutup | setiap penutupan plan |
 
 ## Selesai (dihapus dari antrian)
 

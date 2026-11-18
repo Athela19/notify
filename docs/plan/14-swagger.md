@@ -1,8 +1,8 @@
 # Rencana — Dokumentasi API dengan OpenAPI 3.1 dan Swagger UI
 
 **Status:** Belum dikerjakan  
-**Revisi:** 2026-11-17  
-**Prasyarat:** Kontrak response/error sudah mengikuti [TRD §2.4–§2.6](../TRD.md). Audit menyeluruh ada di [15-audit-code](./15-audit-code.md), tetapi tidak perlu menunggu seluruh audit selesai.
+**Revisi:** 2026-11-17; 2026-11-18 (review: multipart, urutan eksekusi, embed satu sumber, route-coverage sebagai test, header rate limit, `Notify API`)  
+**Prasyarat:** Kontrak response/error sudah mengikuti [TRD §2.4–§2.6](../TRD.md). Audit menyeluruh ada di [15-audit-code](./15-audit-code.md), tetapi tidak perlu menunggu seluruh audit selesai. **Kerjakan setelah [16-usage-limits](./16-usage-limits.md) dan [23-dashboard-cost-card](./23-dashboard-cost-card.md)** agar kontrak `GET /usage` yang didokumentasikan tidak langsung stale.
 
 ## 1. Tujuan
 
@@ -183,6 +183,9 @@ Catatan:
 - Verifikasi ulang daftar ini dengan route files sebelum menulis spec. Jika route berubah, spec harus berubah pada perubahan yang sama.
 - Jangan memakai ID contoh seperti `dev_...` atau `msg_...` jika implementasi memakai UUID. Gunakan UUID fiktif yang valid atau placeholder `<uuid>`, dan pastikan formatnya sesuai model aktual.
 - Semua request non-GET tanpa Bearer API key juga mewajibkan `Origin` yang diizinkan melalui guard `origin`, termasuk endpoint auth yang bersifat publik. Tuliskan ini di deskripsi operasi; `security: []` hanya berarti tidak memerlukan sesi/API key.
+- `GET /api/v1/devices` dengan API key **tidak** memerlukan scope khusus (berbeda dari messages, yang mewajibkan `messages:read`). Dokumentasikan sebagai pengecualian agar integrator tidak berasumsi ada scope `devices:read`.
+- `POST /api/v1/messages`, `POST /api/v1/conversations/{id}/messages`, dan `POST /api/v1/broadcasts` menerima `application/json` **atau** `multipart/form-data`. Dokumentasikan sebagai `requestBody` dengan dua `content` (JSON dan multipart), field file, dan batas ukuran media (16 MiB, lihat `backend/internal/media`; batas proxy 20 MiB).
+- `GET /api/v1/usage` berubah setelah plan 23 (`outbound_limit`/`outbound_remaining` dihapus; `price_per_message_idr` dan `cost_current_month_idr` ditambahkan). Verifikasi kontraknya setelah 16+23 mendarat.
 
 ## 4. Keamanan OpenAPI
 
@@ -237,8 +240,10 @@ Swagger UI harus berada pada origin yang sama dengan API agar cookie `HttpOnly` 
 - Nginx meneruskan `/swagger/` dan spesifikasi ke API, atau menyajikan aset statis yang di-vendor.
 - Jika memakai CDN, hanya untuk development; production memakai aset yang di-vendor. Jangan memuat skrip tanpa versi pin.
 - Tambahkan request interceptor Swagger UI yang membaca cookie `notify_csrf` dan mengirim `X-CSRF-Token` untuk request non-GET. Tanpa ini, Try It Out untuk endpoint mutation akan gagal `403 FORBIDDEN`.
+- Fallback yang tetap didokumentasikan: skema `csrfToken` (apiKey header) dapat di-Authorize manual dengan nilai `notify_csrf` bila interceptor tidak tersedia. Interceptor adalah UX utama, bukan satu-satunya cara.
 - Login melalui `POST /api/v1/auth/login` di Swagger UI sebelum mencoba endpoint session.
 - Untuk API key, gunakan tombol Authorize dengan format `sk_live_<prefix>_<secret>`. API key tidak memerlukan CSRF.
+- Interceptor adalah aset JS yang di-vendor dan di-maintain; pin versinya dan review saat upgrade Swagger UI. Nginx tidak perlu CSP tambahan untuk `/swagger/` selama aset dan interceptor sama-sama di-vendor sendiri (tanpa CDN di production).
 
 ### 4.3 Akses Environment
 
@@ -249,6 +254,9 @@ Swagger UI harus berada pada origin yang sama dengan API agar cookie `HttpOnly` 
 | Production | Default nonaktif | Jika diaktifkan, wajib di balik autentikasi/allowlist; jangan pernah publish spec sebagai API publik tanpa keputusan |
 
 Tambahkan flag konfigurasi eksplisit, misalnya `SWAGGER_ENABLED` (default `false`), dan jangan mengandalkan `APP_ENV` saja. Endpoint dokumentasi tidak boleh mengekspos secret environment, token default, atau data tenant.
+
+- Flag harus masuk ke `.env.example` (terdokumentasi) dan ke dokumentasi variabel environment (`docs/AGENT.md` / `README.md` backend), bukan hanya dibaca dari config.
+- Dengan `SWAGGER_ENABLED=false`, `/swagger/` dan spec mengembalikan `404` (bukan `403`), agar keberadaan dokumentasi tidak terdeteksi.
 
 ## 5. Struktur File dan Implementasi
 
@@ -277,7 +285,9 @@ backend/
 └── internal/
 ```
 
-Jika aset Swagger UI disajikan oleh backend, letakkan aset yang sudah di-vendor di package yang dapat di-`embed` (misalnya `backend/internal/platform/httpdocs/`) dan mount hanya saat `SWAGGER_ENABLED=true`. Jika disajikan oleh Nginx, spec harus tetap berada di repository backend dan disalin ke image web pada build; jangan menyimpan dua salinan yang bisa berbeda.
+**Preferensi: embed satu sumber.** Sajikan aset Swagger UI dan spec dari package Go (misalnya `backend/internal/platform/httpdocs/`) via `go:embed`, mount hanya saat `SWAGGER_ENABLED=true`; Nginx cukup menambahkan `location /swagger/` yang mem-proxy ke API (sama seperti pola `/api/` dan `/health/` di `frontend/nginx.conf`). Jangan menyalin spec ke image web/frontend — dua salinan pasti drift.
+
+Alternatif (hanya jika embed tidak memungkinkan): spec tetap di repository backend dan disalin ke image web **pada build** dari sumber yang sama; jangan menyimpan dua salinan statis yang bisa berbeda. Aset Swagger UI boleh disajikan oleh Nginx, spec tidak.
 
 ### 5.2 Metadata Spec
 
@@ -286,7 +296,7 @@ Gunakan server relatif agar spec bekerja di balik reverse proxy:
 ```yaml
 openapi: 3.1.0
 info:
-  title: Notif WA API
+  title: Notify API
   version: 1.0.0
   description: Kontrak API berdasarkan TRD §2 dan implementasi backend.
 servers:
@@ -338,8 +348,8 @@ Setiap operation minimal memuat:
 - `summary` singkat dan `description` yang menjelaskan efek samping.
 - Tag yang sesuai dengan domain aktual.
 - Seluruh path/query/header parameter, termasuk `Idempotency-Key`, `X-CSRF-Token`, dan filter pagination.
-- Request body dan `Content-Type`.
-- Semua status code yang mungkin, bukan hanya happy path.
+- Request body dan `Content-Type`. Untuk `POST /api/v1/messages`, `POST /api/v1/conversations/{id}/messages`, dan `POST /api/v1/broadcasts`, dokumentasikan `requestBody` dengan dua `content`: `application/json` dan `multipart/form-data` (field file + batas 16 MiB, selaras dengan `backend/internal/media`).
+- Semua status code yang mungkin, bukan hanya happy path. Endpoint auth yang rate-limited harus mendokumentasikan `Retry-After` dan `X-RateLimit-Limit` / `X-RateLimit-Remaining` / `X-RateLimit-Reset` pada respons `429 RATE_LIMITED`.
 - Schema success dan error yang mengarah ke komponen bersama.
 - Contoh request/response yang aman dan sesuai bentuk aktual.
 - Requirement autentikasi, scope API key, dan CSRF.
@@ -380,7 +390,7 @@ Bandingkan operation OpenAPI dengan route `net/http` aktual:
 - Route internal, WebSocket, media, dan health diperlakukan sesuai kategori, bukan diabaikan tanpa catatan.
 - Route admin yang belum ada tidak boleh muncul.
 
-Cek ini boleh berupa script kecil, test, atau review checklist. Jika ingin otomatis, buat script yang membaca `routes.go` dan `openapi.yaml`; jangan menambahkan generator runtime yang mengubah kontrak.
+Implementasikan sebagai test Go yang tetap ada di repository (misalnya `backend/tests/openapi_coverage_test.go`), bukan script satu kali atau checklist review. Test tersebut membaca registrasi route di `internal/*/routes.go` (pola `METHOD /path`), mencocokkannya dengan path+operation di `openapi.yaml`, dan memakai **daftar pengecualian eksplisit** (misalnya `/internal/metrics` dan handshake WebSocket) yang terdokumentasi alasannya. Test ini harus ikut dijalankan oleh `go test ./...` sehingga spec yang menyimpang dari route menggagalkan build, bukan sekadar ketinggalan saat review.
 
 ### 7.3 CI
 
@@ -393,10 +403,14 @@ Repo saat ini **belum memiliki** `.github/workflows`. Karena itu:
 ## 8. Verifikasi Manual
 
 - [ ] Spec dapat dibuka dan lolos lint.
+- [ ] Test cakupan route (`openapi_coverage_test.go`) hijau bersama `go test ./...`.
 - [ ] Swagger UI dapat diakses di `/swagger/` pada development.
+- [ ] Dengan `SWAGGER_ENABLED=false`, `/swagger/` dan spec mengembalikan `404`.
 - [ ] Semua endpoint aktual muncul dan tidak ada endpoint fiktif.
 - [ ] Login berhasil dan cookie sesi digunakan.
 - [ ] Endpoint mutation mengirim `X-CSRF-Token`; tanpa token menghasilkan `403 FORBIDDEN`.
+- [ ] Upload multipart (`POST /api/v1/messages` dengan file) berhasil melalui Try It Out dan terdokumentasi dua content-type.
+- [ ] Endpoint auth yang rate-limited menampilkan `Retry-After`/`X-RateLimit-*` saat `429`.
 - [ ] API key dapat dipakai pada endpoint yang mendukung `SessionOrKey`.
 - [ ] Scope API key yang salah menghasilkan `403` dan terdokumentasi.
 - [ ] Response sukses memakai `success/data/meta` tanpa `message`.
@@ -408,16 +422,21 @@ Repo saat ini **belum memiliki** `.github/workflows`. Karena itu:
 
 ## 9. Urutan Pengerjaan
 
+**Mulai setelah [16-usage-limits](./16-usage-limits.md) dan [23-dashboard-cost-card](./23-dashboard-cost-card.md) mendarat**, agar kontrak `GET /usage` final saat didokumentasikan. Kerjakan dalam dua tahap (boleh dua PR agar review masuk akal):
+
+**Tahap A — Spec + kontrak (tanpa UI):**
 1. Bekukan baseline route dan response dari kode aktual.
-2. Buat komponen envelope, error, pagination, dan security scheme.
+2. Buat komponen envelope, error, pagination, security scheme.
 3. Dokumentasikan auth dan tenant.
 4. Dokumentasikan devices, messaging, conversations, broadcasts.
 5. Dokumentasikan dashboard, usage, API keys, webhooks, audit.
 6. Dokumentasikan health, WebSocket, media, dan endpoint internal secara terpisah.
-7. Integrasikan Swagger UI same-origin dan interceptor CSRF.
-8. Validasi lint dan cek cakupan route.
-9. Verifikasi manual alur login, mutation, API key, dan error.
-10. Perbarui README/AGENT dan catat hasil di `docs/feat/`.
+7. Validasi lint dan buat test cakupan route (`backend/tests/openapi_coverage_test.go`).
+
+**Tahap B — Swagger UI + verifikasi:**
+8. Integrasikan Swagger UI same-origin (embed `go:embed` dari `httpdocs/`) dan interceptor CSRF; tambahkan `SWAGGER_ENABLED` ke `.env.example` dan dokumentasinya.
+9. Verifikasi manual alur login, mutation, multipart upload, rate limit `429`, API key, dan error.
+10. Perbarui README/AGENT dan **perbarui `docs/feat/20-API-DOCS.md`** (status, acceptance, dan kontrak aktual).
 
 ## 10. Risiko
 
@@ -434,14 +453,15 @@ Repo saat ini **belum memiliki** `.github/workflows`. Karena itu:
 ## 11. Definisi Selesai
 
 - [ ] OpenAPI 3.1 tersedia dan lolos validasi.
-- [ ] Seluruh route aktual terdokumentasi; tidak ada route fiktif.
+- [ ] Seluruh route aktual terdokumentasi; tidak ada route fiktif (dicakup test `openapi_coverage_test.go`, hijau di `go test ./...`).
 - [ ] Envelope success/error, status, error code, dan pagination sesuai implementasi.
 - [ ] Session cookie, CSRF, API key, dan scope terdokumentasi benar.
+- [ ] Request body multipart terdokumentasi untuk endpoint kirim/penerusan pesan dan broadcast.
 - [ ] WebSocket, media, health, dan endpoint internal ditangani sebagai pengecualian yang jelas.
 - [ ] Swagger UI same-origin dapat dipakai dan Try It Out mutation berfungsi dengan CSRF.
-- [ ] Akses production dibatasi dan default nonaktif.
+- [ ] `SWAGGER_ENABLED=false` → `/swagger/` dan spec `404`; production default nonaktif.
 - [ ] Tidak ada secret/token nyata di dokumentasi.
-- [ ] README/AGENT diperbarui dan hasil dicatat di `docs/feat/`.
+- [ ] README/AGENT diperbarui dan `docs/feat/20-API-DOCS.md` diperbarui penuh (bukan hanya dicentang).
 
 ## 12. Follow-up
 
@@ -449,3 +469,4 @@ Repo saat ini **belum memiliki** `.github/workflows`. Karena itu:
 - API changelog dan deprecation policy.
 - Generate client hanya setelah spec stabil.
 - Integrasi OpenAPI lint ke CI jika pipeline sudah ada.
+- Saat plan 17 (admin) diimplementasikan, tambahkan path admin ke spec pada perubahan yang sama (bukan rilis terpisah).

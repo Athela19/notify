@@ -5,6 +5,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import MediaPreview from '../components/messages/MediaPreview.tsx'
 import MessageDetailDialog from '../components/messages/MessageDetailDialog.tsx'
 import NewMessageButton from '../components/messages/NewMessageButton.tsx'
+import MessageStatusIcon from '../components/messages/MessageStatusIcon.tsx'
+import Avatar from '../components/ui/Avatar.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
@@ -16,42 +18,46 @@ import IconButton from '../components/ui/IconButton.tsx'
 import Input from '../components/ui/Input.tsx'
 import ListRowButton from '../components/ui/ListRowButton.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
-import Pagination from '../components/ui/Pagination.tsx'
 import Pressable from '../components/ui/Pressable.tsx'
-import SearchFilterBar from '../components/ui/SearchFilterBar.tsx'
 import SearchInput from '../components/ui/SearchInput.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
 import { useDevices } from '../hooks/useDevices.ts'
 import {
   useConvMessages,
-  useConversationsPage,
+  useConversationsInfinite,
   useMarkRead,
   useReply,
 } from '../hooks/useMessages.ts'
-import { useFormatDateTime } from '../hooks/useMe.ts'
+import { useFormatDateTime, useTenantTimezone } from '../hooks/useMe.ts'
 import { cn } from '../lib/cn.ts'
 import { errorMessage } from '../lib/errors.ts'
-import { isMediaMessage, messagePreview, statusLabel } from '../lib/messageStatus.ts'
+import { formatListTime } from '../lib/format.ts'
+import { isMediaMessage, messagePreview } from '../lib/messageStatus.ts'
 import type { Conversation } from '../types/message.ts'
 
 const maxMediaBytes = 16 * 1024 * 1024
-const CONVERSATIONS_PER_PAGE = 10
 
 type ChatLocationState = {
   conversationId?: string
   deviceId?: string
 }
 
+function contactLabel(
+  contact: Pick<Conversation, 'contact_name' | 'contact_phone' | 'contact_jid'>,
+): string {
+  return contact.contact_name || contact.contact_phone || contact.contact_jid || 'Kontak'
+}
+
 export default function Messages() {
   const location = useLocation()
   const navigate = useNavigate()
   const formatDateTime = useFormatDateTime()
+  const timeZone = useTenantTimezone()
   const toast = useToast()
   const [deviceId, setDeviceId] = useState('')
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
-  const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<string | null>(null)
   const [selectedSnapshot, setSelectedSnapshot] = useState<Conversation | null>(null)
   const [detailId, setDetailId] = useState<string | null>(null)
@@ -62,7 +68,6 @@ export default function Messages() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setQ(qInput.trim())
-      setPage(1)
     }, 250)
     return () => window.clearTimeout(timer)
   }, [qInput])
@@ -77,25 +82,26 @@ export default function Messages() {
     }
     setQInput('')
     setQ('')
-    setPage(1)
     setSelected(state.conversationId)
     setSelectedSnapshot(null)
     navigate(location.pathname, { replace: true, state: null })
   }, [location.pathname, location.state, navigate])
 
   const devices = useDevices({ per_page: 50, page: 1 })
-  const convs = useConversationsPage({
+  const convs = useConversationsInfinite({
     device_id: deviceId || undefined,
     q: q || undefined,
-    page,
-    per_page: CONVERSATIONS_PER_PAGE,
   })
   const thread = useConvMessages(selected)
   const reply = useReply()
   const markRead = useMarkRead()
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isError: convsIsError } = convs
 
-  const conversations = useMemo(() => convs.data?.data.conversations ?? [], [convs.data])
-  const meta = convs.data?.meta
+  const conversations = useMemo(
+    () => (convs.data?.pages ?? []).flatMap((page) => page.data.conversations ?? []),
+    [convs.data],
+  )
   const active = useMemo(() => {
     if (!selected) {
       return null
@@ -107,6 +113,23 @@ export default function Messages() {
     () => (file && file.type.startsWith('image/') ? URL.createObjectURL(file) : null),
     [file],
   )
+
+  useEffect(() => {
+    const node = sentinelRef.current
+    if (!node || !hasNextPage) {
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void fetchNextPage()
+        }
+      },
+      { rootMargin: '160px 0px 160px 0px' },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [hasNextPage, fetchNextPage])
 
   useEffect(() => {
     if (!selected) {
@@ -132,7 +155,7 @@ export default function Messages() {
     return pages
       .slice()
       .reverse()
-      .flatMap((page) => page.data.messages.slice().reverse())
+      .flatMap((page) => (page.data.messages ?? []).slice().reverse())
   }, [thread.data])
 
   useEffect(() => {
@@ -188,7 +211,6 @@ export default function Messages() {
     setDeviceId(conversation.device_id)
     setQInput('')
     setQ('')
-    setPage(1)
     setSelected(conversation.id)
     setSelectedSnapshot(conversation)
   }
@@ -197,7 +219,6 @@ export default function Messages() {
     setDeviceId(nextDeviceId)
     setQInput('')
     setQ('')
-    setPage(1)
     setSelected(conversationId)
     setSelectedSnapshot(null)
   }
@@ -207,38 +228,6 @@ export default function Messages() {
       <PageHeader
         title="Percakapan"
         className="gap-4"
-        toolbar={
-          <SearchFilterBar
-            search={
-              <SearchInput
-                label="Cari percakapan"
-                value={qInput}
-                onChange={(event) => setQInput(event.target.value)}
-                placeholder="Cari nomor atau nama…"
-              />
-            }
-            filters={
-              <FilterSelect
-                label="Filter device"
-                className="w-full sm:w-48"
-                value={deviceId}
-                onValueChange={(next) => {
-                  setDeviceId(next)
-                  setSelected(null)
-                  setSelectedSnapshot(null)
-                  setPage(1)
-                }}
-                options={[
-                  { value: '', label: 'Semua device' },
-                  ...(devices.data?.devices ?? []).map((device) => ({
-                    value: device.id,
-                    label: device.name,
-                  })),
-                ]}
-              />
-            }
-          />
-        }
         actions={
           <NewMessageButton
             devices={devices.data?.devices ?? []}
@@ -256,8 +245,12 @@ export default function Messages() {
       {devices.isLoading || convs.isLoading ? (
         <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
           <Card padding="sm" className="space-y-3 overflow-hidden">
+            <div className="flex flex-col gap-2 border-b border-neutral-200 pb-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="flex gap-3">
+              <div key={i} className="flex items-center gap-3">
                 <Skeleton className="h-10 w-10 rounded-full" />
                 <div className="flex-1 space-y-2">
                   <Skeleton className="h-3.5 w-2/3" />
@@ -277,20 +270,51 @@ export default function Messages() {
           <DataList
             className={cn('min-h-0', selected && 'hidden lg:flex')}
             bodyClassName="[scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]"
-            footer={
-              <Pagination
-                meta={meta}
-                page={page}
-                loading={convs.isFetching}
-                onChange={setPage}
-                label="percakapan"
-                compact
-                className="shrink-0"
-              />
+            header={
+              <div className="flex shrink-0 flex-col gap-2 border-b border-neutral-200 p-3">
+                <div className="min-w-0">
+                  <SearchInput
+                    label="Cari percakapan"
+                    value={qInput}
+                    onChange={(event) => setQInput(event.target.value)}
+                    placeholder="Cari nomor atau nama…"
+                  />
+                </div>
+                <FilterSelect
+                  label="Filter device"
+                  className="w-full"
+                  value={deviceId}
+                  onValueChange={(next) => {
+                    setDeviceId(next)
+                    setSelected(null)
+                    setSelectedSnapshot(null)
+                  }}
+                  options={[
+                    { value: '', label: 'Semua device' },
+                    ...(devices.data?.devices ?? []).map((device) => ({
+                      value: device.id,
+                      label: device.name,
+                    })),
+                  ]}
+                />
+              </div>
             }
-            busy={convs.isFetching}
+            busy={isFetchingNextPage}
           >
-            {conversations.length === 0 && (
+            {convs.isPlaceholderData && (
+              <div className="space-y-3 p-3" role="status" aria-label="Memuat percakapan">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Skeleton className="h-3.5 w-2/3" />
+                      <Skeleton className="h-3 w-full" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {!convs.isPlaceholderData && !convsIsError && conversations.length === 0 && (
               <EmptyState
                 icon={MessageSquare}
                 title="Belum ada percakapan"
@@ -298,31 +322,59 @@ export default function Messages() {
                 className="p-8"
               />
             )}
-            {conversations.map((c) => (
-              <ListRowButton
-                key={c.id}
-                onClick={() => {
-                  setSelected(c.id)
-                  setSelectedSnapshot(c)
-                }}
-                selected={selected === c.id}
-                className="flex-col gap-1 border-b border-neutral-100 px-4 py-3 hover:bg-neutral-50"
+            {!convs.isPlaceholderData && convsIsError && (
+              <div className="flex flex-col items-center gap-2 p-6 text-center">
+                <p className="text-[13px] text-neutral-500">Gagal memuat percakapan.</p>
+                <Button variant="ghost" size="sm" onClick={() => void convs.refetch()}>
+                  Coba lagi
+                </Button>
+              </div>
+            )}
+            {!convs.isPlaceholderData && conversations.map((c) => {
+              const label = contactLabel(c)
+              return (
+                <ListRowButton
+                  key={c.id}
+                  onClick={() => {
+                    setSelected(c.id)
+                    setSelectedSnapshot(c)
+                  }}
+                  selected={selected === c.id}
+                  className="items-center gap-3 border-b border-neutral-100 px-4 py-3 hover:bg-neutral-50"
+                >
+                  <Avatar name={label} src={c.avatar_url} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-semibold text-neutral-900">
+                        {label}
+                      </span>
+                      {c.last_message_at && (
+                        <span className="shrink-0 text-[11px] text-neutral-400">
+                          {formatListTime(c.last_message_at, timeZone)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between gap-2">
+                      <p className="truncate text-[13px] text-neutral-500">
+                        {c.preview || '—'}
+                      </p>
+                      {c.unread_count > 0 && <Badge tone="info">{c.unread_count}</Badge>}
+                    </div>
+                  </div>
+                </ListRowButton>
+              )
+            })}
+            {!convs.isPlaceholderData && hasNextPage && (
+              <div
+                ref={sentinelRef}
+                className="flex items-center justify-center gap-2 px-4 py-3 text-[12px] text-neutral-400"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium text-neutral-900">
-                    {c.contact_name || c.contact_phone || c.contact_jid || 'Kontak'}
-                  </span>
-                  {c.unread_count > 0 && <Badge tone="info">{c.unread_count}</Badge>}
-                </div>
-                <p className="truncate text-[13px] text-neutral-500">{c.preview || '—'}</p>
-                <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-400">
-                  <span className="truncate">{c.device_name}</span>
-                  <span className="shrink-0">
-                    {c.last_message_at ? formatDateTime(c.last_message_at) : ''}
-                  </span>
-                </div>
-              </ListRowButton>
-            ))}
+                {isFetchingNextPage && (
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                )}
+                Memuat lebih banyak…
+              </div>
+            )}
           </DataList>
 
           <Card
@@ -353,20 +405,14 @@ export default function Messages() {
                   >
                     <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                   </IconButton>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-neutral-900">
-                      {active?.contact_name || active?.contact_phone || 'Percakapan'}
-                    </p>
-                    <p className="truncate text-[13px] text-neutral-500">
-                      {active?.device_name}
-                      {active?.contact_phone ? ` · ${active.contact_phone}` : ''}
-                    </p>
-                  </div>
-                  {active?.device_status && (
-                    <Badge tone={active.device_status === 'connected' ? 'success' : 'warning'}>
-                      {active.device_status === 'connected' ? 'Terhubung' : 'Tidak terhubung'}
-                    </Badge>
-                  )}
+                  <Avatar
+                    name={active ? contactLabel(active) : 'Percakapan'}
+                    src={active?.avatar_url}
+                    className="h-9 w-9 text-[11px]"
+                  />
+                  <p className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
+                    {active ? contactLabel(active) : 'Percakapan'}
+                  </p>
                 </header>
 
                 {!connected && (
@@ -410,7 +456,7 @@ export default function Messages() {
                         key={m.id}
                         onPress={() => setDetailId(m.id)}
                         className={cn(
-                          'max-w-[75%] rounded-md px-3 py-2 text-sm',
+                          'w-fit max-w-[75%] rounded-md px-3 py-2 text-sm',
                           m.direction === 'outbound'
                             ? 'ml-auto bg-brand-500 text-white hover:bg-brand-600'
                             : 'border border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50',
@@ -423,15 +469,15 @@ export default function Messages() {
                             {messagePreview(m)}
                           </p>
                         )}
-                        <p
+                        <div
                           className={cn(
-                            'mt-1 text-[11px]',
+                            'mt-1 flex items-center justify-end gap-1 text-[11px]',
                             m.direction === 'outbound' ? 'text-white/70' : 'text-neutral-400',
                           )}
                         >
-                          {formatDateTime(m.created_at)}
-                          {m.direction === 'outbound' ? ` · ${statusLabel(m.status)}` : ''}
-                        </p>
+                          <span>{formatDateTime(m.created_at)}</span>
+                          {m.direction === 'outbound' && <MessageStatusIcon status={m.status} />}
+                        </div>
                         {m.direction === 'outbound' && m.status === 'failed' && m.failure_reason && (
                           <p className="mt-1 text-[11px] text-white/80">{m.failure_reason}</p>
                         )}

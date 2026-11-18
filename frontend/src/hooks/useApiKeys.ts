@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiKeysApi } from '../services/apikeys.ts'
 import type {
-  ApiKey,
-  ApiKeyListMeta,
   ApiKeyListParams,
   CreateApiKeyInput,
 } from '../types/apikey.ts'
@@ -10,11 +8,6 @@ import type {
 export const apiKeyKeys = {
   all: ['api-keys'] as const,
   list: (params: ApiKeyListParams) => [...apiKeyKeys.all, 'list', params] as const,
-}
-
-export type ApiKeyListData = {
-  keys: ApiKey[]
-  meta: ApiKeyListMeta
 }
 
 export function useApiKeys(params: ApiKeyListParams) {

@@ -158,7 +158,6 @@ export default function Overview() {
     { label: 'Total Pengeluaran', value: undefined, empty: true as const, icon: Wallet },
   ]
 
-  // Flatten all pages and deduplicate by ID
   const flatActivities = useMemo(() => {
     const seen = new Set<string>()
     const out: Activity[] = []

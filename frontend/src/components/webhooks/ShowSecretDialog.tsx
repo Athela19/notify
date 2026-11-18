@@ -36,7 +36,6 @@ export default function ShowSecretDialog({
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {
-      /* ignore */
     }
   }
 

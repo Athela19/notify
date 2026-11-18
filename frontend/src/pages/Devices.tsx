@@ -131,7 +131,6 @@ export default function Devices() {
   const showEmpty = devices.isSuccess && rows.length === 0
   const hasMore = Boolean(meta && meta.page < meta.total_pages)
 
-  // Akumulasi data untuk infinite scroll khusus mobile.
   useEffect(() => {
     if (!devices.data) return
     const dataPage = devices.data.meta?.page ?? 1
@@ -151,7 +150,6 @@ export default function Devices() {
     })
   }, [devices.data, page])
 
-  // Sentinels infinite scroll mobile.
   useEffect(() => {
     if (!hasMore) return
     const el = sentinelRef.current

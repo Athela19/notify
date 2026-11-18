@@ -132,10 +132,6 @@ export function useLogoutDevice() {
   return useDeviceAction(devicesApi.logout)
 }
 
-export function useReconnectDevice() {
-  return useDeviceAction(devicesApi.reconnect)
-}
-
 export function useDeactivateDevice() {
   return useDeviceAction(devicesApi.deactivate)
 }

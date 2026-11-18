@@ -3,7 +3,6 @@ import { webhooksApi } from '../services/webhooks.ts'
 import type {
   DeliveryListParams,
   WebhookDelivery,
-  WebhookEndpoint,
   WebhookInput,
   WebhookListParams,
 } from '../types/webhook.ts'
@@ -103,6 +102,3 @@ export function useRedeliverWebhook(endpointID: string | null) {
   })
 }
 
-export function isWebhookEndpoint(value: unknown): value is WebhookEndpoint {
-  return typeof value === 'object' && value !== null && 'id' in value
-}

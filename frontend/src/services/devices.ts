@@ -32,8 +32,6 @@ export const devicesApi = {
   disconnect: (id: string) =>
     apiRequest<DeviceResponse>(`/devices/${id}/disconnect`, { method: 'POST' }),
   logout: (id: string) => apiRequest<DeviceResponse>(`/devices/${id}/logout`, { method: 'POST' }),
-  reconnect: (id: string) =>
-    apiRequest<DeviceResponse>(`/devices/${id}/reconnect`, { method: 'POST' }),
   deactivate: (id: string) =>
     apiRequest<DeviceResponse>(`/devices/${id}/deactivate`, { method: 'POST' }),
   activate: (id: string) =>

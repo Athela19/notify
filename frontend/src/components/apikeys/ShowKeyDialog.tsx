@@ -30,7 +30,6 @@ export default function ShowKeyDialog({ result, onClose }: Props) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {
-      /* ignore */
     }
   }
 

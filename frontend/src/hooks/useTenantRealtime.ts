@@ -98,7 +98,6 @@ export function useTenantRealtime({ enabled, onEvent, onConnectedChange }: Optio
             onEventRef.current(data)
           }
         } catch {
-          /* ignore malformed */
         }
       }
     }

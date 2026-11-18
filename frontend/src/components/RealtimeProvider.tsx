@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, type ReactNode } from 'react'
 import { patchBroadcastCaches } from '../hooks/useBroadcasts.ts'
 import { patchDeviceInLists } from '../hooks/useDevices.ts'
-import { patchMessageCaches } from '../hooks/useMessages.ts'
+import { patchDeviceInConversations, patchMessageCaches } from '../hooks/useMessages.ts'
 import { useTenantRealtime, type TenantRealtimeEvent } from '../hooks/useTenantRealtime.ts'
 import { setRealtimeConnected } from '../lib/realtimeStore.ts'
 
@@ -20,6 +20,7 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
           id: event.device_id,
           status: event.status,
         })
+        patchDeviceInConversations(queryClient, event.device_id, event.status)
         return
       }
       if (event.type === 'broadcast.updated') {

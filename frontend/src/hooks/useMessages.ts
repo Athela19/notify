@@ -9,14 +9,18 @@ import {
   conversationsApi,
   messagesApi,
   type ConversationListParams,
-  type ConversationPageParams,
   type MessageListParams,
 } from '../services/messages.ts'
 import type { Conversation, CursorMeta, Message, MessageStatus } from '../types/message.ts'
 
 type ConversationListResponse = {
   data: { conversations: Conversation[] }
-  meta?: unknown
+  meta?: CursorMeta | null
+}
+
+type InfiniteConversationListResponse = {
+  pages: ConversationListResponse[]
+  pageParams: unknown[]
 }
 
 type ConvMessagesResponse = {
@@ -27,6 +31,57 @@ type ConvMessagesResponse = {
 export type InfiniteConvMessages = {
   pages: ConvMessagesResponse[]
   pageParams: unknown[]
+}
+
+type ConvCache = ConversationListResponse | InfiniteConversationListResponse
+
+function mapConversations(
+  cache: ConvCache | undefined,
+  mapRows: (rows: Conversation[]) => Conversation[],
+): ConvCache | undefined {
+  if (!cache) {
+    return cache
+  }
+  if ('pages' in cache) {
+    return {
+      ...cache,
+      pages: cache.pages.map((page) => ({
+        ...page,
+        data: { ...page.data, conversations: mapRows(page.data.conversations ?? []) },
+      })),
+    }
+  }
+  return {
+    ...cache,
+    data: { ...cache.data, conversations: mapRows(cache.data.conversations ?? []) },
+  }
+}
+
+function takeConversation(
+  rows: Conversation[],
+  id: string,
+): [Conversation, Conversation[]] | null {
+  const index = rows.findIndex((c) => c.id === id)
+  if (index < 0) {
+    return null
+  }
+  const rest = rows.slice()
+  const [row] = rest.splice(index, 1)
+  return [row, rest]
+}
+
+export function patchDeviceInConversations(
+  queryClient: QueryClient,
+  deviceId: string,
+  status: string,
+) {
+  queryClient.setQueriesData(
+    { queryKey: ['conversations'] },
+    (prev: ConvCache | undefined) =>
+      mapConversations(prev, (rows) =>
+        rows.map((c) => (c.device_id === deviceId ? { ...c, device_status: status } : c)),
+      ),
+  )
 }
 
 export function patchMessageCaches(
@@ -62,26 +117,60 @@ export function patchMessageCaches(
       },
 ) {
   if (event.kind === 'conversation') {
-    queryClient.setQueriesData<ConversationListResponse>({ queryKey: ['conversations'] }, (prev) => {
-      if (!prev?.data?.conversations) {
-        return prev
-      }
-      const idx = prev.data.conversations.findIndex((c) => c.id === event.conversation_id)
-      if (idx === -1) {
-        void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-        return prev
-      }
-      const conversations = prev.data.conversations.slice()
-      conversations[idx] = {
-        ...conversations[idx],
-        unread_count: event.unread_count,
-        preview: event.preview ?? conversations[idx].preview,
-        last_message_at: event.last_message_at,
-      }
-      const [row] = conversations.splice(idx, 1)
-      conversations.unshift(row)
-      return { ...prev, data: { ...prev.data, conversations } }
+    const patchRow = (row: Conversation): Conversation => ({
+      ...row,
+      unread_count: event.unread_count,
+      preview: event.preview ?? row.preview,
+      last_message_at: event.last_message_at,
     })
+    queryClient.setQueriesData(
+      { queryKey: ['conversations'] },
+      (prev: ConvCache | undefined) => {
+        if (!prev) {
+          return prev
+        }
+        if ('pages' in prev) {
+          let found: Conversation | null = null
+          const pages = prev.pages.map((page) => {
+            const taken = takeConversation(page.data.conversations ?? [], event.conversation_id)
+            if (!taken) {
+              return page
+            }
+            const [row, rest] = taken
+            found = patchRow(row)
+            return { ...page, data: { ...page.data, conversations: rest } }
+          })
+          if (!found) {
+            void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+            return prev
+          }
+          if (pages.length === 0) {
+            pages.push({ data: { conversations: [] }, meta: null })
+          }
+          const [first, ...rest] = pages
+          return {
+            ...prev,
+            pages: [
+              {
+                ...first,
+                data: { ...first.data, conversations: [found, ...(first.data.conversations ?? [])] },
+              },
+              ...rest,
+            ],
+          }
+        }
+        const taken = takeConversation(prev.data?.conversations ?? [], event.conversation_id)
+        if (!taken) {
+          void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          return prev
+        }
+        const [row, rest] = taken
+        return {
+          ...prev,
+          data: { ...prev.data, conversations: [patchRow(row), ...rest] },
+        }
+      },
+    )
     return
   }
 
@@ -96,7 +185,7 @@ export function patchMessageCaches(
           ...page,
           data: {
             ...page.data,
-            messages: page.data.messages.map((m) =>
+            messages: (page.data.messages ?? []).map((m) =>
               m.id === event.message_id
                 ? {
                     ...m,
@@ -152,14 +241,14 @@ export function patchMessageCaches(
         })
         return prev
       }
-      if (prev.pages.some((page) => page.data.messages.some((m) => m.id === created.id))) {
+      if (prev.pages.some((page) => (page.data.messages ?? []).some((m) => m.id === created.id))) {
         return prev
       }
       const [first, ...rest] = prev.pages
       return {
         ...prev,
         pages: [
-          { ...first, data: { ...first.data, messages: [created, ...first.data.messages] } },
+          { ...first, data: { ...first.data, messages: [created, ...(first.data.messages ?? [])] } },
           ...rest,
         ],
       }
@@ -227,13 +316,16 @@ export function useConversations(params: ConversationListParams, enabled = true)
   })
 }
 
-export function useConversationsPage(params: ConversationPageParams, enabled = true) {
+export function useConversationsInfinite(params: ConversationListParams, enabled = true) {
   const refetchInterval = useRealtimePollInterval(4000)
-  return useQuery({
-    queryKey: ['conversations', params],
-    queryFn: () => conversationsApi.listPage(params),
-    enabled,
+  return useInfiniteQuery({
+    queryKey: ['conversations', 'infinite', params],
+    queryFn: ({ pageParam }) =>
+      conversationsApi.list({ ...params, limit: 20, cursor: pageParam ?? undefined }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.meta?.next_cursor ?? undefined,
     placeholderData: (previous) => previous,
+    enabled,
     refetchInterval: enabled ? refetchInterval : false,
   })
 }

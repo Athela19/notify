@@ -26,13 +26,6 @@ export type ConversationListParams = {
   limit?: number
 }
 
-export type ConversationPageParams = {
-  device_id?: string
-  q?: string
-  page?: number
-  per_page?: number
-}
-
 function qs(params: Record<string, string | number | undefined>): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
@@ -97,10 +90,6 @@ export const conversationsApi = {
   list: (params: ConversationListParams = {}) =>
     apiRequestWithMeta<{ conversations: Conversation[] }, CursorMeta>(
       `/conversations${qs(params)}`,
-    ),
-  listPage: (params: ConversationPageParams = {}) =>
-    apiRequestWithMeta<{ conversations: Conversation[] }, PageMeta>(
-      `/conversations/page${qs(params)}`,
     ),
   messages: (id: string, params: { cursor?: string; limit?: number } = {}) =>
     apiRequestWithMeta<{ messages: Message[] }, CursorMeta>(

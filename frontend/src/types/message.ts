@@ -59,6 +59,7 @@ export type Conversation = {
   preview?: string | null
   device_name?: string | null
   device_status?: string | null
+  avatar_url?: string | null
 }
 
 export type CursorMeta = {

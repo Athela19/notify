@@ -32,6 +32,9 @@ Folder ini hanya berisi **rencana yang belum dikerjakan**.
 | 29 | [message-reports](./29-message-reports.md) | Laporan sent/delivered/read/failed + ekspor CSV | — |
 | 30 | [chat-widget](./30-chat-widget.md) | Widget website (fase 1: click-to-chat + analytics) | 26 (multi-agent; fase lanjutan) |
 | 31 | [billing-subscription](./31-billing-subscription.md) | Metering → paket & pembayaran (fase 2 menunggu keputusan bisnis) | 16, 23 |
+| 32 | [anti-ban-pacing](./32-anti-ban-pacing.md) | Pacing per device + jitter, sebaran `run_at`, circuit breaker, cache WA-check & upload media | — |
+| 33 | [known-recipient-gate](./33-known-recipient-gate.md) | Broadcast & `POST /messages` hanya ke kontak yang pernah chat; compose manual dikecualikan | — |
+| 34 | [opt-out](./34-opt-out.md) | Keyword STOP/BERHENTI → `do_not_contact`; skip broadcast & kirim API | 33 (dianjurkan) |
 
 Ketergantungan penting:
 
@@ -41,12 +44,16 @@ Ketergantungan penting:
 - **22 → 26 → 30**: multi-user (22) → multi-CS (26) → multi-agent widget (30 fase lanjutan).
 - **25 → 27 → (28)**: contacts memasok segmentasi untuk campaign drip; automation (28) independen, boleh kapan pun.
 - **18 → 27**: campaign runner memakai mesin waktu scheduler broadcast.
+- **32 → 33 → 34**: pacing (32) berdiri sendiri; gerbang penerima (33) berdiri sendiri; opt-out (34) memakai pola skip yang sama dengan 33. 33/34 tidak boleh dijalankan sebelum keputusan produk "kirim ke orang baru" dicabut.
+- **32 → 18 (opsional)**: broadcast terjadwal mendapat manfaat pacing yang sama; scheduler mem-broadacast dengan `run_at` yang sudah tersebar tetap aman.
 - **17 → 22**: penetapan role `super_admin` dan guard admin dipakai sebagai acuan role tenant.
 - **22 → 21**: jika tenant punya banyak user, hapus akun harus menangani transfer ownership.
 - **18 + 23**: broadcast terjadwal tetap menghitung biaya Rp.500/pesan saat dieksekusi.
 - **24 (feature-map)**: dokumen peta 15 modul kompetitor; bukan menunggu atau mengunci urutan eksekusi.
 
 **Keputusan produk (2026-11-18):** kuota harian outbound dibatalkan. Pemakaian dihitung sebagai Rp.500 per pesan outbound; tidak ada `DAILY_LIMIT_EXCEEDED`.
+
+**Keputusan produk (2026-11-18):** tidak mengirim ke nomor baru kecuali dari menu percakapan (compose manual satu-satu). Broadcast/massal hanya ke nomor yang sudah pernah ada interaksi (plan 33). Untuk menjangkau nomor asing: tidak didukung; jalur resmi = WhatsApp Business API (di luar scope).
 
 ## Sinkronisasi dokumen
 
@@ -65,6 +72,8 @@ Dokumen berikut masih tidak sesuai kode dan perlu diperbarui saat plan terkait d
 | `docs/feat/02-DASHBOARD.md` | Menyebut limit outbound harian 500 dan kartu Total Pengeluaran placeholder; keputusan revisi: tampilkan pengeluaran Rp.500/pesan | 23 |
 | `PRD.md` navigasi | API Documentation tidak ada di sidebar | 14/20 |
 | `docs/feat/12-CONTACTS.md` s/d `docs/feat/23-MULTI-USER.md` | Stub baru status “Belum diimplementasikan”; diisi penuh saat plan 25–31/14/19/21/22 dikerjakan | masing-masing plan |
+| `docs/feat/04-MESSAGING.md`, `docs/feat/07-QUEUE.md`, `docs/feat/03-DEVICE.md` | Batas `maxRecipients`, antrean, dan pacing berubah | 32, 33, 34 |
+| `README.md` (baris limit 500/1000) | Limit broadcast/antrean & aturan gerbang penerima berubah | 32, 33 |
 | `docs/plan/24-feature-map.md` | Peta 15 modul; perbarui status di tabel "Ringkasan 15 modul" setiap plan terkait ditutup | setiap penutupan plan |
 
 ## Selesai (dihapus dari antrian)

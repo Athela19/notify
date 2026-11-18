@@ -67,24 +67,27 @@ Definisi: Connected = `status = connected`; Disconnected = `status = disconnecte
 
 `GET /usage` → `data.usage`: `date`, `timezone`, `outbound_count`, `inbound_count`, `outbound_limit` (500), `outbound_remaining`.
 
+**Revisi 2026-11-18:** kuota harian dibatalkan; `outbound_limit`/`outbound_remaining` akan dihapus, dan `GET /usage` akan menambahkan `price_per_message_idr` serta `cost_current_month_idr` (jumlah outbound bulan berjalan × 500). Diimplementasikan di plan 16/23.
+
 ## Acceptance Criteria
 
 - [x] Angka overview konsisten dengan isi database.
 - [x] Periode dihitung berdasarkan zona waktu tenant.
 - [x] Grafik dan recent activity tampil untuk rentang 1/7/30 hari.
 - [x] Indikator kuota harian tampil dan sesuai `usage_counters`.
+  - *Revisi 2026-11-18: indikator kuota diganti perhitungan biaya Rp.500/pesan (plan 23).*
 - [x] Loading, empty, dan error state tersedia.
 
 ## Catatan Implementasi
 
 - Modul backend: `backend/internal/dashboard` (repo agregasi tenant-scoped).
 - Migrasi: `0005_usage_counters.sql`. Counter dinaikkan atomik saat insert pesan outbound/inbound di `messaging` (`BumpUsage`).
-- Limit outbound harian hardcode 500 (TRD §3.15). Override via `system_settings` dan enforce `429 DAILY_LIMIT_EXCEEDED` belum (lihat [08-RATE-LIMIT](./08-RATE-LIMIT.md)).
+- Limit outbound harian hardcode 500 (TRD §3.15). **Dibatalkan (revisi 2026-11-18):** tidak ada enforce `429 DAILY_LIMIT_EXCEEDED`; counter dipakai untuk perhitungan Rp.500/pesan (lihat [08-RATE-LIMIT](./08-RATE-LIMIT.md) dan plan 23).
 - Frontend: `Overview.tsx` + `services/dashboard.ts` + `hooks/useDashboard.ts`; UI memakai shared `PageHeader`, `SectionHeader`, `Card`, `Badge`, `Button`, `FilterSelect`, `EmptyState`, `ListRow`. Jangan membuat card/title/filter one-off.
 - Aktivitas terbaru: headline saja (judul + waktu), tanpa badge/deskripsi/tombol "Lihat semua"; `useInfiniteQuery` memakai `limit=20` + `offset` (dedup by `id`), scroll di dalam card (`.card-content-scroll`) dengan sentinel `IntersectionObserver` untuk memuat halaman berikutnya.
 - Halaman Ringkasan tanpa scroll halaman; scroll hanya di card aktivitas.
 - Grafik periode: bar SVG/CSS tanpa library chart baru; tinggi tetap `h-48 sm:h-56 xl:h-72 2xl:h-80` agar diagram batang selalu punya ruang.
-- Kartu Total Pengeluaran masih placeholder (`—` / Belum tersedia).
+- Kartu Total Pengeluaran masih placeholder (`—` / Belum tersedia). *Revisi 2026-11-18: akan menampilkan Rp.500 × pesan outbound bulan berjalan (plan 23).*
 
 ### Verifikasi
 

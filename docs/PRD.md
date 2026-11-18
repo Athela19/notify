@@ -117,7 +117,7 @@ Pada MVP setiap akun memiliki **satu tenant utama** (1 user : 1 tenant). Struktu
 | API Keys | 5 per tenant |
 | Webhook Endpoints | 3 per tenant |
 | Retensi pesan | 30 hari |
-| Pesan outbound | 500/hari/tenant (fair-use) |
+| Pesan outbound | Tidak dibatasi; biaya Rp.500 per pesan (revisi 2026-11-18) |
 | Antrean | 1.000 job queued per tenant |
 | Broadcast / Scheduler | Tidak tersedia |
 

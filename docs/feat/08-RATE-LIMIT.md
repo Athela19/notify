@@ -4,7 +4,7 @@
 |---|---|
 | Modul | RATE |
 | Prioritas | P0 |
-| Status | Sebagian — rate limit autentikasi sudah berjalan |
+| Status | Sebagian — rate limit autentikasi dan API key (120/menit) sudah berjalan; kuota harian dibatalkan (revisi 2026-11-18), diganti perhitungan Rp.500/pesan — lihat plan 23 |
 | Dokumen acuan | [PRD](../PRD.md) · [TRD §3.15](../TRD.md) |
 
 ## Tujuan
@@ -26,12 +26,12 @@ Berlaku per API Key dan per IP (endpoint publik). Nilai awal, dapat dikonfiguras
 
 - Respons selalu menyertakan `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, dan `Retry-After` pada `429`.
 
-### FR-RATE-002 Usage Limit Tenant
+### FR-RATE-002 Perhitungan Biaya per Pesan (revisi)
 
-- Batas harian pesan outbound per tenant (fair-use, awal 500/hari/tenant; divalidasi terhadap kapasitas 10.000/hari total).
-- Melebihi batas → `429 DAILY_LIMIT_EXCEEDED`.
-- Tanggal mengikuti zona waktu tenant; counter disimpan di `usage_counters`.
-- Pemeriksaan kuota dilakukan atomik bersama enqueue.
+- Kuota harian **dibatalkan**. Tidak ada `429 DAILY_LIMIT_EXCEEDED`.
+- Setiap pesan `outbound` dihitung **Rp.500** (`price_per_message_idr` di `system_settings`, dapat diubah tanpa deploy).
+- Total pengeluaran bulan berjalan ditampilkan di Ringkasan (plan 23). Counter di `usage_counters` menjadi basis metering.
+- Tidak ada pembatasan jumlah pesan per hari berdasarkan paket.
 
 ### FR-RATE-003 Konfigurasi Limit
 
@@ -42,11 +42,12 @@ Berlaku per API Key dan per IP (endpoint publik). Nilai awal, dapat dikonfiguras
 
 - [ ] Rate limit per API Key dan per IP ditegakkan.
 - [x] Header rate limit auth (`X-RateLimit-*` + `Retry-After`) pada `429`.
-- [ ] Kuota harian dihitung per zona waktu tenant (tampil di `/usage`; enforce ditunda).
-- [ ] Melebihi kuota → `429 DAILY_LIMIT_EXCEEDED` (ditunda).
+- [x] Metering pesan outbound di `usage_counters` tersedia (dipakai untuk perhitungan biaya).
+- [ ] Harga Rp.500/pesan dikonfigurasi di `system_settings` (plan 16/23).
+- [ ] Total pengeluaran bulan berjalan tampil di Ringkasan (plan 23).
 - [x] Antrean penuh → `429 QUEUE_LIMIT_EXCEEDED`.
 - [ ] Limit dapat diubah lewat konfigurasi tanpa deploy.
-- [ ] Counter tidak dapat dilewati dengan request paralel (atomic).
+- [ ] Rate limit konsisten antar-instance (plan 16).
 
 ## Catatan Implementasi
 
@@ -59,6 +60,6 @@ Berlaku per API Key dan per IP (endpoint publik). Nilai awal, dapat dikonfiguras
   - lupa password 10/jam per IP dan 3/jam per email,
   - reset password 20/15 menit per IP.
 - Respons `429` mengirim `Retry-After` plus `X-RateLimit-Limit` / `Remaining` / `Reset` pada rate limit auth.
-- Rate limit per API Key, enforce kuota (`429 DAILY_LIMIT_EXCEEDED`), `system_settings`, dan konfigurasi tanpa deploy belum ada.
-- Tabel `usage_counters` + `GET /usage` sudah ada (modul DASH); counter dinaikkan saat insert pesan. Enforce batas 500 outbound/hari belum ditegakkan di jalur kirim.
+- Rate limit per API key (120/menit) sudah ada dan in-memory; `system_settings` dan konfigurasi tanpa deploy belum ada.
+- Tabel `usage_counters` + `GET /usage` sudah ada (modul DASH); counter dinaikkan saat insert pesan. Kuota harian **tidak** ditegakkan (dibatalkan); counter dipakai untuk biaya Rp.500/pesan di plan 23.
 - Rate limit disimpan per proses; deployment multi-instance memerlukan penyimpanan bersama.

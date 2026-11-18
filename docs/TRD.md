@@ -142,7 +142,7 @@ Single VPS berarti downtime saat maintenance atau kegagalan host. Diterima pada 
 | Semantik pengiriman | At-most-once untuk hasil ambigu; Webhook at-least-once |
 | Cakupan chat | Hanya 1:1; grup & Status diabaikan |
 
-Parameter awal yang dapat ditinjau: device 2/tenant, API key 5/tenant, webhook 3/tenant, retensi pesan 30 hari, outbound 500/hari/tenant, broadcast & scheduler fase lanjutan.
+Parameter awal yang dapat ditinjau: device 2/tenant, API key 5/tenant, webhook 3/tenant, retensi pesan 30 hari, harga pesan Rp.500/pesan (revisi 2026-11-18: tanpa kuota harian), broadcast & scheduler fase lanjutan.
 
 ### 1.8 Open Questions
 
@@ -400,7 +400,7 @@ Aturan:
 | `IDEMPOTENCY_IN_PROGRESS` | 409 | Request dengan key sama masih diproses |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Key sama dengan payload berbeda |
 | `RATE_LIMITED` | 429 | Terlalu banyak request |
-| `DAILY_LIMIT_EXCEEDED` | 429 | Kuota harian habis |
+| `LIMIT_REACHED` | 422 | Batas paket tercapai (device/API key/webhook) |
 | `QUEUE_LIMIT_EXCEEDED` | 429 | Antrean penuh |
 | `EMAIL_UNAVAILABLE` | 503 | SMTP belum dikonfigurasi / gagal kirim; client menerima pesan generik |
 | `INTERNAL_ERROR` | 500 | Kesalahan internal |
@@ -637,11 +637,10 @@ Proteksi SSRF:
 | Ubah email per user | 5 / jam |
 | Lupa password per IP / email | 10 / jam / 3 per jam |
 | Reset password per IP | 20 / 15 menit |
-| Outbound per tenant per hari | 500 (fair-use) |
+| Harga pesan outbound | Rp.500 per pesan (dapat diubah via `system_settings`) |
 
 - Rate limit autentikasi saat ini in-memory per proses (`backend/internal/auth/ratelimit.go`).
-- Counter harian disimpan di `usage_counters` dengan tanggal mengikuti zona waktu tenant.
-- Pemeriksaan kuota dilakukan atomik bersama enqueue.
+- **Revisi 2026-11-18:** kuota harian outbound (500/hari) dibatalkan. Tidak ada `DAILY_LIMIT_EXCEEDED`. Pemakaian dihitung sebagai biaya Rp.500 per pesan outbound; counter di `usage_counters` menjadi basis metering.
 - Rate limit per IP untuk endpoint publik dan per API Key untuk endpoint terautentikasi.
 - Rate limit autentikasi mengirim `Retry-After` pada `429`. Header `X-RateLimit-*` belum diterapkan.
 

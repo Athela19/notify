@@ -6,7 +6,7 @@ Folder ini hanya berisi **rencana yang belum dikerjakan**.
 
 1. Setiap file `NN-nama.md` adalah satu unit kerja yang bisa dieksekusi end-to-end.
 2. Nomor `NN` menandai urutan: kerjakan yang lebih kecil dulu; plan berikutnya boleh mengasumsikan plan sebelumnya sudah selesai.
-3. Setelah plan selesai dan tercatat di `docs/feat/`, **hapus atau pindahkan** file plan dari folder ini agar isi folder = backlog aktif saja.
+3. Setelah plan selesai dan tercatat di `docs/feat/`, **hapus atau pindahkan** file plan dari folder ini agar isi folder = backlog aktif saja. Menyimpan file lama sebagai referensi historis diperbolehkan selama tidak dimasukkan ke antrian aktif.
 4. Jangan menambah dependensi baru kecuali plan menyebutkannya secara eksplisit dan alasan jelas.
 5. Perubahan skema DB tetap butuh izin eksplisit saat eksekusi (lihat `CLAUDE.md`).
 
@@ -14,31 +14,26 @@ Folder ini hanya berisi **rencana yang belum dikerjakan**.
 
 | No | Plan | Fokus | Prasyarat |
 |---|---|---|---|
-| 05 | [tenant-enforcement](./05-tenant-enforcement.md) | Suspend tenant berlaku di worker dan engine | — |
-| 06 | [inbound-media](./06-inbound-media.md) | Unduh dan simpan media masuk | 04 (selesai) |
-| 07 | [workspace-settings](./07-workspace-settings.md) | Ubah workspace, kelola sesi, ekstrak audit | — |
-| 08 | [broadcast-pagination](./08-broadcast-pagination.md) | Pagination dan pencarian broadcast/penerima | — |
-| 09 | [api-keys](./09-api-keys.md) | API key, Bearer auth, scope, rate limit | 07 |
-| 10 | [webhooks](./10-webhooks.md) | Outbox, dispatcher, signature, retry, UI | 07, 09 |
-| 11 | [audit-log](./11-audit-log.md) | Cakupan audit + endpoint baca + UI | 07, 09, 10 |
-| 12 | [retention](./12-retention.md) | Retensi data dan pembersihan media | 04, 06, 10 |
-| 13 | [observability](./13-observability.md) | Request ID, metrik, readiness | 05, 10 |
+| 14 | [swagger](./14-swagger.md) | OpenAPI 3.1 + Swagger UI | — |
+| 15 | [audit-code](./15-audit-code.md) | Audit keamanan, performa, standardisasi | — |
+| 16 | [usage-limits](./16-usage-limits.md) | Limit paket, rate limit terdistribusi, konfigurasi harga Rp.500/pesan | — |
+| 17 | [admin-console](./17-admin-console.md) | Super admin: tenant, device, antrean, limit, harga, audit | 16 |
+| 18 | [broadcast-scheduler](./18-broadcast-scheduler.md) | Broadcast terjadwal | — |
+| 19 | [in-app-notifications](./19-in-app-notifications.md) | Notifikasi in-app + badge realtime | — |
+| 20 | [app-shell-enhancements](./20-app-shell-enhancements.md) | Global search, sidebar collapsed, dark mode | 14 (tautan dokumentasi) |
+| 21 | [account-privacy](./21-account-privacy.md) | Ekspor dan hapus akun | 22 (opsional) |
+| 22 | [multi-user-tenant](./22-multi-user-tenant.md) | Anggota tenant, undangan, role | 17 (opsional) |
+| 23 | [dashboard-cost-card](./23-dashboard-cost-card.md) | Total Pengeluaran = pesan outbound × Rp.500 | 16 |
 
 Ketergantungan penting:
 
-- **04 → 06**: endpoint media dan paket `internal/media` sudah dibuat di plan 04; plan 06 tinggal memakai ulang.
-- **07 → 09/10/11**: `internal/audit` diekstrak di 07; 09, 10, dan 11 memakainya.
-- **10 → 12**: retensi menghapus tabel webhook.
-- **09 + 10**: keduanya menyentuh guard/aktor; kerjakan 09 lebih dulu agar pola auth stabil.
+- **16 → 17, 16 → 23**: admin memakai konfigurasi limit/harga dari plan 16; kartu Total Pengeluaran memakai resolver harga yang sama.
+- **14 → 20**: item navigasi Dokumentasi API baru ditampilkan setelah Swagger UI tersedia.
+- **17 → 22**: penetapan role `super_admin` dan guard admin dipakai sebagai acuan role tenant.
+- **22 → 21**: jika tenant punya banyak user, hapus akun harus menangani transfer ownership.
+- **18 + 23**: broadcast terjadwal tetap menghitung biaya Rp.500/pesan saat dieksekusi.
 
-## Belum dijadwalkan (menunggu keputusan)
-
-- **Admin** — role `super_admin` ada di skema, tetapi belum ada penetapan role, guard, endpoint, atau UI. Menunggu keputusan cakupan.
-- **API Documentation** — disebut di PRD tetapi tidak ada route maupun OpenAPI. Putuskan: bangun atau hapus dari roadmap.
-- **Broadcast terjadwal** — PRD menyebut scheduler; implementasi hanya kirim langsung.
-- **Notifikasi in-app** — belum ada model, badge, atau pusat notifikasi.
-- **Hapus/ekspor akun** — kebutuhan privasi; belum ada alur.
-- **Multi-user tenant dan role** — saat ini efektif satu user per tenant.
+**Keputusan produk (2026-11-18):** kuota harian outbound dibatalkan. Pemakaian dihitung sebagai Rp.500 per pesan outbound; tidak ada `DAILY_LIMIT_EXCEEDED`.
 
 ## Sinkronisasi dokumen
 
@@ -49,10 +44,17 @@ Dokumen berikut masih tidak sesuai kode dan perlu diperbarui saat plan terkait d
 | `AGENT.md` §2 | Menyebut `worker`/`engine`/`dispatcher` placeholder | 05/10 |
 | `AGENT.md` §5 | Belum memuat `MEDIA_DIR` dan variabel retensi | 06/12 |
 | `AGENT.md` §8 | Tabel fase belum mencerminkan modul baru | setelah 13 |
-| `ERD.md` §9 | Retensi tertulis seolah sudah berjalan | 12 |
-| `PRD.md` navigasi | API Documentation tidak ada di sidebar | keputusan scope |
+| `docs/feat/03-DEVICE.md` | Menyebut webhook `device.*` ditunda, padahal sudah diimplementasikan | sinkronisasi cepat |
+| `docs/feat/07-QUEUE.md` | Menyebut webhook delivery jobs belum ada, padahal dispatcher sudah berjalan | sinkronisasi cepat |
+| `docs/feat/08-RATE-LIMIT.md` | Menyebut kuota harian 500/hari dan rate limit API key belum ada; keputusan revisi: kuota harian dibatalkan, diganti Rp.500/pesan, rate limit API key 120/menit | 16/23 |
+| `docs/feat/10-AUDIT-LOG.md` | Menyebut retensi 12 bulan belum aktif, padahal job retensi sudah berjalan | sinkronisasi cepat |
+| `docs/feat/11-APP-SHELL.md` | Checklist API Keys/Webhooks belum dicentang padahal restyle selesai | sinkronisasi cepat |
+| `docs/feat/02-DASHBOARD.md` | Menyebut limit outbound harian 500 dan kartu Total Pengeluaran placeholder; keputusan revisi: tampilkan pengeluaran Rp.500/pesan | 23 |
+| `PRD.md` navigasi | API Documentation tidak ada di sidebar | 14/20 |
 
 ## Selesai (dihapus dari antrian)
+
+Plan 05–13 yang masih berada di folder ini sudah selesai dan disimpan sebagai referensi historis.
 
 - Plan 01 Device CRUD — lihat `docs/feat/03-DEVICE.md`
 - Plan 02 WhatsApp engine/store — lihat `docs/feat/03-DEVICE.md`

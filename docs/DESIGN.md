@@ -157,17 +157,17 @@ The sidebar uses a dark navy background to establish a clear visual separation f
 **Navigation Structure:**
 
 - Application Logo
-- Dashboard
-- My Tasks
-- General
-  - Courses
-  - Learners
-  - Calendar
-  - Plans
-- Other
-  - News
-  - Activity Templates
-- Settings (bottom navigation)
+- Utama
+  - Ringkasan
+  - Perangkat
+  - Percakapan
+  - Riwayat Pesan
+  - Siaran
+- Pengembang
+  - Kunci API
+  - Webhook
+- Akun
+  - Pengaturan (bottom navigation)
 
 **Interaction States:**
 
@@ -196,12 +196,13 @@ The top header provides global application actions.
 | Horizontal Padding | 32px |
 
 **Components:**
-- Search input.
-- Notification button.
-- User avatar.
-- User dropdown menu.
+- Logo (compact on mobile, left).
+- Notification button (placeholder dropdown).
+- User avatar + name (desktop only; no role).
+- User dropdown menu (Pengaturan profil, Keluar).
+- Burger button to open the right-side navigation drawer (mobile only).
 
-The header should remain visually lightweight and must not compete with the page heading.
+The header should remain visually lightweight and must not compete with the page heading. On mobile the profile menu is hidden and the navigation drawer slides in from the right; on desktop the sidebar remains fixed on the left.
 
 ### 4.4 Main Content
 
@@ -271,6 +272,14 @@ Rules:
 - A dialog that needs search/filter around a list must put those controls in the dialog header slot, separate from the scrollable list body.
 - `DataList` owns loading, empty, row, and footer rendering. Its header is for column labels only, not page filters.
 - Keep the existing responsive pattern: desktop table rows and mobile cards use `ResponsiveDataList`.
+
+**Page layout standard (applies to every page, reference implementation: Devices):**
+
+1. The page header (`PageHeader`: title + `actions`) sits **outside any card**, above a dedicated search/filter card. Search is on the left; filters start from the right (`SearchFilterBar`).
+2. The column-label header of a datagrid (`DataListHeader` / `DataTable` `thead`) and the pagination footer (`Pagination`) are **identical**: height `h-11`, font Inter `text-xs font-semibold`, color `text-neutral-500`, horizontal padding `px-5` (compact dialog pagination: `px-3`).
+3. Page-based pagination uses **10 items per page** (`PER_PAGE = 10`) as the default for all list pages. Mobile lists that opt into infinite scroll (e.g. Devices) fetch 10 items per load and must not render a pagination footer.
+4. Row action columns use the vertical three-dot icon (`MoreVertical`) opening a dropdown menu.
+5. Section titles inside cards keep their `SectionHeader` styling; only page headers follow rule 1.
 
 ### 6.1 Cards
 
@@ -387,12 +396,12 @@ Features:
 - Search.
 - Filtering.
 - Sorting.
-- Pagination.
-- Row actions.
+- Pagination (10 items per page; Devices mobile uses infinite scroll with 10 items per load).
+- Row actions (vertical three-dot icon, `MoreVertical`, opening a dropdown).
 - Empty state.
 - Loading state.
 
-Search, filtering, and page actions must live in `PageHeader` or a `ListToolbar variant="header"` above the list, not inside the list card/body. Sorting and row actions may remain in the table header/row.
+Search, filtering, and page actions must live in `PageHeader` or a `ListToolbar variant="header"` above the list, not inside the list card/body. Sorting and row actions may remain in the table header/row. The column-label header and the pagination footer must look identical (see §6.0 page layout standard).
 
 Avoid excessive vertical borders.
 

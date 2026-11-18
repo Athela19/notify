@@ -6,9 +6,9 @@ import (
 )
 
 const (
-	AccessCookie  = "wanot_at"
-	RefreshCookie = "wanot_rt"
-	CSRFCookie    = "wanot_csrf"
+	AccessCookie  = "notify_at"
+	RefreshCookie = "notify_rt"
+	CSRFCookie    = "notify_csrf"
 	csrfHeader    = "X-CSRF-Token"
 )
 

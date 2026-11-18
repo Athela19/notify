@@ -8,7 +8,7 @@ import (
 
 func TestBuildMessageVerifyEmailSections(t *testing.T) {
 	msg := string(buildMessage(messageInput{
-		From:    "Wanot <hello@example.com>",
+		From:    "Notify <hello@example.com>",
 		To:      "user@example.com",
 		Email:   "user@example.com",
 		Code:    "123456",
@@ -57,7 +57,7 @@ func TestBuildMessageResetPassword(t *testing.T) {
 		Code:    "654321",
 		Kind:    KindResetPassword,
 		TTL:     5 * time.Minute,
-		AppName: "wanot",
+		AppName: "notify",
 		BaseURL: "https://app.example.com",
 	}))
 

@@ -62,7 +62,7 @@ func New(pool *pgxpool.Pool, m mailer.Mailer, opts Options, log *slog.Logger) (*
 		opts.RefreshTTL = 30 * 24 * time.Hour
 	}
 
-	dummy, err := HashPassword("wanot-timing-equalizer")
+	dummy, err := HashPassword("notify-timing-equalizer")
 	if err != nil {
 		return nil, err
 	}

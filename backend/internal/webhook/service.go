@@ -290,7 +290,7 @@ func (s *Service) Test(ctx context.Context, user auth.User, tenantID, id string,
 		OccurredAt: now,
 		Data: map[string]any{
 			"endpoint_id": endpoint.ID,
-			"message":     "Ini adalah event test dari wanot.",
+			"message":     "Ini adalah event test dari notify.",
 		},
 	})
 	if err != nil {

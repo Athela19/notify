@@ -1,10 +1,10 @@
-# Wanot
+# Notify
 
 WhatsApp Notification & Messaging Gateway multi-tenant: hubungkan akun WhatsApp, kelola device, kirim dan terima pesan, jalankan broadcast, lalu pantau semuanya dari dashboard.
 
-Wanot terdiri dari backend Go, database PostgreSQL, engine WhatsApp berbasis `whatsmeow`, queue worker, dan dashboard React. API saat ini memakai autentikasi cookie sesi dashboard. Integrasi server-ke-server (API key/Bearer) dan webhook **belum tersedia** dan masih berada di backlog.
+Notify terdiri dari backend Go, database PostgreSQL, engine WhatsApp berbasis `whatsmeow`, queue worker, dan dashboard React. API memakai autentikasi cookie sesi dashboard; integrasi server-ke-server memakai API key Bearer.
 
-> **Status:** MVP aktif. Authentication, Google SSO, Devices (CRUD + pairing QR + lifecycle), Messaging 1:1 (teks & media keluar, riwayat, detail, resend), Broadcast (multi-nomor/CSV/file), Dashboard, Queue/Worker, dan Engine sudah berjalan.
+> **Status:** MVP aktif. Authentication, Google SSO, Devices (CRUD + pairing QR + lifecycle), Messaging 1:1 (teks & media keluar, riwayat, detail, resend), Broadcast (multi-nomor/CSV/file), Dashboard, Queue/Worker, Engine, API key (Bearer), dan Webhook sudah berjalan.
 >
 > **Penting:** Integrasi WhatsApp memakai protokol WhatsApp Web tidak resmi melalui `whatsmeow`, **bukan** WhatsApp Business Platform resmi milik Meta. Penggunaan berisiko terkena pembatasan atau banned. Gunakan nomor khusus, patuhi ketentuan WhatsApp, dan jangan menganggap ini jalur resmi untuk notifikasi bisnis kritikal.
 >
@@ -37,7 +37,7 @@ Wanot terdiri dari backend Go, database PostgreSQL, engine WhatsApp berbasis `wh
 
 ## Ringkasan
 
-Wanot menyediakan satu workspace per tenant untuk:
+Notify menyediakan satu workspace per tenant untuk:
 
 1. Menghubungkan satu atau beberapa nomor WhatsApp sebagai **device**.
 2. Mengirim pesan teks dan lampiran ke kontak WhatsApp.
@@ -55,15 +55,15 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 |---|---|---|
 | Authentication & akun | Selesai | Register, verifikasi email OTP, login, refresh rotasi, logout, profil, ganti email/password, lupa/reset password. |
 | Google SSO | Selesai (opsional) | Login OAuth Google; membuat tenant otomatis untuk email baru. |
-| Dashboard | Selesai dasar | Overview, statistik, aktivitas, usage, settings profil. |
+| Dashboard | Selesai dasar | Ringkasan, statistik, aktivitas (infinite scroll), usage, settings profil. |
 | Device management | Selesai | CRUD, pairing QR, disconnect/reconnect, logout, nonaktifkan/aktifkan, soft delete. |
 | WhatsApp engine | Selesai dasar | Session store PostgreSQL, lease device, pairing, restore session, reconnect, deteksi logout/ban. |
 | Messaging 1:1 | Selesai untuk teks & media keluar | Media masuk baru dicatat sebagai metadata/placeholder; file masuk belum diunduh (plan 06). |
 | Broadcast | Selesai untuk kirim langsung | Penerima manual/CSV, teks dan/atau file, progress realtime, cancel sisa antrean. |
 | Queue & worker | Selesai | Queue PostgreSQL, serial per device, pacing, lease, reaper, retry terbatas. |
 | Realtime WebSocket | Selesai | Device pairing/status dan event tenant (device, broadcast, chat). |
-| API key / Bearer auth | Belum | Belum ada endpoint `/api-keys`; integrasi eksternal belum bisa memakai API key. |
-| Webhook | Belum | `cmd/dispatcher` masih placeholder; belum ada outbox, signature, atau retry webhook. |
+| API key / Bearer auth | Selesai | Bearer auth + manajemen key (`sk_live_*`), scope, revoke; lihat [feat/05-API-KEY](docs/feat/05-API-KEY.md). |
+| Webhook | Selesai | Outbox + dispatcher + HMAC signature + retry terbatas; lihat [feat/06-WEBHOOK](docs/feat/06-WEBHOOK.md). |
 | Broadcast terjadwal | Belum | Broadcast langsung dikirim; scheduler belum ada. |
 | Admin / super admin | Belum | Role `super_admin` ada di skema, tetapi belum ada endpoint, guard, atau UI. |
 | Retensi & pembersihan media | Belum | Belum ada job retensi; file media tidak otomatis dihapus. |
@@ -97,16 +97,16 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 ### Dashboard
 
 - Halaman login, register, verifikasi email, lupa password, dan reset password.
-- Overview berisi jumlah device, device terhubung, pesan terkirim, gagal, dan diterima.
+- Halaman Ringkasan berisi jumlah device, device terhubung, pesan terkirim, gagal, dan diterima.
 - Statistik harian dengan periode `today`, `7d`, atau `30d`, mengikuti timezone tenant (default `Asia/Jakarta`).
-- Feed aktivitas terbaru (device + pesan) dengan batas maksimum 50 item.
+- Feed aktivitas terbaru (device + pesan) dengan infinite scroll (`limit` 20 + `offset`).
 - Usage harian masuk/keluar; kuota keluar 500 pesan/hari ditampilkan sebagai informasi (belum di-enforce di jalur kirim).
-- Halaman Devices: daftar, pencarian/filter status, pagination, create, pairing QR, dan aksi lifecycle.
+- Halaman Devices: daftar, pencarian/filter status, pagination 10/page di desktop, infinite scroll (10/fetch) di mobile, create, pairing QR, dan aksi lifecycle.
 - Halaman Messages: tab Percakapan dan Riwayat; balas, lampiran, detail, timeline status, resend, dan media.
 - Halaman Broadcast: buat broadcast, progres, detail penerima, dan cancel.
 - Settings untuk profil/akun.
 - Realtime WebSocket untuk memperbarui device, broadcast, percakapan, dan status pesan.
-- Halaman API Keys dan Webhooks masih placeholder.
+- Halaman API Keys dan Webhooks tersedia (list, buat/kelola, deliveries, redeliver).
 
 ### Devices dan Pairing
 
@@ -188,7 +188,7 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 - Pacing per device membatasi laju pengiriman.
 - Engine memakai lease device untuk mencegah dua instance menangani device yang sama.
 - Session WhatsApp disimpan di PostgreSQL (skema `wa_store`), sehingga restart engine tidak selalu memerlukan pairing ulang.
-- `cmd/dispatcher` saat ini hanya placeholder; webhook belum diproses.
+- `cmd/dispatcher` memproses outbox webhook dengan HMAC signature, retry terbatas, dan backoff exponential; menerima event dari inbox queue.
 
 ## Arsitektur
 
@@ -233,7 +233,7 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 | `api` | HTTP API, autentikasi, CRUD, enqueue pesan/broadcast, penyajian media, dan WebSocket hub. |
 | `worker` | Mengklaim job `send_message`, memublikasikan command ke engine, memantau hasil, dan menjalankan reaper. |
 | `engine` | Mengelola koneksi WhatsApp (`whatsmeow`), pairing QR, session, pengiriman, pesan masuk, dan receipt. |
-| `dispatcher` | Placeholder untuk webhook dispatcher; belum memproses webhook. |
+| `dispatcher` | Memproses outbox webhook dengan HMAC signature, retry terbatas, dan backoff exponential. |
 | `web` | Container Nginx yang menyajikan SPA dan mem-proxy `/api`, `/health`, serta WebSocket ke API. |
 | PostgreSQL | Sumber kebenaran data, queue, idempotency, audit, usage, bus event, dan session WhatsApp. |
 | Media volume | File lampiran yang ditulis API dan dibaca engine. |
@@ -289,7 +289,7 @@ notify/
 │   │   ├── migrate/             # runner migrasi SQL
 │   │   ├── worker/              # queue worker
 │   │   ├── engine/              # WhatsApp engine
-│   │   └── dispatcher/          # placeholder webhook dispatcher
+│   │   └── dispatcher/          # webhook dispatcher (outbox → HTTP + signature)
 │   ├── internal/
 │   │   ├── auth/                # sesi, OTP, Google SSO, guard, mailer, rate limit
 │   │   ├── device/              # CRUD, pairing, lifecycle, WS device
@@ -379,7 +379,7 @@ SMTP_PORT=587
 SMTP_TLS=starttls
 SMTP_USERNAME=akun@gmail.com
 SMTP_PASSWORD=app-password-16-digit
-SMTP_FROM=Wanot <akun@gmail.com>
+SMTP_FROM=Notify <akun@gmail.com>
 ```
 
 Tanpa SMTP, API tetap berjalan, tetapi endpoint yang mengirim OTP membalas `503 EMAIL_UNAVAILABLE` dengan pesan generik. OTP disimpan sebagai hash, jadi kode tidak bisa dibaca dari database. Untuk pengembangan tanpa SMTP, gunakan Google SSO bila dikonfigurasi, atau siapkan SMTP.
@@ -440,7 +440,7 @@ API tersedia di `http://localhost:8080`.
 
 - Tanpa `worker`, pesan akan tetap `queued`.
 - Tanpa `engine`, pairing dan pengiriman WhatsApp tidak berjalan.
-- `dispatcher` tidak perlu dijalankan untuk fitur saat ini karena masih placeholder.
+- `dispatcher` memproses pengiriman webhook; jalankan jika memakai webhook. Tanpa `dispatcher`, event webhook tetap menumpuk di outbox (status `pending`).
 - Untuk uji lokal tanpa mengirim WhatsApp, API dan frontend tetap bisa dipakai untuk auth, device list, dan bagian dashboard.
 
 Health check:
@@ -525,7 +525,7 @@ Tabel berikut merangkum variabel yang dibaca backend/frontend. Default mengikuti
 | `SMTP_TLS` | `starttls` | tidak | `starttls` untuk port 587; `tls` untuk implicit TLS/port 465. |
 | `SMTP_USERNAME` | kosong | tidak | Biasanya alamat email Gmail. |
 | `SMTP_PASSWORD` | kosong | tidak | Gmail memakai App Password, bukan password akun. |
-| `SMTP_FROM` | kosong | tidak | Contoh: `Wanot <akun@gmail.com>`. |
+| `SMTP_FROM` | kosong | tidak | Contoh: `Notify <akun@gmail.com>`. |
 
 ### Google SSO
 
@@ -540,7 +540,7 @@ Tabel berikut merangkum variabel yang dibaca backend/frontend. Default mengikuti
 | Variabel | Default | Wajib | Keterangan |
 |---|---|---|---|
 | `VITE_API_URL` | `/api/v1` | tidak | Base URL API. Biarkan relatif agar memakai origin yang sama. |
-| `VITE_APP_NAME` | `wanot` | tidak | Nama aplikasi di UI/email. Nilai frontend dibaca saat build; rebuild setelah diubah. |
+| `VITE_APP_NAME` | `notify` | tidak | Nama aplikasi di UI/email. Nilai frontend dibaca saat build; rebuild setelah diubah. |
 
 Catatan environment:
 
@@ -580,6 +580,9 @@ Jalankan migrasi sebelum deploy. Untuk production, backup database terlebih dahu
 | `0003_messaging.sql` | `contacts`, `conversations`, `messages`, `message_status_events`, `idempotency_keys`, `jobs`. |
 | `0004_broadcasts.sql` | `broadcasts`, `broadcast_recipients`. |
 | `0005_usage_counters.sql` | `usage_counters` harian per tenant. |
+| `0006_api_keys.sql` | `api_keys`. |
+| `0007_webhooks.sql` | `webhook_endpoints`, `webhook_deliveries`, outbox. |
+| `0008_audit_logs_read.sql` | Read-only view / grants untuk audit log. |
 
 Tabel runtime tambahan:
 
@@ -621,7 +624,7 @@ Prasyarat: PostgreSQL aktif, migrasi sudah dijalankan, dan environment sudah die
 | Worker | `go run ./cmd/worker` | Memproses queue pengiriman. |
 | Engine | `go run ./cmd/engine` | Pairing dan koneksi WhatsApp. |
 | Migrate | `go run ./cmd/migrate up` | Menjalankan migrasi. |
-| Dispatcher | `go run ./cmd/dispatcher` | Placeholder; hanya heartbeat. |
+| Dispatcher | `go run ./cmd/dispatcher` | Memproses outbox webhook (HMAC signature, retry, backoff). |
 
 Disarankan menjalankan API, worker, dan engine bersamaan. Jika `MEDIA_DIR` relatif, jalankan semuanya dari direktori kerja yang sama (biasanya `backend`) atau gunakan path absolut.
 
@@ -703,18 +706,18 @@ Saat ini hanya ada autentikasi **cookie sesi dashboard**:
 
 | Cookie | Path | HttpOnly | SameSite | Umur default | Fungsi |
 |---|---|---|---|---|---|
-| `wanot_at` | `/` | ya | `Lax` | 15 menit | Access token opaque. |
-| `wanot_rt` | `/api/v1/auth` | ya | `Lax` | 30 hari | Refresh token dengan rotasi. |
-| `wanot_csrf` | `/` | tidak | `Lax` | 30 hari | Token CSRF yang bisa dibaca JavaScript. |
+| `notify_at` | `/` | ya | `Lax` | 15 menit | Access token opaque. |
+| `notify_rt` | `/api/v1/auth` | ya | `Lax` | 30 hari | Refresh token dengan rotasi. |
+| `notify_csrf` | `/` | tidak | `Lax` | 30 hari | Token CSRF yang bisa dibaca JavaScript. |
 
 Aturan request:
 
 - Request non-GET/HEAD/OPTIONS wajib mengirim `Origin` yang ada di daftar origin yang diizinkan. Ini juga berlaku untuk register/login.
-- Request mutasi terautentikasi wajib mengirim `X-CSRF-Token` yang nilainya sama dengan cookie `wanot_csrf`.
+- Request mutasi terautentikasi wajib mengirim `X-CSRF-Token` yang nilainya sama dengan cookie `notify_csrf`.
 - Mutasi tanpa CSRF yang valid dibalas `403 FORBIDDEN`.
 - Endpoint publik (register, verify, login, forgot/reset) tidak memakai CSRF, tetapi tetap memerlukan `Origin`.
 - Access token yang kedaluwarsa dapat diperbarui lewat `POST /auth/refresh` memakai refresh cookie.
-- Belum ada `Authorization: Bearer`/API key. Integrasi server-ke-server belum tersedia.
+- API memakai Bearer (opsional, scope per key).
 
 ### Request dan Response
 
@@ -764,7 +767,9 @@ Error envelope:
 | `GET /conversations/{id}/messages` | cursor | 50 | 100 |
 | `GET /broadcasts` | page/per_page | 10 | 50 |
 | `GET /broadcasts/{id}/recipients` | page/per_page | 50 | 100 |
-| `GET /dashboard/activities` | limit | 20 | 50 |
+| `GET /dashboard/activities` | `limit` + `offset` | 20 | 50 |
+
+> UI mengirim `per_page=10` untuk semua daftar page-based (standar desain); default API tetap sebagaimana tercantum pada tabel di atas.
 
 ### Rate Limit
 
@@ -864,7 +869,7 @@ Field kirim pesan JSON:
 {
   "device_id": "uuid-device",
   "to": "081234567890",
-  "text": "Halo dari Wanot",
+  "text": "Halo dari Notify",
   "client_reference": "order-123",
   "idempotency_key": "opsional"
 }
@@ -1375,14 +1380,14 @@ Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell lo
 - Request non-GET wajib mengirim `Origin`.
 - Nilai `Origin` harus sama persis dengan salah satu origin di `CORS_ORIGINS` atau `APP_BASE_URL`.
 - Untuk curl, tambahkan `-H 'Origin: http://localhost:5173'` (atau origin yang dikonfigurasi).
-- Untuk mutasi terautentikasi, `X-CSRF-Token` harus sama dengan cookie `wanot_csrf`.
+- Untuk mutasi terautentikasi, `X-CSRF-Token` harus sama dengan cookie `notify_csrf`.
 
 ### Login berhasil tetapi cookie tidak dikirim
 
 - Jika memakai HTTP lokal dengan `APP_ENV=production`, cookie default `Secure` sehingga browser tidak mengirimnya. Set `COOKIE_SECURE=false` untuk pengujian HTTP lokal.
 - Pastikan origin browser sama dengan origin cookie (gunakan proxy Vite/Nginx, bukan mencampur `localhost` dan `127.0.0.1`).
 - `COOKIE_DOMAIN` yang salah dapat membuat cookie tidak berlaku.
-- Cek tab Network: response login harus punya `Set-Cookie` untuk `wanot_at`, `wanot_rt`, dan `wanot_csrf`.
+- Cek tab Network: response login harus punya `Set-Cookie` untuk `notify_at`, `notify_rt`, dan `notify_csrf`.
 
 ### OTP tidak terkirim / `503 EMAIL_UNAVAILABLE`
 
@@ -1489,8 +1494,6 @@ Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell lo
 
 ### Batasan Saat Ini
 
-- Belum ada API key/Bearer auth; autentikasi hanya cookie dashboard.
-- Belum ada webhook; `dispatcher` masih placeholder.
 - Belum ada broadcast terjadwal.
 - Belum ada admin panel; role `super_admin` hanya ada di skema.
 - Belum ada multi-user tenant/role.
@@ -1527,7 +1530,7 @@ Belum dijadwalkan: admin, API documentation/OpenAPI, broadcast scheduler, notifi
 - [PRD](./docs/PRD.md) — tujuan produk, persona, fitur, flow.
 - [TRD](./docs/TRD.md) — arsitektur, kontrak API, logic teknis, NFR.
 - [ERD](./docs/ERD.md) — tabel, relasi, indeks.
-- [DESIGN](./docs/DESIGN.md) — design system Wanot.
+- [DESIGN](./docs/DESIGN.md) — design system Notify.
 - [AGENT](./docs/AGENT.md) — perintah operasional dan alur kerja.
 - [CLAUDE](./docs/CLAUDE.md) — aturan coding dan batasan perubahan.
 - [Catatan fitur](./docs/feat/) — status implementasi per modul (auth, dashboard, device, messaging, queue, rate limit, admin, audit, app shell).

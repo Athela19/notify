@@ -17,7 +17,7 @@ const (
 	googleAuthURL    = "https://accounts.google.com/o/oauth2/v2/auth"
 	googleTokenURL   = "https://oauth2.googleapis.com/token"
 	googleUserURL    = "https://www.googleapis.com/oauth2/v3/userinfo"
-	oauthStateCookie = "wanot_oauth_state"
+	oauthStateCookie = "notify_oauth_state"
 )
 
 type googleProfile struct {

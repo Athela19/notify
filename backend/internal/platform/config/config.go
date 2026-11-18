@@ -84,7 +84,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		Env:             env("APP_ENV", "development"),
 		HTTPAddr:        env("HTTP_ADDR", ":8080"),
-		AppName:         env("VITE_APP_NAME", "wanot"),
+		AppName:         env("VITE_APP_NAME", "notify"),
 		AppBaseURL:      env("APP_BASE_URL", "http://localhost:5173"),
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		CORSOrigins:     split(env("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000")),

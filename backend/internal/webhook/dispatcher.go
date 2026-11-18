@@ -98,7 +98,7 @@ func (d *Dispatcher) deliver(ctx context.Context, delivery Claimed) {
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "wanot-webhook/1.0")
+	req.Header.Set("User-Agent", "notify-webhook/1.0")
 	req.Header.Set("X-Notify-Event", delivery.EventType)
 	req.Header.Set("X-Notify-Delivery", delivery.ID)
 	req.Header.Set("X-Notify-Timestamp", timestamp)

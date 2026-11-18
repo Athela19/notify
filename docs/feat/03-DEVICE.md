@@ -108,18 +108,23 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - Migrasi `0002_devices.sql`, modul `internal/device`, UI daftar/tambah/hapus/aksi lifecycle.
 - Modul `internal/whatsapp`: store, lease, pairing, event logout/disconnect/ban, companion name dari `AppName`.
 - List API: filter `q`/`status` + pagination page-based.
-- UI: wizard tambah device (Detail → Connect → Konfirmasi), search/filter, pagination, modal feedback.
+- UI: wizard tambah device (Detail → Connect → Konfirmasi), search/filter, pagination 10/page di desktop + infinite scroll di mobile, modal feedback.
 - Engine claim: `connecting|qr_pending|connected` saja (bukan `disconnected`/`suspended`).
 - Event `Disconnected` bersifat transient: status DB tetap `connected`; `keepAlive` reconnect. Baru `disconnected` setelah **10** gagal reconnect beruntun (atau `StreamReplaced` / logout / ban).
 - Engine meng-claim `disconnected` (kecuali Disconnect manual `engine_instance_id=user-paused`) dan `autoReconnect` dengan backoff+jitter; sukses → `connected`. `POST /reconnect` tetap untuk trigger manual.
 
 ### UI restyle (DESIGN.md)
 
-- Halaman Devices memakai shared `components/ui/*` (`PageHeader`, `SearchInput`, `FilterSelect`, `SearchFilterBar`, `ResponsiveDataList`, `EmptyState`, `Button`, `Badge`, `Card`, `Dialog`). Search/filter berada di `PageHeader`, bukan di dalam card/data list.
-- Page title saja (tanpa subheadline).
+- Halaman Devices memakai shared `components/ui/*` (`PageHeader`, `SearchInput`, `FilterSelect`, `SearchFilterBar`, `DataList`, `EmptyState`, `Button`, `Badge`, `Card`, `Dialog`). Search/filter berada di `PageHeader`, bukan di dalam card/data list.
+- `PageHeader` memisahkan judul dari search/filter: judul (+ `actions`) berada di luar card, di atas card search/filter; search diletakkan di kiri dan filter dimulai dari kanan (`SearchFilterBar`). Judul dan tombol aksi (`Tambah Device`) berada dalam satu baris (`flex-row items-center justify-between`) di semua ukuran layar. Diterapkan ke seluruh halaman.
+- Page title saja (tanpa subheadline). Sidebar memakai label Indonesia (`Perangkat`); judul halaman tetap `Devices`.
 - Layout: shell `h-full` → main `flex-1` (sisa viewport setelah header 72px + padding) → datagrid `flex-1` mengisi sisa area.
-- Datagrid: header kolom (border bawah saja, tanpa background) + body fleksibel + **pagination footer selalu tampil**; loading/empty di dalam body yang sama.
-- Loading baris memakai `ListRowsSkeleton`/`ListCardsSkeleton` dari `components/ui/DataListSkeleton.tsx`, komponen yang sama dengan Broadcast (desktop = baris grid, mobile = kartu); pagination tetap tampil saat loading.
+- Kolom datagrid hanya **Nama, Nomor, Status, Terakhir terhubung**. Kolom Device ID dan Dibuat tidak ditampilkan.
+- Desktop: datagrid dengan **pagination footer** 10 data per page. Header kolom (`DataListHeader`) dan footer pagination (`Pagination`) dibuat **sama persis**: tinggi `h-11`, font Inter `text-xs font-semibold`, warna `text-neutral-500`, padding horizontal `px-5`, border `neutral-200`.
+- Mobile: setiap device ditampilkan sebagai **kartu data tanpa background** (item card saja); **tidak ada card pembungkus utama** dan tanpa padding container. Tanpa pagination; memakai **infinite scroll** 10 data per fetch (`page`/`per_page=10`) dengan sentinel `IntersectionObserver` sampai semua data termuat.
+- Kolom aksi memakai ikon tiga titik **vertikal** (`MoreVertical`) yang membuka dropdown menu (`DeviceActionsMenu`), bukan tombol aksi terpisah.
+- Pagination desain standar untuk semua daftar di halaman (Devices desktop, Broadcast, Webhooks, API Keys, dialog delivery/penerima, riwayat pesan) adalah **10 data per page** (`PER_PAGE = 10`).
+- Loading baris memakai `ListRowsSkeleton`/`ListCardsSkeleton` dari `components/ui/DataListSkeleton.tsx`; desktop menampilkan pagination saat loading, mobile menampilkan skeleton kartu.
 - `Select` = custom listbox (bukan native `<select>`/OS dropdown); selected `brand-50` + check icon.
 - Toolbar filter: `SearchFilterBar` + `SearchInput` + `FilterSelect` di `PageHeader`.
 - Pola modal Devices: area stage (loading/ikon/QR) di atas; status/error di bawahnya (`ModalStage` / `ModalMessage`) — pairing, confirm, delete, form, verify, feedback.
@@ -159,4 +164,4 @@ Manual: api + engine → Connect/scan; Disconnect → Reconnect/Connect tanpa QR
 |---|---|---|
 | `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing |
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | Dev/test only; ditolak di production |
-| `VITE_APP_NAME` | `wanot` | Nama companion di perangkat tertaut WhatsApp |
+| `VITE_APP_NAME` | `notify` | Nama companion di perangkat tertaut WhatsApp |

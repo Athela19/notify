@@ -40,7 +40,7 @@ type Options = {
 let refreshing: Promise<boolean> | null = null
 
 function csrfToken(): string {
-  const match = document.cookie.match(/(?:^|;\s*)wanot_csrf=([^;]*)/)
+  const match = document.cookie.match(/(?:^|;\s*)notify_csrf=([^;]*)/)
   return match ? decodeURIComponent(match[1]) : ''
 }
 

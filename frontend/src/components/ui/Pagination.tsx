@@ -29,16 +29,11 @@ export default function Pagination({
     <div
       className={cn(
         'flex items-center justify-between gap-3 border-t border-neutral-200',
-        compact ? 'px-3 py-2' : 'px-5 py-3',
+        compact ? 'h-11 px-3' : 'h-11 px-5',
         className,
       )}
     >
-      <p
-        className={cn(
-          'min-w-0 truncate text-neutral-500',
-          compact ? 'text-[11px]' : 'text-[13px]',
-        )}
-      >
+      <p className="min-w-0 truncate text-xs font-semibold text-neutral-500">
         {meta
           ? `Halaman ${current} dari ${totalPages}${label ? ` · ${meta.total} ${label}` : ''}`
           : '—'}
@@ -55,8 +50,8 @@ export default function Pagination({
         </IconButton>
         <span
           className={cn(
-            'text-center text-neutral-700',
-            compact ? 'min-w-[2rem] text-[13px]' : 'min-w-[3rem] text-sm',
+            'text-center text-xs font-semibold text-neutral-500',
+            compact ? 'min-w-[2rem]' : 'min-w-[3rem]',
           )}
         >
           {current}

@@ -91,7 +91,7 @@ Repository memakai dua bentuk pagination. Jangan memaksa semua endpoint list mem
 ```
 
 ```json
-{ "page": 1, "per_page": 20, "total": 100, "total_pages": 5 }
+{ "page": 1, "per_page": 10, "total": 100, "total_pages": 10 }
 ```
 
 Schema harus dibedakan sebagai `CursorMeta` dan `PageMeta`.
@@ -196,12 +196,12 @@ components:
     sessionCookie:
       type: apiKey
       in: cookie
-      name: wanot_at
+      name: notify_at
       description: Access token sesi dashboard (HttpOnly).
     refreshCookie:
       type: apiKey
       in: cookie
-      name: wanot_rt
+      name: notify_rt
       description: Refresh token dashboard; cookie dibatasi pada Path /api/v1/auth.
     csrfToken:
       type: apiKey
@@ -236,7 +236,7 @@ Swagger UI harus berada pada origin yang sama dengan API agar cookie `HttpOnly` 
 - Dokumentasi diakses melalui web/reverse proxy: `http://localhost:3000/swagger/`.
 - Nginx meneruskan `/swagger/` dan spesifikasi ke API, atau menyajikan aset statis yang di-vendor.
 - Jika memakai CDN, hanya untuk development; production memakai aset yang di-vendor. Jangan memuat skrip tanpa versi pin.
-- Tambahkan request interceptor Swagger UI yang membaca cookie `wanot_csrf` dan mengirim `X-CSRF-Token` untuk request non-GET. Tanpa ini, Try It Out untuk endpoint mutation akan gagal `403 FORBIDDEN`.
+- Tambahkan request interceptor Swagger UI yang membaca cookie `notify_csrf` dan mengirim `X-CSRF-Token` untuk request non-GET. Tanpa ini, Try It Out untuk endpoint mutation akan gagal `403 FORBIDDEN`.
 - Login melalui `POST /api/v1/auth/login` di Swagger UI sebelum mencoba endpoint session.
 - Untuk API key, gunakan tombol Authorize dengan format `sk_live_<prefix>_<secret>`. API key tidak memerlukan CSRF.
 

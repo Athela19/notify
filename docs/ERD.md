@@ -1,4 +1,4 @@
-# ERD — Wanot (WhatsApp Notification & Messaging Gateway)
+# ERD — Notify (WhatsApp Notification & Messaging Gateway)
 
 | Atribut | Nilai |
 |---|---|

@@ -145,7 +145,7 @@ export default function DeviceActionsMenu({
               left: coords.left,
               right: coords.right,
             }}
-            className="z-[60] w-44 overflow-hidden rounded-lg border border-neutral-200 bg-white py-1 shadow-dropdown"
+            className="z-[60] w-44 overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-dropdown"
           >
             {items.map((entry) => (
               <MenuItem

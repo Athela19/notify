@@ -57,7 +57,7 @@ export function DataListHeader({
     <div
       className={cn(
         gridCols,
-        'shrink-0 border-b border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-500',
+        'h-11 shrink-0 items-center border-b border-neutral-200 px-5 text-xs font-semibold text-neutral-500',
         className,
       )}
       role="row"

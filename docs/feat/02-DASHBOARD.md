@@ -27,9 +27,9 @@ Device connected/disconnected, message sent/received/failed.
 
 ## Kebutuhan UI
 
-- Navigasi utama: Overview, Devices, Percakapan, Riwayat, Broadcast, API Keys, Webhooks, API Documentation, Settings, Admin (Super Admin).
-- Overview UI: Total Devices, Failed Messages, Received Messages, Total Pengeluaran (placeholder), statistik periode, aktivitas terbaru (preview + modal scroll).
-- Banner peringatan Overview sengaja tidak ditampilkan (menyusul di notifikasi).
+- Navigasi utama: Ringkasan, Perangkat, Percakapan, Riwayat Pesan, Siaran, Pengembang (Kunci API, Webhook), Pengaturan.
+- Ringkasan UI: Total Perangkat, Pesan Gagal, Pesan Diterima, Total Pengeluaran (placeholder), statistik periode, aktivitas terbaru (judul + waktu, scroll internal + infinite scroll).
+- Banner peringatan Ringkasan sengaja tidak ditampilkan (menyusul di notifikasi).
 - Light/dark mode (P1).
 
 ## Kontrak API
@@ -40,7 +40,7 @@ Prefix `/api/v1`. Auth: session saja (bukan API key).
 |---|---|---|
 | GET | `/dashboard/overview` | Angka ringkasan |
 | GET | `/dashboard/stats?period=today\|7d\|30d` | Statistik periode + series harian |
-| GET | `/dashboard/activities?limit=` | Aktivitas terbaru (default 20, max 50) |
+| GET | `/dashboard/activities?limit=&offset=` | Aktivitas terbaru (default 20, max 50; `offset` untuk infinite scroll) |
 | GET | `/usage` | Penggunaan dan sisa kuota outbound harian |
 
 ### Response shapes
@@ -80,9 +80,10 @@ Definisi: Connected = `status = connected`; Disconnected = `status = disconnecte
 - Modul backend: `backend/internal/dashboard` (repo agregasi tenant-scoped).
 - Migrasi: `0005_usage_counters.sql`. Counter dinaikkan atomik saat insert pesan outbound/inbound di `messaging` (`BumpUsage`).
 - Limit outbound harian hardcode 500 (TRD §3.15). Override via `system_settings` dan enforce `429 DAILY_LIMIT_EXCEEDED` belum (lihat [08-RATE-LIMIT](./08-RATE-LIMIT.md)).
-- Frontend: `Overview.tsx` + `services/dashboard.ts` + `hooks/useDashboard.ts`; UI memakai shared `PageHeader`, `SectionHeader`, `Card`, `Badge`, `Button`, `FilterSelect`, `EmptyState`, `ListRow`, `Dialog`. Jangan membuat card/title/filter one-off.
-- Halaman Overview tanpa scroll halaman; scroll hanya di modal aktivitas.
-- Grafik periode: bar SVG/CSS tanpa library chart baru.
+- Frontend: `Overview.tsx` + `services/dashboard.ts` + `hooks/useDashboard.ts`; UI memakai shared `PageHeader`, `SectionHeader`, `Card`, `Badge`, `Button`, `FilterSelect`, `EmptyState`, `ListRow`. Jangan membuat card/title/filter one-off.
+- Aktivitas terbaru: headline saja (judul + waktu), tanpa badge/deskripsi/tombol "Lihat semua"; `useInfiniteQuery` memakai `limit=20` + `offset` (dedup by `id`), scroll di dalam card (`.card-content-scroll`) dengan sentinel `IntersectionObserver` untuk memuat halaman berikutnya.
+- Halaman Ringkasan tanpa scroll halaman; scroll hanya di card aktivitas.
+- Grafik periode: bar SVG/CSS tanpa library chart baru; tinggi tetap `h-48 sm:h-56 xl:h-72 2xl:h-80` agar diagram batang selalu punya ruang.
 - Kartu Total Pengeluaran masih placeholder (`—` / Belum tersedia).
 
 ### Verifikasi
@@ -97,4 +98,4 @@ cd ../frontend
 npm run build
 ```
 
-Manual: login → Overview menampilkan KPI dari DB; ganti periode; kirim/terima pesan → kuota dan aktivitas berubah.
+Manual: login → Ringkasan menampilkan KPI dari DB; ganti periode; kirim/terima pesan → kuota dan aktivitas berubah.

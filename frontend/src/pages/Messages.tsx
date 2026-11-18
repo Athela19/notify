@@ -36,7 +36,7 @@ import { isMediaMessage, messagePreview, statusLabel } from '../lib/messageStatu
 import type { Conversation } from '../types/message.ts'
 
 const maxMediaBytes = 16 * 1024 * 1024
-const CONVERSATIONS_PER_PAGE = 20
+const CONVERSATIONS_PER_PAGE = 10
 
 type ChatLocationState = {
   conversationId?: string

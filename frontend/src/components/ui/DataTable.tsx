@@ -28,10 +28,10 @@ export default function DataTable<T>({
 }: Props<T>) {
   return (
     <table className={cn('w-full text-left text-sm', className)}>
-      <thead className="sticky top-0 bg-neutral-50 text-[12px] text-neutral-500">
+      <thead className="sticky top-0 bg-neutral-50 text-xs font-semibold text-neutral-500">
         <tr>
           {columns.map((column) => (
-            <th key={column.key} className={cn('px-3 py-2 font-medium', column.headerClassName)}>
+            <th key={column.key} className={cn('h-11 px-3', column.headerClassName)}>
               {column.header}
             </th>
           ))}

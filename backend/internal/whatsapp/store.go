@@ -80,13 +80,22 @@ func (s *Store) Close() error {
 
 func (s *Store) ensureLink(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `
-		CREATE TABLE IF NOT EXISTS wanot_device_link (
+		DO $$
+		BEGIN
+			-- Nama tabel lama sebelum rebranding; dipertahankan agar data link tidak hilang.
+			IF to_regclass('public.wanot_device_link') IS NOT NULL
+				AND to_regclass('public.notify_device_link') IS NULL THEN
+				ALTER TABLE wanot_device_link RENAME TO notify_device_link;
+			END IF;
+		END $$;
+
+		CREATE TABLE IF NOT EXISTS notify_device_link (
 			business_device_id uuid PRIMARY KEY,
 			jid text NOT NULL UNIQUE,
 			updated_at timestamptz NOT NULL DEFAULT now()
 		)`)
 	if err != nil {
-		return fmt.Errorf("buat wanot_device_link: %w", err)
+		return fmt.Errorf("buat notify_device_link: %w", err)
 	}
 	return nil
 }
@@ -94,7 +103,7 @@ func (s *Store) ensureLink(ctx context.Context) error {
 func (s *Store) JID(ctx context.Context, deviceID string) (string, error) {
 	var jid string
 	err := s.db.QueryRowContext(ctx, `
-		SELECT jid FROM wanot_device_link WHERE business_device_id = $1::uuid`, deviceID).Scan(&jid)
+		SELECT jid FROM notify_device_link WHERE business_device_id = $1::uuid`, deviceID).Scan(&jid)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}
@@ -103,7 +112,7 @@ func (s *Store) JID(ctx context.Context, deviceID string) (string, error) {
 
 func (s *Store) Link(ctx context.Context, deviceID, jid string) error {
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO wanot_device_link (business_device_id, jid)
+		INSERT INTO notify_device_link (business_device_id, jid)
 		VALUES ($1::uuid, $2)
 		ON CONFLICT (business_device_id) DO UPDATE
 		SET jid = EXCLUDED.jid, updated_at = now()`, deviceID, jid)
@@ -112,12 +121,12 @@ func (s *Store) Link(ctx context.Context, deviceID, jid string) error {
 
 func (s *Store) Unlink(ctx context.Context, deviceID string) error {
 	_, err := s.db.ExecContext(ctx, `
-		DELETE FROM wanot_device_link WHERE business_device_id = $1::uuid`, deviceID)
+		DELETE FROM notify_device_link WHERE business_device_id = $1::uuid`, deviceID)
 	return err
 }
 
 func (s *Store) LinkedIDs(ctx context.Context) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT business_device_id::text FROM wanot_device_link`)
+	rows, err := s.db.QueryContext(ctx, `SELECT business_device_id::text FROM notify_device_link`)
 	if err != nil {
 		return nil, err
 	}

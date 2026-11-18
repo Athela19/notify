@@ -45,7 +45,7 @@ func TestAuthFlowIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	email := fmt.Sprintf("wanot.test.%d@example.com", time.Now().UnixNano())
+	email := fmt.Sprintf("notify.test.%d@example.com", time.Now().UnixNano())
 	password := "Sinyal2026ku"
 	meta := auth.Meta{IP: "198.51.100.10", UserAgent: "integration-test"}
 
@@ -118,7 +118,7 @@ func TestAuthFlowIntegration(t *testing.T) {
 		t.Fatalf("nama=%s", updated.Name)
 	}
 
-	newEmail := fmt.Sprintf("wanot.test.%d.baru@example.com", time.Now().UnixNano())
+	newEmail := fmt.Sprintf("notify.test.%d.baru@example.com", time.Now().UnixNano())
 	_, pending, err := svc.UpdateProfile(ctx, session, auth.UpdateInput{CurrentPassword: password, NewEmail: newEmail}, meta)
 	if err != nil {
 		t.Fatalf("ubah email: %v", err)

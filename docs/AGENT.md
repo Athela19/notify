@@ -138,7 +138,7 @@ docker compose down
 | `GOOGLE_CLIENT_SECRET` | kosong | Client Secret OAuth Google (opsional) |
 | `GOOGLE_REDIRECT_URL` | `{APP_BASE_URL}/api/v1/auth/google/callback` | Authorized redirect URI di Google Cloud Console |
 | `VITE_API_URL` | `/api/v1` | Base URL API frontend |
-| `VITE_APP_NAME` | `wanot` | Nama aplikasi (UI, `aria-label` logo, subject email OTP) |
+| `VITE_APP_NAME` | `notify` | Nama aplikasi (UI, `aria-label` logo, subject email OTP) |
 
 Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, session WhatsApp, QR payload, atau isi pesan ke log.
 

@@ -10,7 +10,7 @@ import (
 func configureCompanion(appName string) {
 	name := strings.TrimSpace(appName)
 	if name == "" {
-		name = "wanot"
+		name = "notify"
 	}
 	waStore.SetOSInfo(name, waStore.GetWAVersion())
 	waStore.DeviceProps.PlatformType = waCompanionReg.DeviceProps_DESKTOP.Enum()

@@ -1,5 +1,5 @@
-import { Check, Copy, Plus, Smartphone } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Plus, Smartphone } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import ConfirmActionDialog from '../components/devices/ConfirmActionDialog.tsx'
 import DeleteDeviceDialog from '../components/devices/DeleteDeviceDialog.tsx'
 import DeviceActionsMenu from '../components/devices/DeviceActionsMenu.tsx'
@@ -8,12 +8,17 @@ import PairingDialog from '../components/devices/PairingDialog.tsx'
 import VerifyEmailAlert from '../components/devices/VerifyEmailAlert.tsx'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
+import DataList, {
+  DataListCard,
+  DataListHeader,
+  DataListRow,
+} from '../components/ui/DataList.tsx'
+import { ListCardsSkeleton, ListRowsSkeleton } from '../components/ui/DataListSkeleton.tsx'
 import EmptyState from '../components/ui/EmptyState.tsx'
 import FeedbackDialog from '../components/ui/FeedbackDialog.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import Pagination from '../components/ui/Pagination.tsx'
-import ResponsiveDataList from '../components/ui/ResponsiveDataList.tsx'
 import SearchFilterBar from '../components/ui/SearchFilterBar.tsx'
 import SearchInput from '../components/ui/SearchInput.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
@@ -53,49 +58,14 @@ const statusOptions: DeviceStatus[] = [
 const PER_PAGE = 10
 
 const gridCols =
-  'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,0.85fr)_minmax(0,1fr)_minmax(0,1fr)_5rem] gap-3'
+  'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,0.85fr)] gap-3'
 
 const skeletonColumns = [
   'h-4 w-32',
   'h-4 w-36',
-  'h-4 w-24',
   'h-5 w-20 rounded-full',
   'h-4 w-24',
-  'h-4 w-24',
-  'ml-auto h-8 w-16',
 ]
-
-function CopyID({ id }: { id: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <Button
-      type="button"
-      size="none"
-      variant="ghost"
-      justify="start"
-      title="Salin device id"
-      aria-label="Salin device id"
-      onClick={async (event) => {
-        event.stopPropagation()
-        try {
-          await navigator.clipboard.writeText(id)
-          setCopied(true)
-          window.setTimeout(() => setCopied(false), 1200)
-        } catch {
-          /* ignore */
-        }
-      }}
-      className="max-w-full px-1 py-0.5 font-mono text-[11px] text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800"
-    >
-      <span className="truncate">{id}</span>
-      {copied ? (
-        <Check className="h-3 w-3 shrink-0 text-success" strokeWidth={2} aria-hidden="true" />
-      ) : (
-        <Copy className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      )}
-    </Button>
-  )
-}
 
 type ConfirmKind = 'disconnect' | 'logout' | 'deactivate'
 
@@ -138,6 +108,8 @@ export default function Devices() {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'' | DeviceStatus>('')
   const [page, setPage] = useState(1)
+  const [mobileRows, setMobileRows] = useState<Device[]>([])
+  const sentinelRef = useRef<HTMLDivElement>(null)
 
   const disconnect = useDisconnectDevice()
   const logout = useLogoutDevice()
@@ -166,6 +138,44 @@ export default function Devices() {
   const meta = devices.data?.meta
   const loading = devices.isLoading
   const showEmpty = devices.isSuccess && rows.length === 0
+  const hasMore = Boolean(meta && meta.page < meta.total_pages)
+
+  // Akumulasi data untuk infinite scroll khusus mobile.
+  useEffect(() => {
+    if (!devices.data) return
+    const dataPage = devices.data.meta?.page ?? 1
+    if (dataPage !== page) return
+    const pageDevices = devices.data.devices
+    if (page === 1) {
+      setMobileRows(pageDevices)
+      return
+    }
+    setMobileRows((prev) => {
+      const seen = new Set(prev.map((d) => d.id))
+      const next = [...prev]
+      for (const device of pageDevices) {
+        if (!seen.has(device.id)) next.push(device)
+      }
+      return next
+    })
+  }, [devices.data, page])
+
+  // Sentinels infinite scroll mobile.
+  useEffect(() => {
+    if (!hasMore) return
+    const el = sentinelRef.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !devices.isFetching) {
+          setPage((current) => current + 1)
+        }
+      },
+      { rootMargin: '150px', threshold: 0 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasMore, devices.isFetching])
 
   useEffect(() => {
     if (devices.isError) {
@@ -247,6 +257,7 @@ export default function Devices() {
     setQuery('')
     setStatusFilter('')
     setPage(1)
+    setMobileRows([])
   }
 
   const confirmLoading = disconnect.isPending || logout.isPending || deactivate.isPending
@@ -331,6 +342,7 @@ export default function Devices() {
                 onValueChange={(next) => {
                   setStatusFilter(next as '' | DeviceStatus)
                   setPage(1)
+                  setMobileRows([])
                 }}
                 options={[
                   { value: '', label: 'Semua status' },
@@ -351,78 +363,85 @@ export default function Devices() {
         }
       />
 
-      <ResponsiveDataList
-        items={rows}
-        itemKey={(device) => device.id}
-        columns={[
-          { label: 'Nama' },
-          { label: 'Device ID' },
-          { label: 'Nomor' },
-          { label: 'Status' },
-          { label: 'Terakhir terhubung' },
-          { label: 'Dibuat' },
-          { label: 'Aksi', className: 'text-right' },
-        ]}
-        gridCols={gridCols}
-        skeletonColumns={skeletonColumns}
-        loading={loading}
-        busy={loading || devices.isFetching}
-        empty={showEmpty ? emptyContent : null}
+      <DataList
+        className="hidden md:flex"
+        header={
+          <DataListHeader
+            gridCols={gridCols}
+            columns={[
+              { label: 'Nama' },
+              { label: 'Nomor' },
+              { label: 'Status' },
+              { label: 'Terakhir terhubung' },
+            ]}
+          />
+        }
         footer={pagination}
+        busy={loading || devices.isFetching}
+        role="rowgroup"
         ariaLabel="Daftar device"
-        renderRow={(device) => (
-          <>
-            <span className="truncate font-medium text-neutral-900" role="cell">
-              {device.name}
-            </span>
-            <span className="min-w-0" role="cell">
-              <CopyID id={device.id} />
-            </span>
-            <span className="truncate text-neutral-600" role="cell">
-              {device.phone_number ?? '—'}
-            </span>
-            <span role="cell">
-              <Badge tone={statusTone(device.status)}>{statusLabel[device.status]}</Badge>
-            </span>
-            <span className="truncate text-neutral-600" role="cell">
-              {formatDateTime(device.last_connected_at)}
-            </span>
-            <span className="truncate text-neutral-600" role="cell">
-              {formatDateTime(device.created_at)}
-            </span>
-            <span className="flex justify-end" role="cell">
-              <DeviceActionsMenu device={device} {...menuProps} />
-            </span>
-          </>
-        )}
-        renderCard={(device) => (
-          <>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-semibold text-neutral-900">{device.name}</p>
-                <p className="mt-0.5 text-[13px] text-neutral-500">{device.phone_number ?? '—'}</p>
-                <div className="mt-1">
-                  <CopyID id={device.id} />
+      >
+        {loading && <ListRowsSkeleton gridCols={gridCols} columns={skeletonColumns} />}
+        {showEmpty && emptyContent}
+        {!loading &&
+          !showEmpty &&
+          rows.map((device) => (
+            <DataListRow key={device.id} gridCols={gridCols}>
+              <span className="truncate font-medium text-neutral-900" role="cell">
+                {device.name}
+              </span>
+              <span className="truncate text-neutral-600" role="cell">
+                {device.phone_number ?? '—'}
+              </span>
+              <span role="cell">
+                <Badge tone={statusTone(device.status)}>{statusLabel[device.status]}</Badge>
+              </span>
+              <span
+                className="flex items-center justify-between gap-2 truncate text-neutral-600"
+                role="cell"
+              >
+                <span className="truncate">{formatDateTime(device.last_connected_at)}</span>
+                <DeviceActionsMenu device={device} {...menuProps} />
+              </span>
+            </DataListRow>
+          ))}
+      </DataList>
+
+      <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto md:hidden">
+        {loading && mobileRows.length === 0 && <ListCardsSkeleton />}
+        {showEmpty && emptyContent}
+        {!loading &&
+          mobileRows.map((device) => (
+            <DataListCard key={device.id}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-neutral-900">{device.name}</p>
+                  <p className="mt-0.5 text-[13px] text-neutral-500">
+                    {device.phone_number ?? '—'}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Badge tone={statusTone(device.status)}>{statusLabel[device.status]}</Badge>
+                  <DeviceActionsMenu device={device} {...menuProps} />
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Badge tone={statusTone(device.status)}>{statusLabel[device.status]}</Badge>
-                <DeviceActionsMenu device={device} {...menuProps} />
+              <div className="text-[13px]">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-400">
+                  Terakhir terhubung
+                </p>
+                <p className="text-neutral-700">{formatDateTime(device.last_connected_at)}</p>
               </div>
-            </div>
-            <dl className="grid grid-cols-2 gap-2 text-[13px] text-neutral-500">
-              <div>
-                <dt>Terakhir terhubung</dt>
-                <dd className="text-neutral-700">{formatDateTime(device.last_connected_at)}</dd>
-              </div>
-              <div>
-                <dt>Dibuat</dt>
-                <dd className="text-neutral-700">{formatDateTime(device.created_at)}</dd>
-              </div>
-            </dl>
-          </>
+            </DataListCard>
+          ))}
+        {hasMore && (
+          <div
+            ref={sentinelRef}
+            className="flex items-center justify-center py-2 text-[12px] text-neutral-400"
+          >
+            {devices.isFetching ? 'Memuat…' : ''}
+          </div>
         )}
-      />
+      </div>
 
       <DeviceFormDialog
         open={formOpen}

@@ -87,7 +87,7 @@ export default function WebhookFormDialog({
           label="URL endpoint"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          placeholder="https://example.com/webhooks/wanot"
+          placeholder="https://example.com/webhooks/notify"
           maxLength={2048}
           autoFocus
           hint="Gunakan HTTPS di production. Endpoint harus dapat diakses publik."

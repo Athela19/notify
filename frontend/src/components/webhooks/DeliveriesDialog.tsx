@@ -19,7 +19,7 @@ import {
 } from '../../lib/webhooks.ts'
 import type { DeliveryStatus, WebhookDelivery, WebhookEndpoint } from '../../types/webhook.ts'
 
-const PER_PAGE = 8
+const PER_PAGE = 10
 
 type Props = {
   endpoint: WebhookEndpoint | null

@@ -47,7 +47,7 @@ func TestTenantAndSessionIntegration(t *testing.T) {
 	meta := auth.Meta{IP: "198.51.100.20", UserAgent: "tenant-integration-test", RequestID: "req-tenant-test"}
 
 	password := "Sinyal2026ku"
-	email := fmt.Sprintf("wanot.tenant.%d@example.com", time.Now().UnixNano())
+	email := fmt.Sprintf("notify.tenant.%d@example.com", time.Now().UnixNano())
 	user, err := authSvc.Register(ctx, auth.RegisterInput{Name: "Tenant Uji", Email: email, Password: password}, meta)
 	if err != nil {
 		t.Fatalf("register: %v", err)
@@ -67,7 +67,7 @@ func TestTenantAndSessionIntegration(t *testing.T) {
 	}
 
 	// Other tenants must not be affected.
-	otherEmail := fmt.Sprintf("wanot.tenant.other.%d@example.com", time.Now().UnixNano())
+	otherEmail := fmt.Sprintf("notify.tenant.other.%d@example.com", time.Now().UnixNano())
 	otherUser, err := authSvc.Register(ctx, auth.RegisterInput{Name: "Tenant Lain", Email: otherEmail, Password: password}, meta)
 	if err != nil {
 		t.Fatalf("register other: %v", err)

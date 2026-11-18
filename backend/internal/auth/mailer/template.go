@@ -71,7 +71,7 @@ func buildMessage(in messageInput) []byte {
 	}
 	appName := strings.TrimSpace(in.AppName)
 	if appName == "" {
-		appName = "wanot"
+		appName = "notify"
 	}
 	base := strings.TrimRight(strings.TrimSpace(in.BaseURL), "/")
 	if base == "" {
@@ -157,15 +157,15 @@ func buildMessage(in messageInput) []byte {
 	writeHeader(&b, "Subject", subject(in.Kind, appName))
 	writeHeader(&b, "Date", time.Now().Format(time.RFC1123Z))
 	writeHeader(&b, "MIME-Version", "1.0")
-	writeHeader(&b, "Content-Type", `multipart/alternative; boundary="wanot-boundary"`)
+	writeHeader(&b, "Content-Type", `multipart/alternative; boundary="notify-boundary"`)
 
-	b.WriteString("\r\n--wanot-boundary\r\n")
+	b.WriteString("\r\n--notify-boundary\r\n")
 	b.WriteString("Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n")
 	b.WriteString(text)
-	b.WriteString("\r\n--wanot-boundary\r\n")
+	b.WriteString("\r\n--notify-boundary\r\n")
 	b.WriteString("Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n")
 	b.WriteString(htmlBody)
-	b.WriteString("\r\n--wanot-boundary--\r\n")
+	b.WriteString("\r\n--notify-boundary--\r\n")
 	return []byte(b.String())
 }
 

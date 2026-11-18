@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn.ts'
+import Card from './Card.tsx'
 import PageTitle from './PageTitle.tsx'
 
 type Props = {
@@ -22,22 +23,29 @@ export default function PageHeader({
   titleClassName,
 }: Props) {
   return (
-    <header className={cn('flex shrink-0 flex-col gap-3', className)}>
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <>
+      <header
+        className={cn(
+          'flex shrink-0 flex-row items-center justify-between gap-3',
+          className,
+        )}
+      >
         <PageTitle
           title={title}
           description={description}
           className="shrink-0"
           titleClassName={titleClassName}
         />
-        {(toolbar || actions) && (
-          <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center sm:justify-end lg:max-w-4xl">
+        {actions && <div className="flex shrink-0 items-center justify-end">{actions}</div>}
+      </header>
+      {(toolbar || filters) && (
+        <Card className="shrink-0">
+          <div className="flex flex-col gap-3">
             {toolbar}
-            {actions}
+            {filters}
           </div>
-        )}
-      </div>
-      {filters && <div className="min-w-0">{filters}</div>}
-    </header>
+        </Card>
+      )}
+    </>
   )
 }

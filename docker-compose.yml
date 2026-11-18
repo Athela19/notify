@@ -8,7 +8,7 @@ x-app: &app
   environment: &env
     APP_ENV: ${APP_ENV:-production}
     APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
-    VITE_APP_NAME: ${VITE_APP_NAME:-wanot}
+    VITE_APP_NAME: ${VITE_APP_NAME:-notify}
     DATABASE_URL: ${DATABASE_URL:?DATABASE_URL belum diset. Salin .env.example menjadi .env lalu isi kredensial database.}
     CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
     LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -95,7 +95,7 @@ services:
       context: ./frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-/api/v1}
-        VITE_APP_NAME: ${VITE_APP_NAME:-wanot}
+        VITE_APP_NAME: ${VITE_APP_NAME:-notify}
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-3000}:80"

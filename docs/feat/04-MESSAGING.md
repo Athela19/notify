@@ -16,11 +16,11 @@ Mengirim dan menerima pesan WhatsApp dua arah, menyimpan riwayat, menyajikan cha
 | Route | Fungsi |
 |---|---|
 | `/messages` | **Percakapan** (ex-Inbox): daftar percakapan + thread + balas + lampiran, masing-masing dalam card terpisah |
-| `/messages/history` | **Riwayat** global: filter device/status/arah/rentang waktu, detail, resend |
+| `/messages/history` | **Riwayat Pesan** global: filter device/status/arah/rentang waktu, detail, resend |
 | `/broadcast` | Kirim massal + progress batch |
 | `/inbox` | Redirect ke `/messages` |
 
-Sidebar Utama: Overview, Devices, **Percakapan**, **Riwayat**, **Broadcast**.
+Sidebar Utama: Ringkasan, Perangkat, **Percakapan**, **Riwayat Pesan**, **Siaran**.
 
 ## Requirement
 
@@ -42,7 +42,7 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Tiap penerima valid di-expand jadi `messages` + job `send_message` (pacing/serial device tetap).
 - Progress: `FinishSend` / `FailSend` memperbarui `broadcast_recipients` + counter `broadcasts`.
 - Daftar broadcast bisa dicari server-side lewat `q` (nama broadcast dan nama device).
-- Daftar penerima dipaginasi (`page`, `per_page` default 50 / maks 100), difilter status (`pending`, `queued`, `sent`, `failed`, `skipped`), dan dicari nomor telepon lewat `q`.
+- Daftar penerima dipaginasi (`page`, `per_page` default 50 / maks 100; UI mengirim 10), difilter status (`pending`, `queued`, `sent`, `failed`, `skipped`), dan dicari nomor telepon lewat `q`.
 - Tanpa scheduler waktu kirim; tanpa segmentasi kontak lanjutan.
 - Cancel: best-effort batalkan sisa `pending`/`queued`.
 
@@ -96,7 +96,7 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Engine: `SendMessage` teks/media, inbound `events.Message`, receipt `delivered`/`read`.
 - UI: `/messages` chat memakai komponen shared `components/ui` (`PageHeader`, `SearchInput`, `FilterSelect`, `Button`, `IconButton`, `Badge`, `Dialog`, `DataList`, `EmptyState`). Tombol **Pesan baru** memakai dua modal terpisah: (1) **Pilih nomor** — device/search di slot `header` `Dialog`, daftar chat existing vs nomor baru di body; (2) **Tulis pesan** — compose untuk nomor baru. Search/filter tidak diletakkan di dalam body data list.
 - UI `/broadcast`: datagrid + pagination seperti Devices memakai `PageHeader`, `SearchInput`, `FilterSelect`, `ResponsiveDataList`, `Button`, `Pagination`; pencarian nama/device dikirim ke server lewat `q` (debounce 300 ms, maks 100 karakter). Wizard tambah broadcast 3 langkah — **Penerima** (device, nama, nomor/CSV) → **Konten** (teks/file) → **Konfirmasi**. Detail progress tetap di dialog; `/inbox` → `/messages`.
-- Detail broadcast (`BroadcastDetailDialog`) memakai shared `Dialog` + `DataTable` + `Pagination`. Search nomor dan filter status penerima berada di slot `header` `Dialog` (bukan body list), dikirim ke server bersama `page`/`per_page` (50). Halaman di-reset ke 1 saat filter/kata kunci berubah; pindah halaman memakai `placeholderData` agar dialog tidak kosong. Footer menampilkan rentang "Menampilkan x–y dari n penerima", state kosong dibedakan antara belum ada penerima dan tidak ada hasil filter, dan kolom keterangan menampilkan `failure_reason` (dengan tooltip).
+- Detail broadcast (`BroadcastDetailDialog`) memakai shared `Dialog` + `DataTable` + `Pagination`. Search nomor dan filter status penerima berada di slot `header` `Dialog` (bukan body list), dikirim ke server bersama `page`/`per_page` (10). Halaman di-reset ke 1 saat filter/kata kunci berubah; pindah halaman memakai `placeholderData` agar dialog tidak kosong. Footer menampilkan rentang "Menampilkan x–y dari n penerima", state kosong dibedakan antara belum ada penerima dan tidak ada hasil filter, dan kolom keterangan menampilkan `failure_reason` (dengan tooltip).
 - Broadcast progress realtime via tenant WS event `broadcast.updated` (emit dari create/cancel + `FinishSend`/`FailSend`). List/detail/recipients **tanpa poll** saat WS connected; fallback 30s (list) / 3s (detail aktif) saat WS putus; list tetap **dijeda** saat modal tambah terbuka.
 - Upload multipart: API max ~20 MiB; nginx `client_max_body_size 20m` (web). Lampiran media max 16 MiB; CSV max 2 MiB.
 - Media store: `MEDIA_DIR` (default `/app/data/media` di Compose) + volume `media_data` dishare api/worker/engine. Image backend membuat `/app/data` writable untuk user `app` (hindari `mkdir data: permission denied`).

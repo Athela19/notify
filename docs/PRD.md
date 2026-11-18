@@ -1,4 +1,4 @@
-# PRD — Wanot (WhatsApp Notification & Messaging Gateway)
+# PRD — Notify (WhatsApp Notification & Messaging Gateway)
 
 | Atribut | Nilai |
 |---|---|

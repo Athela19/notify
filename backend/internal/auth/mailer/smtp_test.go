@@ -4,7 +4,7 @@ import "testing"
 
 func TestSenderFallsBackToUsername(t *testing.T) {
 	m := &smtpMailer{opts: Options{
-		From:     "Wanot",
+		From:     "Notify",
 		Username: "sender@example.com",
 	}}
 
@@ -12,8 +12,8 @@ func TestSenderFallsBackToUsername(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sender: %v", err)
 	}
-	if from.Name != "Wanot" {
-		t.Fatalf("name = %q, want Wanot", from.Name)
+	if from.Name != "Notify" {
+		t.Fatalf("name = %q, want Notify", from.Name)
 	}
 	if from.Address != "sender@example.com" {
 		t.Fatalf("address = %q, want sender@example.com", from.Address)
@@ -22,7 +22,7 @@ func TestSenderFallsBackToUsername(t *testing.T) {
 
 func TestSenderKeepsValidFrom(t *testing.T) {
 	m := &smtpMailer{opts: Options{
-		From:     "Wanot <hello@example.com>",
+		From:     "Notify <hello@example.com>",
 		Username: "sender@example.com",
 	}}
 
@@ -30,7 +30,7 @@ func TestSenderKeepsValidFrom(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sender: %v", err)
 	}
-	if from.Name != "Wanot" || from.Address != "hello@example.com" {
+	if from.Name != "Notify" || from.Address != "hello@example.com" {
 		t.Fatalf("from = %+v", from)
 	}
 }

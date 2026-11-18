@@ -17,7 +17,7 @@ type Props<T> = {
   renderRow: (item: T) => ReactNode
   renderCard: (item: T) => ReactNode
   empty: ReactNode
-  footer: ReactNode
+  footer?: ReactNode
   loading?: boolean
   busy?: boolean
   ariaLabel: string

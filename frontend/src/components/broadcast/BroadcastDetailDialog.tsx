@@ -36,7 +36,7 @@ const recipientOptions: Array<{ value: '' | RecipientStatus; label: string }> = 
   { value: 'skipped', label: recipientLabel.skipped },
 ]
 
-const RECIPIENTS_PER_PAGE = 50
+const RECIPIENTS_PER_PAGE = 10
 
 function tone(status: BroadcastStatus | RecipientStatus): 'neutral' | 'success' | 'warning' | 'error' | 'info' {
   switch (status) {

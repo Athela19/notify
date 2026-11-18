@@ -1,4 +1,4 @@
-# TRD — Wanot (WhatsApp Notification & Messaging Gateway)
+# TRD — Notify (WhatsApp Notification & Messaging Gateway)
 
 | Atribut | Nilai |
 |---|---|
@@ -157,7 +157,7 @@ Parameter awal yang dapat ditinjau: device 2/tenant, API key 5/tenant, webhook 3
 | OQ-07 | RLS PostgreSQL sejak MVP? | Isolasi vs kompleksitas | Terapkan bila overhead diterima; minimal FK komposit + test |
 | OQ-08 | Nomor lokal (`08…`) dinormalisasi otomatis? | DX | Normalisasi via `default_country_code` tenant (default `62`) |
 | OQ-09 | Zona waktu default statistik? | Akurasi laporan | `Asia/Jakarta`, dapat diubah per tenant |
-| OQ-10 | Nama produk, domain, dan basis hukum penyelenggara? | Branding & kepatuhan | **Nama diputuskan:** Wanot; domain dan badan hukum belum |
+| OQ-10 | Nama produk, domain, dan basis hukum penyelenggara? | Branding & kepatuhan | **Nama diputuskan:** Notify; domain dan badan hukum belum |
 | OQ-11 | Monetisasi setelah fase gratis? | Desain limit & billing | Tinjau setelah pilot |
 | OQ-12 | Pesan dari ponsel utama diteruskan ke Webhook? | Kelengkapan data | Ya, sebagai `message.sent` dengan `source=external_device` |
 
@@ -171,7 +171,7 @@ Base URL: `https://api.example.com/api/v1`
 
 | Klien | Autentikasi |
 |---|---|
-| Dashboard | Access token opaque (15 menit) + refresh token (30 hari, rotasi) disimpan sebagai hash di `auth_sessions`; cookie `wanot_at` (Path `/`) dan `wanot_rt` (Path `/api/v1/auth`) bersifat `HttpOnly`, `Secure`, `SameSite=Lax`; CSRF double-submit via cookie `wanot_csrf` + header `X-CSRF-Token` dan validasi `Origin` |
+| Dashboard | Access token opaque (15 menit) + refresh token (30 hari, rotasi) disimpan sebagai hash di `auth_sessions`; cookie `notify_at` (Path `/`) dan `notify_rt` (Path `/api/v1/auth`) bersifat `HttpOnly`, `Secure`, `SameSite=Lax`; CSRF double-submit via cookie `notify_csrf` + header `X-CSRF-Token` dan validasi `Origin` |
 | Integrasi eksternal | `Authorization: Bearer sk_live_<prefix>_<secret>` |
 
 Matriks akses:
@@ -271,7 +271,7 @@ Versioning: versi mayor pada path (`/v1`). Breaking change hanya pada versi baru
 | GET | `/usage` | Penggunaan dan sisa kuota tenant |
 | GET | `/dashboard/overview` | Data overview |
 | GET | `/dashboard/stats?period=` | Statistik periode |
-| GET | `/dashboard/activities` | Aktivitas terbaru |
+| GET | `/dashboard/activities?limit=&offset=` | Aktivitas terbaru (default 20, max 50; `offset` untuk infinite scroll) |
 | GET | `/health/live` | Liveness |
 | GET | `/health/ready` | Readiness |
 

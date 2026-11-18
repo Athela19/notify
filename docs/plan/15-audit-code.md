@@ -95,8 +95,8 @@ Aturan:
 
 ### 3.3 Autentikasi dan Otorisasi
 
-- Dashboard memakai cookie `wanot_at` (Path `/`), `wanot_rt` (Path `/api/v1/auth`), dan `wanot_csrf`.
-- Cookie access/refresh bersifat `HttpOnly`; CSRF memakai double-submit `wanot_csrf` + header `X-CSRF-Token`.
+- Dashboard memakai cookie `notify_at` (Path `/`), `notify_rt` (Path `/api/v1/auth`), dan `notify_csrf`.
+- Cookie access/refresh bersifat `HttpOnly`; CSRF memakai double-submit `notify_csrf` + header `X-CSRF-Token`.
 - Request non-GET berbasis cookie wajib memvalidasi `Origin`; implementasi guard saat ini juga mewajibkan `Origin` untuk semua non-GET tanpa Bearer API key, termasuk endpoint auth publik.
 - API key memakai `Authorization: Bearer sk_live_<prefix>_<secret>`, bukan JWT.
 - Scope API key aktual: `messages:read` dan `messages:send`.

@@ -93,12 +93,12 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 
 - Migrasi: `backend/migrations/0001_auth.sql` (tenants, users, auth_sessions, auth_tokens, audit_logs) dijalankan lewat `cmd/migrate up`. Sudah diterapkan ke database Neon.
 - Modul: `backend/internal/auth` (`service.go`, `handler.go`, `middleware.go`, `routes.go`, `repo.go`, `password.go`, `otp.go`, `policy.go`, `ratelimit.go`, `google.go`).
-- Google SSO (opsional): `GET /auth/google` → Google → `GET /auth/google/callback`. Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` (default `{APP_BASE_URL}/api/v1/auth/google/callback`). State di cookie `wanot_oauth_state`. Akun baru lewat `createUser(..., verified=true)` dengan password acak; akun lama dengan email sama di-login. Bila akun masih `unverified` saat Google claim: email diverifikasi, **password dirotasi ke nilai acak**, semua sesi dicabut, audit `auth.google_claim` (cegah squatting password). Error redirect ke `/login?error=...`. Audit: `auth.google_register`, `auth.google_login`, `auth.google_claim`.
+- Google SSO (opsional): `GET /auth/google` → Google → `GET /auth/google/callback`. Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` (default `{APP_BASE_URL}/api/v1/auth/google/callback`). State di cookie `notify_oauth_state`. Akun baru lewat `createUser(..., verified=true)` dengan password acak; akun lama dengan email sama di-login. Bila akun masih `unverified` saat Google claim: email diverifikasi, **password dirotasi ke nilai acak**, semua sesi dicabut, audit `auth.google_claim` (cegah squatting password). Error redirect ke `/login?error=...`. Audit: `auth.google_register`, `auth.google_login`, `auth.google_claim`.
 - `auth.Guard`: mutasi tanpa `Origin` yang diizinkan ditolak; kegagalan CSRF/sesi/Origin ditulis ke `audit_logs`. `TRUSTED_PROXIES` membatasi kepercayaan `X-Forwarded-For`.
 - Token akses **opaque** (32 byte acak, disimpan SHA-256), bukan JWT. Cookie:
-  - `wanot_at` — 15 menit, `Path=/`, HttpOnly.
-  - `wanot_rt` — 30 hari, `Path=/api/v1/auth`, HttpOnly, rotasi setiap refresh.
-  - `wanot_csrf` — non-HttpOnly untuk double-submit (`X-CSRF-Token`).
+  - `notify_at` — 15 menit, `Path=/`, HttpOnly.
+  - `notify_rt` — 30 hari, `Path=/api/v1/auth`, HttpOnly, rotasi setiap refresh.
+  - `notify_csrf` — non-HttpOnly untuk double-submit (`X-CSRF-Token`).
 - Refresh token reuse terdeteksi lewat baris sesi yang sudah `revoked_at`/`replaced_by`; seluruh `family_id` dicabut dan dicatat sebagai `auth.refresh_reuse`.
 - Argon2id: memory 64 MiB, time 3, threads 2, salt 16 byte, key 32 byte (PHC string).
 - OTP 6 digit, HMAC-SHA256 dengan `OTP_PEPPER`, berlaku 10 menit, maksimal 5 percobaan, cooldown kirim ulang 60 detik. Percobaan melebihi batas membalas `429 OTP_TOO_MANY_ATTEMPTS`. OTP tidak pernah dicatat di log.
@@ -119,12 +119,12 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 
 ### Frontend
 
-- Token desain Wanot di `tailwind.config.js` + `src/index.css`; font Inter/JetBrains Mono; ikon Lucide.
+- Token desain Notify di `tailwind.config.js` + `src/index.css`; font Inter/JetBrains Mono; ikon Lucide.
 - Komponen UI: shared `components/ui` (`PageTitle`, `PageHeader`, `Card`, `Input`, `Button`, `ButtonLink`, `Alert`, `Badge`, `AuthLayout`, `Layout`, `RequireAuth`). Halaman auth tidak membuat button/input/title manual.
 - Halaman: `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, `/settings`.
 - `AuthLayout` hanya menampilkan judul halaman di header card (Masuk, Daftar, dll). Tidak ada logo, subheader, atau elemen di luar modal. Footer tautan (mis. "Kembali ke halaman masuk") berada di dalam card. Penjelasan singkat diletakkan di atas tombol aksi.
 - Login/Register menyediakan tombol Google SSO (`GoogleSignInButton`) yang mengarah ke `/api/v1/auth/google`.
-- Nama aplikasi tetap dari env build-time `VITE_APP_NAME` (fallback `wanot`) melalui `src/lib/env.ts` untuk logo sidebar dan teks lain di luar auth modal.
+- Nama aplikasi tetap dari env build-time `VITE_APP_NAME` (fallback `notify`) melalui `src/lib/env.ts` untuk logo sidebar dan teks lain di luar auth modal.
 - `Input` mendukung prop `reveal` untuk tombol lihat/sembunyikan password. Dipakai di login, register, reset password, dan form password Settings.
 - Placeholder email diseragamkan menjadi `nama@email.com`.
 - Tidak ada teks hint di bawah input autentikasi. Instruksi singkat hanya di atas tombol, atau lewat pesan error dari backend.

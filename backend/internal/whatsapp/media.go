@@ -21,7 +21,7 @@ const inboundMediaTimeout = 60 * time.Second
 var errMediaUnavailable = errors.New("media unavailable")
 
 type mediaHint struct {
-	Kind string // image, document, video, audio
+	Kind string
 	Mime string
 	Name string
 }

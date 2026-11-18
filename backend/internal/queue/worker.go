@@ -151,7 +151,7 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 		w.failSend(ctx, p.MessageID, job.ID, "ACCOUNT_SUSPENDED", "Device sedang ditangguhkan.")
 		return nil
 	case "connected":
-		// ok
+
 	default:
 		until := time.Now().UTC().Add(30 * time.Second)
 		if job.Attempts >= 30 {

@@ -24,7 +24,6 @@ type APIKeyAuthenticator interface {
 	TakeAPIKeyLimit(keyID string) (allowed bool, limit, remaining int, reset time.Duration)
 }
 
-// SessionOrKey accepts either the dashboard session cookie or an API key Bearer token.
 func (g *Guard) SessionOrKey(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		raw, bearer := bearerToken(r)
@@ -88,8 +87,6 @@ func (g *Guard) SessionOrKey(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// Scope restricts an endpoint to API key actors that own the given scope.
-// Dashboard sessions are not scope-limited.
 func (g *Guard) Scope(scope string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if actor, ok := ActorFrom(r.Context()); ok && actor.Type == "api_key" {

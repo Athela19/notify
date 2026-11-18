@@ -62,7 +62,6 @@ func TestTenantAndSessionIntegration(t *testing.T) {
 		t.Fatalf("authenticate: %v", err)
 	}
 
-	// Other tenants must not be affected.
 	otherEmail := fmt.Sprintf("notify.tenant.other.%d@example.com", time.Now().UnixNano())
 	otherUser, err := authSvc.Register(ctx, auth.RegisterInput{Name: "Tenant Lain", Email: otherEmail, Password: password}, meta)
 	if err != nil {

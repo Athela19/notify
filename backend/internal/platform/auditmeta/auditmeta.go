@@ -1,4 +1,3 @@
-// Package auditmeta builds audit entries from the current HTTP request.
 package auditmeta
 
 import (
@@ -9,7 +8,6 @@ import (
 	"notifwa/internal/platform/httpapi"
 )
 
-// Entry returns an audit entry for the authenticated actor in r.
 func Entry(r *http.Request, tenantID, action, resourceType, resourceID string) audit.Entry {
 	entry := audit.Entry{
 		TenantID:     tenantID,

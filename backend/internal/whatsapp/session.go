@@ -55,13 +55,77 @@ func (e *Engine) handleLoggedOut(deviceID string) {
 	e.emitDeviceEventByID(ctx, deviceID, "device.logged_out", "logged_out")
 }
 
+func (e *Engine) healLoggedOutDevices(ctx context.Context) {
+	rows, err := e.pool.Query(ctx, `
+		SELECT id::text
+		FROM devices
+		WHERE deleted_at IS NULL AND status = 'logged_out'`)
+	if err != nil {
+		e.log.Warn("list logged-out devices failed", "error", err)
+		return
+	}
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			continue
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	for _, id := range ids {
+		e.healLoggedOutDevice(ctx, id)
+	}
+}
+
+func (e *Engine) healLoggedOutDevice(ctx context.Context, deviceID string) {
+	cli, err := e.clients.Ensure(ctx, deviceID)
+	if err != nil || !cli.IsLoggedIn() {
+		e.clients.Drop(deviceID)
+		return
+	}
+	if err := cli.Connect(); err != nil {
+		e.log.Warn("heal re-connect failed", "device_id", deviceID, "error", err)
+		e.clients.Drop(deviceID)
+		return
+	}
+	if cli.Store == nil || cli.Store.ID == nil {
+		e.clients.Drop(deviceID)
+		return
+	}
+	phone := resolvePhone(ctx, cli, *cli.Store.ID)
+	if err := setConnected(ctx, e.pool, deviceID, phone); err != nil {
+		e.log.Error("heal set connected failed", "device_id", deviceID, "error", err)
+		return
+	}
+	e.clearFails(deviceID)
+	e.log.Info("device session restored", "device_id", deviceID)
+	publishStatus(ctx, e.pool, deviceID, "connected")
+	e.emitDeviceEventByID(ctx, deviceID, "device.connected", "connected")
+}
+
+func (e *Engine) markUnpaired(ctx context.Context, deviceID string) {
+	e.clearFails(deviceID)
+	changed, err := markLoggedOutIfActive(ctx, e.pool, deviceID)
+	if err != nil {
+		e.log.Error("mark unpaired failed", "device_id", deviceID, "error", err)
+		return
+	}
+	if !changed {
+		return
+	}
+	e.log.Warn("whatsapp device unpaired, needs re-pairing", "device_id", deviceID)
+	publishStatus(ctx, e.pool, deviceID, "logged_out")
+	e.emitDeviceEventByID(ctx, deviceID, "device.logged_out", "logged_out")
+}
+
 func (e *Engine) handleTemporaryBan(deviceID string, ban *events.TemporaryBan) {
 	if e.clients.IsClosing(deviceID) {
 		return
 	}
 	ctx := context.Background()
 	e.log.Warn("whatsapp temporary ban", "device_id", deviceID, "code", ban.Code, "event", "device.temporary_ban")
-	changed, err := setSuspendedIfActive(ctx, e.pool, deviceID)
+	changed, err := suspendIfActive(ctx, e.pool, deviceID)
 	if err != nil {
 		e.log.Error("set suspended failed", "device_id", deviceID, "error", err)
 		return
@@ -80,7 +144,7 @@ func (e *Engine) handleStreamReplaced(deviceID string) {
 	}
 	ctx := context.Background()
 	e.log.Warn("whatsapp stream replaced", "device_id", deviceID)
-	changed, err := setDisconnectedIfConnected(ctx, e.pool, deviceID)
+	changed, err := disconnectIfConnected(ctx, e.pool, deviceID)
 	if err != nil {
 		e.log.Error("set disconnected failed", "device_id", deviceID, "error", err)
 		return
@@ -97,7 +161,7 @@ func (e *Engine) handleDisconnected(deviceID string) {
 	if e.clients.IsClosing(deviceID) {
 		return
 	}
-	// Transient socket drops are common; keep DB status and let keepAlive reconnect.
+
 	e.log.Info("whatsapp socket dropped", "device_id", deviceID)
 }
 
@@ -118,7 +182,7 @@ func (e *Engine) keepAlive(ctx context.Context, d Dev) {
 		return
 	}
 	if !cli.IsLoggedIn() {
-		e.handleLoggedOut(d.ID)
+		e.markUnpaired(ctx, d.ID)
 		return
 	}
 	if err := cli.Connect(); err != nil {
@@ -148,7 +212,7 @@ func (e *Engine) autoReconnect(ctx context.Context, d Dev) {
 	}
 	if !cli.IsLoggedIn() {
 		e.clearReconn(d.ID)
-		e.handleLoggedOut(d.ID)
+		e.markUnpaired(ctx, d.ID)
 		return
 	}
 	if cli.IsConnected() {
@@ -166,7 +230,7 @@ func (e *Engine) autoReconnect(ctx context.Context, d Dev) {
 func (e *Engine) finishAutoReconnect(ctx context.Context, deviceID string) {
 	e.clearReconn(deviceID)
 	e.clearFails(deviceID)
-	changed, err := setConnectedIfDisconnected(ctx, e.pool, deviceID)
+	changed, err := connectIfDisconnected(ctx, e.pool, deviceID)
 	if err != nil {
 		e.log.Error("auto-reconnect set connected failed", "device_id", deviceID, "error", err)
 		return
@@ -237,7 +301,7 @@ func (e *Engine) clearFails(deviceID string) {
 
 func (e *Engine) markDead(ctx context.Context, deviceID, reason string) {
 	e.clearFails(deviceID)
-	changed, err := setDisconnectedIfConnected(ctx, e.pool, deviceID)
+	changed, err := disconnectIfConnected(ctx, e.pool, deviceID)
 	if err != nil {
 		e.log.Error("set disconnected failed", "device_id", deviceID, "error", err)
 		return
@@ -273,7 +337,7 @@ func (e *Engine) purgeOrphans(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		if deleted || status == "logged_out" {
+		if deleted {
 			e.purgeSession(ctx, id)
 		}
 	}
@@ -302,6 +366,10 @@ func (e *Engine) processCommands(ctx context.Context) {
 		e.cmdCursor = id
 		if cmd, ok := parseSendCmd(payload); ok {
 			e.handleSend(ctx, deviceID, cmd)
+			continue
+		}
+		if cmd, ok := parseAvatarCmd(payload); ok {
+			e.handleFetchAvatar(ctx, deviceID, cmd)
 			continue
 		}
 		switch payload {

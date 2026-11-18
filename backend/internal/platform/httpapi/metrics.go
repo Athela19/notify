@@ -13,8 +13,6 @@ import (
 	metricspkg "notifwa/internal/platform/metrics"
 )
 
-// MetricsMiddleware records HTTP request counts using the matched ServeMux
-// pattern as the route label to keep cardinality bounded.
 func MetricsMiddleware(reg *metricspkg.Registry) func(http.Handler) http.Handler {
 	if reg == nil {
 		reg = metricspkg.Default

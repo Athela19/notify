@@ -5,15 +5,12 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"strings"
 
 	_ "github.com/lib/pq"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 )
-
-const schema = "wa_store"
 
 type Store struct {
 	c  *sqlstore.Container
@@ -24,27 +21,9 @@ func Open(ctx context.Context, dsn string, log *slog.Logger) (*Store, error) {
 	if strings.TrimSpace(dsn) == "" {
 		return nil, fmt.Errorf("WA_STORE_DSN / DATABASE_URL kosong")
 	}
-
-	adminDSN, err := dsnSchema(dsn, "public")
-	if err != nil {
-		return nil, err
-	}
-	admin, err := sql.Open("postgres", adminDSN)
+	db, err := sql.Open("postgres", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("buka db store: %w", err)
-	}
-	defer admin.Close()
-	if _, err := admin.ExecContext(ctx, `CREATE SCHEMA IF NOT EXISTS `+schema); err != nil {
-		return nil, fmt.Errorf("buat skema %s: %w", schema, err)
-	}
-
-	storeDSN, err := dsnSchema(dsn, schema)
-	if err != nil {
-		return nil, err
-	}
-	db, err := sql.Open("postgres", storeDSN)
-	if err != nil {
-		return nil, fmt.Errorf("buka db store (schema): %w", err)
 	}
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(2)
@@ -147,16 +126,4 @@ func (s *Store) DeleteDevice(ctx context.Context, deviceID string) error {
 		}
 	}
 	return s.Unlink(ctx, deviceID)
-}
-
-func dsnSchema(raw, schemaName string) (string, error) {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return "", fmt.Errorf("parse DSN: %w", err)
-	}
-	q := u.Query()
-	q.Set("search_path", schemaName)
-	q.Set("binary_parameters", "yes")
-	u.RawQuery = q.Encode()
-	return u.String(), nil
 }

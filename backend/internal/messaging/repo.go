@@ -50,7 +50,7 @@ func (r *Repo) StatusEvents(ctx context.Context, messageID string) ([]StatusEven
 		return nil, err
 	}
 	defer rows.Close()
-	var out []StatusEvent
+	out := make([]StatusEvent, 0)
 	for rows.Next() {
 		var e StatusEvent
 		if err := rows.Scan(&e.ID, &e.MessageID, &e.Status, &e.OccurredAt, &e.RawRef, &e.CreatedAt); err != nil {
@@ -136,7 +136,7 @@ func (r *Repo) ListMessages(ctx context.Context, tenantID string, f ListFilter) 
 		return nil, nil, err
 	}
 	defer rows.Close()
-	var out []Message
+	out := make([]Message, 0)
 	for rows.Next() {
 		var m Message
 		if err := rows.Scan(
@@ -217,7 +217,7 @@ func (r *Repo) ListMessagesPage(ctx context.Context, tenantID string, f ListFilt
 		args = append(args, f.Search)
 		n++
 	}
-	// Count total
+
 	countArgs := args
 	countQ := `SELECT count(*) FROM messages m
 		JOIN conversations c ON c.id = m.conversation_id AND c.tenant_id = m.tenant_id
@@ -254,7 +254,7 @@ func (r *Repo) ListMessagesPage(ctx context.Context, tenantID string, f ListFilt
 		return nil, PageMeta{}, err
 	}
 	defer rows.Close()
-	var out []Message
+	out := make([]Message, 0)
 	for rows.Next() {
 		var m Message
 		if err := rows.Scan(
@@ -306,11 +306,13 @@ func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q stri
 		SELECT c.id::text, c.tenant_id::text, c.device_id::text, c.contact_id::text,
 			c.last_message_id::text, c.last_message_at, c.unread_count, c.created_at, c.updated_at,
 			ct.phone_number, ct.display_name, ct.jid,
-			(m.content->>'text'), d.name, d.status
+			(m.content->>'text'), d.name, d.status, ca.url
 		FROM conversations c
 		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
 		JOIN devices d ON d.id = c.device_id AND d.tenant_id = c.tenant_id
 		LEFT JOIN messages m ON m.id = c.last_message_id
+		LEFT JOIN contact_avatars ca ON ca.contact_id = c.contact_id
+			AND ca.not_found = false AND ca.url <> '' AND ca.fetched_at > now() - interval '24 hours'
 		WHERE ` + strings.Join(where, " AND ") + `
 		ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC
 		LIMIT $` + fmt.Sprint(n)
@@ -319,13 +321,13 @@ func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q stri
 		return nil, nil, err
 	}
 	defer rows.Close()
-	var out []Conversation
+	out := make([]Conversation, 0)
 	for rows.Next() {
 		var c Conversation
 		if err := rows.Scan(
 			&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt,
 			&c.UnreadCount, &c.CreatedAt, &c.UpdatedAt, &c.ContactPhone, &c.ContactName, &c.ContactJID,
-			&c.Preview, &c.DeviceName, &c.DeviceStatus,
+			&c.Preview, &c.DeviceName, &c.DeviceStatus, &c.AvatarURL,
 		); err != nil {
 			return nil, nil, err
 		}
@@ -376,7 +378,7 @@ func (r *Repo) ListConversationsPage(ctx context.Context, tenantID, deviceID, q 
 		args = append(args, q)
 		n++
 	}
-	// Count total
+
 	countArgs := args
 	countQ := `SELECT count(*) FROM conversations c
 		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
@@ -399,11 +401,13 @@ func (r *Repo) ListConversationsPage(ctx context.Context, tenantID, deviceID, q 
 		SELECT c.id::text, c.tenant_id::text, c.device_id::text, c.contact_id::text,
 			c.last_message_id::text, c.last_message_at, c.unread_count, c.created_at, c.updated_at,
 			ct.phone_number, ct.display_name, ct.jid,
-			(m.content->>'text'), d.name, d.status
+			(m.content->>'text'), d.name, d.status, ca.url
 		FROM conversations c
 		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
 		JOIN devices d ON d.id = c.device_id AND d.tenant_id = c.tenant_id
 		LEFT JOIN messages m ON m.id = c.last_message_id
+		LEFT JOIN contact_avatars ca ON ca.contact_id = c.contact_id
+			AND ca.not_found = false AND ca.url <> '' AND ca.fetched_at > now() - interval '24 hours'
 		WHERE ` + strings.Join(where, " AND ") + `
 		ORDER BY c.last_message_at DESC NULLS LAST, c.id DESC
 		LIMIT $` + fmt.Sprint(n) + ` OFFSET $` + fmt.Sprint(n+1)
@@ -412,13 +416,13 @@ func (r *Repo) ListConversationsPage(ctx context.Context, tenantID, deviceID, q 
 		return nil, PageMeta{}, err
 	}
 	defer rows.Close()
-	var out []Conversation
+	out := make([]Conversation, 0)
 	for rows.Next() {
 		var c Conversation
 		if err := rows.Scan(
 			&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt,
 			&c.UnreadCount, &c.CreatedAt, &c.UpdatedAt, &c.ContactPhone, &c.ContactName, &c.ContactJID,
-			&c.Preview, &c.DeviceName, &c.DeviceStatus,
+			&c.Preview, &c.DeviceName, &c.DeviceStatus, &c.AvatarURL,
 		); err != nil {
 			return nil, PageMeta{}, err
 		}
@@ -435,15 +439,17 @@ func (r *Repo) GetConversation(ctx context.Context, tenantID, id string) (Conver
 	err := r.pool.QueryRow(ctx, `
 		SELECT c.id::text, c.tenant_id::text, c.device_id::text, c.contact_id::text,
 			c.last_message_id::text, c.last_message_at, c.unread_count, c.created_at, c.updated_at,
-			ct.phone_number, ct.display_name, ct.jid, d.name, d.status
+			ct.phone_number, ct.display_name, ct.jid, d.name, d.status, ca.url
 		FROM conversations c
 		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
 		JOIN devices d ON d.id = c.device_id AND d.tenant_id = c.tenant_id
+		LEFT JOIN contact_avatars ca ON ca.contact_id = c.contact_id
+			AND ca.not_found = false AND ca.url <> '' AND ca.fetched_at > now() - interval '24 hours'
 		WHERE c.tenant_id = $1::uuid AND c.id = $2::uuid`, tenantID, id,
 	).Scan(
 		&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt,
 		&c.UnreadCount, &c.CreatedAt, &c.UpdatedAt, &c.ContactPhone, &c.ContactName, &c.ContactJID,
-		&c.DeviceName, &c.DeviceStatus,
+		&c.DeviceName, &c.DeviceStatus, &c.AvatarURL,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Conversation{}, ErrNotFound
@@ -480,7 +486,7 @@ func (r *Repo) ConvMessages(ctx context.Context, tenantID, convID, cursor string
 		return nil, nil, err
 	}
 	defer rows.Close()
-	var out []Message
+	out := make([]Message, 0)
 	for rows.Next() {
 		var m Message
 		if err := rows.Scan(
@@ -605,4 +611,66 @@ func decodeCursor(cur string) (time.Time, string, error) {
 func textContent(text string) json.RawMessage {
 	b, _ := json.Marshal(map[string]string{"text": text})
 	return b
+}
+
+func (r *Repo) MaybeEnqueueAvatarFetch(ctx context.Context, tenantID string, contactIDs []string) error {
+	if len(contactIDs) == 0 {
+		return nil
+	}
+	if len(contactIDs) > 5 {
+		contactIDs = contactIDs[:5]
+	}
+	type cmd struct{ contactID, deviceID, tenantID string }
+	rows, err := r.pool.Query(ctx, `
+		WITH need AS (
+			SELECT c.id AS contact_id, c.tenant_id, c.device_id
+			FROM contacts c
+			WHERE c.tenant_id = $1::uuid AND c.id = ANY($2::uuid[])
+			  AND NOT EXISTS (
+					SELECT 1 FROM contact_avatars ca
+					WHERE ca.contact_id = c.id
+					  AND ca.fetched_at IS NOT NULL
+					  AND ca.fetched_at > now() - interval '12 hours')
+		),
+		ins AS (
+			INSERT INTO contact_avatars (contact_id, tenant_id, requested_at)
+			SELECT contact_id, tenant_id, now() FROM need
+			ON CONFLICT (contact_id) DO UPDATE SET requested_at = now()
+			WHERE contact_avatars.requested_at < now() - interval '10 minutes'
+			RETURNING contact_id
+		)
+		SELECT n.contact_id::text, n.device_id::text, n.tenant_id::text
+		FROM ins JOIN need n ON n.contact_id = ins.contact_id`,
+		tenantID, contactIDs)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var cmds []cmd
+	for rows.Next() {
+		var item cmd
+		if err := rows.Scan(&item.contactID, &item.deviceID, &item.tenantID); err != nil {
+			return err
+		}
+		cmds = append(cmds, item)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, item := range cmds {
+		payload, err := json.Marshal(map[string]string{
+			"op":         "fetch_avatar",
+			"contact_id": item.contactID,
+			"tenant_id":  item.tenantID,
+		})
+		if err != nil {
+			continue
+		}
+		if _, err := r.pool.Exec(ctx, `
+			INSERT INTO device_bus_events (device_id, tenant_id, type, payload)
+			VALUES ($1::uuid, $2::uuid, 'command', $3)`, item.deviceID, item.tenantID, string(payload)); err != nil {
+			return err
+		}
+	}
+	return nil
 }

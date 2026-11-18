@@ -1,4 +1,3 @@
-// Package retention deletes data older than the tenant retention policy.
 package retention
 
 import (
@@ -82,7 +81,6 @@ func (r *Runner) Options() Options {
 	return r.opts
 }
 
-// Run waits for the first interval, then runs a cleanup cycle forever.
 func (r *Runner) Run(ctx context.Context) error {
 	if !r.opts.Enabled {
 		r.log.Info("retention job disabled")
@@ -104,7 +102,6 @@ func (r *Runner) Run(ctx context.Context) error {
 	}
 }
 
-// RunOnce executes every retention cleanup once.
 func (r *Runner) RunOnce(ctx context.Context) error {
 	started := time.Now()
 	now := r.now().UTC()

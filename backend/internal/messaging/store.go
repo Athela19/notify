@@ -19,7 +19,6 @@ type Store struct {
 	events EventSink
 }
 
-// EventSink writes webhook outbox events inside the caller's transaction.
 type EventSink interface {
 	Emit(ctx context.Context, tx pgx.Tx, tenantID, eventType string, data any) error
 }
@@ -28,7 +27,6 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool}
 }
 
-// SetEventSink enables transactional webhook events for message state changes.
 func (s *Store) SetEventSink(events EventSink) {
 	s.events = events
 }
@@ -93,7 +91,6 @@ func (s *Store) InsertMessage(ctx context.Context, tx txish, m Message) (Message
 	return m, err
 }
 
-// BumpUsage increments daily usage_counters for the tenant date in tenant timezone.
 func (s *Store) BumpUsage(ctx context.Context, tx txish, tenantID, direction string) error {
 	outbound := 0
 	inbound := 0

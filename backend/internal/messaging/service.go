@@ -100,7 +100,7 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 		row, err := s.repo.GetIdempo(ctx, tenant.ID, key)
 		if err == nil {
 			if time.Now().After(row.ExpiresAt) {
-				// expired — allow new
+
 			} else if row.Hash != hash {
 				return Message{}, ErrIdempotencyReuse
 			} else if row.Status == "in_progress" {
@@ -319,6 +319,14 @@ func (s *Service) ListConversations(ctx context.Context, user auth.User, tenantI
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
+	missing := make([]string, 0, len(items))
+	for _, item := range items {
+		if item.AvatarURL == nil {
+			missing = append(missing, item.ContactID)
+		}
+	}
+
+	_ = s.repo.MaybeEnqueueAvatarFetch(ctx, tenantID, missing)
 	return items, CursorMeta{NextCursor: next, Limit: limit}, nil
 }
 

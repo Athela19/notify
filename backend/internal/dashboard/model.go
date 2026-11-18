@@ -5,13 +5,13 @@ import "time"
 const OutboundDailyLimit = 500
 
 type Overview struct {
-	TotalDevices       int64 `json:"total_devices"`
-	ConnectedDevices   int64 `json:"connected_devices"`
+	TotalDevices        int64 `json:"total_devices"`
+	ConnectedDevices    int64 `json:"connected_devices"`
 	DisconnectedDevices int64 `json:"disconnected_devices"`
-	TotalMessages      int64 `json:"total_messages"`
-	SentMessages       int64 `json:"sent_messages"`
-	FailedMessages     int64 `json:"failed_messages"`
-	ReceivedMessages   int64 `json:"received_messages"`
+	TotalMessages       int64 `json:"total_messages"`
+	SentMessages        int64 `json:"sent_messages"`
+	FailedMessages      int64 `json:"failed_messages"`
+	ReceivedMessages    int64 `json:"received_messages"`
 }
 
 type StatsPeriod string

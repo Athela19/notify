@@ -10,7 +10,8 @@ COPY . .
 RUN go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api \
  && go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker \
  && go build -trimpath -ldflags="-s -w" -o /out/engine ./cmd/engine \
- && go build -trimpath -ldflags="-s -w" -o /out/dispatcher ./cmd/dispatcher
+ && go build -trimpath -ldflags="-s -w" -o /out/dispatcher ./cmd/dispatcher \
+ && go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
 
 FROM alpine:3.22
 

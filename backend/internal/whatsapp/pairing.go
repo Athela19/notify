@@ -180,7 +180,8 @@ func (e *Engine) onPaired(ctx context.Context, d Dev, cli *whatsmeow.Client) err
 		return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", errors.New("paired without jid"))
 	}
 
-	linkJID, phone := resolveIdentity(ctx, cli, jid)
+	linkJID := jid.String()
+	phone := resolvePhone(ctx, cli, jid)
 	if err := e.store.Link(ctx, d.ID, linkJID); err != nil {
 		return e.failPair(ctx, d, "PAIRING_FAILED", "Gagal menghubungkan. Silakan coba lagi.", err)
 	}
@@ -205,18 +206,13 @@ func (e *Engine) onPaired(ctx context.Context, d Dev, cli *whatsmeow.Client) err
 	return nil
 }
 
-func resolveIdentity(ctx context.Context, cli *whatsmeow.Client, jid types.JID) (linkJID string, phone string) {
-	linkJID = jid.String()
-	switch jid.Server {
-	case types.DefaultUserServer, types.LegacyUserServer:
-		return linkJID, phoneDigits(jid.User)
-	case types.HiddenUserServer:
-		if cli != nil && cli.Store != nil && cli.Store.LIDs != nil {
-			pn, err := cli.Store.LIDs.GetPNForLID(ctx, jid)
-			if err == nil && !pn.IsEmpty() {
-				return pn.String(), phoneDigits(pn.User)
-			}
+func resolvePhone(ctx context.Context, cli *whatsmeow.Client, jid types.JID) string {
+	phoneJID := jid
+	if jid.Server == types.HiddenUserServer && cli != nil && cli.Store != nil && cli.Store.LIDs != nil {
+		pn, err := cli.Store.LIDs.GetPNForLID(ctx, jid)
+		if err == nil && !pn.IsEmpty() {
+			phoneJID = pn
 		}
 	}
-	return linkJID, phoneDigits(jid.User)
+	return phoneDigits(phoneJID.User)
 }

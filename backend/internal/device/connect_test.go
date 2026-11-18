@@ -8,9 +8,9 @@ import (
 func TestConnectAction(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		status      string
-		idempotent  bool
-		wantErr     error
+		status     string
+		idempotent bool
+		wantErr    error
 	}{
 		{"pending", false, nil},
 		{"logged_out", false, nil},

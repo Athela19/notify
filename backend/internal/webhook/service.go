@@ -71,10 +71,6 @@ func New(pool *pgxpool.Pool, log *slog.Logger, opts Options) (*Service, error) {
 	}, nil
 }
 
-func SupportedEvents() []string {
-	return append([]string{}, supportedEvents...)
-}
-
 func requireVerified(user auth.User) error {
 	if user.EmailVerifiedAt == nil {
 		return ErrEmailNotVerified
@@ -383,7 +379,7 @@ func (s *Service) Redeliver(ctx context.Context, user auth.User, tenantID, id st
 		return Delivery{}, invalid("status", "Delivery ini masih menunggu proses.")
 	}
 	now := time.Now().UTC()
-	// Ensure the endpoint still belongs to the tenant.
+
 	endpoint, err := s.Get(ctx, tenantID, original.EndpointID)
 	if err != nil {
 		return Delivery{}, err
@@ -410,13 +406,10 @@ func (s *Service) Redeliver(ctx context.Context, user auth.User, tenantID, id st
 	return created, nil
 }
 
-// Emit writes an event and its pending deliveries in the caller's transaction.
-// If no active endpoint subscribes to the event, nothing is written.
 func (s *Service) Emit(ctx context.Context, tx pgx.Tx, tenantID, eventType string, data any) error {
 	return s.emit(ctx, tx, tenantID, eventType, data)
 }
 
-// EmitBestEffort writes a device event outside an application transaction.
 func (s *Service) EmitBestEffort(ctx context.Context, tenantID, eventType string, data any) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {

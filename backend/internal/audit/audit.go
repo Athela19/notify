@@ -1,4 +1,3 @@
-// Package audit centralizes writing rows to audit_logs.
 package audit
 
 import (
@@ -14,7 +13,7 @@ type DBTX interface {
 
 type Entry struct {
 	TenantID     string
-	ActorType    string // user, api_key, admin, system
+	ActorType    string
 	ActorID      string
 	Action       string
 	ResourceType string
@@ -39,7 +38,6 @@ func Insert(ctx context.Context, db DBTX, e Entry) error {
 	return err
 }
 
-// BestEffort writes an audit row and only logs a warning on failure.
 func BestEffort(ctx context.Context, log *slog.Logger, db DBTX, e Entry) {
 	if err := Insert(ctx, db, e); err != nil && log != nil {
 		log.Warn("audit insert failed", "action", e.Action, "error", err)

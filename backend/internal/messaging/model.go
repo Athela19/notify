@@ -34,6 +34,7 @@ type Conversation struct {
 	Preview      *string `json:"preview,omitempty"`
 	DeviceName   *string `json:"device_name,omitempty"`
 	DeviceStatus *string `json:"device_status,omitempty"`
+	AvatarURL    *string `json:"avatar_url,omitempty"`
 }
 
 type Message struct {

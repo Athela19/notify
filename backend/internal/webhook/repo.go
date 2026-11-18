@@ -109,21 +109,6 @@ func (r *Repo) Get(ctx context.Context, tenantID, id string) (Endpoint, error) {
 		WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, id))
 }
 
-func (r *Repo) GetForDelivery(ctx context.Context, tenantID, id string) (Endpoint, []byte, []byte, error) {
-	var e Endpoint
-	var secret, prev []byte
-	err := r.pool.QueryRow(ctx, `
-		SELECT id::text, tenant_id::text, url, events, status, consecutive_failures,
-			secret_rotated_at, created_at, updated_at, secret_encrypted, secret_prev_encrypted
-		FROM webhook_endpoints
-		WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, id).Scan(
-		&e.ID, &e.TenantID, &e.URL, &e.Events, &e.Status, &e.ConsecutiveFailures,
-		&e.SecretRotatedAt, &e.CreatedAt, &e.UpdatedAt, &secret, &prev,
-	)
-	e.HasSecret = len(secret) > 0
-	return e, secret, prev, err
-}
-
 func (r *Repo) Create(ctx context.Context, e Endpoint, secret []byte) (Endpoint, error) {
 	return scanEndpoint(r.pool.QueryRow(ctx, `
 		INSERT INTO webhook_endpoints (tenant_id, url, events, status, secret_encrypted)

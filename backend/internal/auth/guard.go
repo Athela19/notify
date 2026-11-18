@@ -23,7 +23,6 @@ func NewGuard(svc *Service, log *slog.Logger, origins []string) *Guard {
 	return &Guard{svc: svc, log: log, origins: append([]string{}, origins...)}
 }
 
-// SetAPIKeyAuthenticator enables Bearer API key authentication on SessionOrKey.
 func (g *Guard) SetAPIKeyAuthenticator(a APIKeyAuthenticator) {
 	g.keys = a
 }

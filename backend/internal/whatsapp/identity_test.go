@@ -13,20 +13,18 @@ func TestPhoneDigits(t *testing.T) {
 	}
 }
 
-func TestResolveIdentityDefaultUser(t *testing.T) {
+func TestResolvePhoneDefaultUser(t *testing.T) {
 	t.Parallel()
 	jid := types.NewJID("6281234567890", types.DefaultUserServer)
-	link, phone := resolveIdentity(t.Context(), nil, jid)
-	if phone != "6281234567890" || link != jid.String() {
-		t.Fatalf("link=%s phone=%s", link, phone)
+	if phone := resolvePhone(t.Context(), nil, jid); phone != "6281234567890" {
+		t.Fatalf("phone=%s", phone)
 	}
 }
 
-func TestResolveIdentityLIDWithoutMapping(t *testing.T) {
+func TestResolvePhoneLIDWithoutMapping(t *testing.T) {
 	t.Parallel()
 	jid := types.NewJID("123456789012345", types.HiddenUserServer)
-	link, phone := resolveIdentity(t.Context(), nil, jid)
-	if link != jid.String() || phone != "123456789012345" {
-		t.Fatalf("link=%s phone=%s", link, phone)
+	if phone := resolvePhone(t.Context(), nil, jid); phone != "123456789012345" {
+		t.Fatalf("phone=%s", phone)
 	}
 }

@@ -54,9 +54,9 @@ var (
 		"ciphertext",
 		"plaintext key",
 	}
-	longHex    = regexp.MustCompile(`(?i)\b[0-9a-f]{32,}\b`)
-	longB64    = regexp.MustCompile(`\b[A-Za-z0-9+/_-]{40,}={0,2}\b`)
-	fmtTokens  = regexp.MustCompile(`%[#+\-\d\.]*[vTtbcdoOqxXeEfFgGspw]`)
+	longHex   = regexp.MustCompile(`(?i)\b[0-9a-f]{32,}\b`)
+	longB64   = regexp.MustCompile(`\b[A-Za-z0-9+/_-]{40,}={0,2}\b`)
+	fmtTokens = regexp.MustCompile(`%[#+\-\d\.]*[vTtbcdoOqxXeEfFgGspw]`)
 )
 
 func sensitive(text string) bool {

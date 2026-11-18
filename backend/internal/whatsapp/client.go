@@ -95,20 +95,77 @@ func (c *Clients) device(ctx context.Context, deviceID string) (*waStore.Device,
 		return nil, err
 	}
 	if jidStr != "" {
-		jid, err := types.ParseJID(jidStr)
-		if err != nil {
-			return nil, fmt.Errorf("parse jid: %w", err)
-		}
-		dev, err := c.store.Container().GetDevice(ctx, jid)
+		dev, err := c.getDevice(ctx, jidStr)
 		if err != nil {
 			return nil, err
 		}
 		if dev != nil {
 			return dev, nil
 		}
+
+		if dev, ok := c.repairPNLink(ctx, deviceID, jidStr); ok {
+			return dev, nil
+		}
 		_ = c.store.Unlink(ctx, deviceID)
 	}
+	if dev, ok := c.adoptOrphanDevice(ctx, deviceID); ok {
+		return dev, nil
+	}
 	return c.store.Container().NewDevice(), nil
+}
+
+func (c *Clients) getDevice(ctx context.Context, jidStr string) (*waStore.Device, error) {
+	jid, err := types.ParseJID(jidStr)
+	if err != nil {
+		return nil, fmt.Errorf("parse jid: %w", err)
+	}
+	dev, err := c.store.Container().GetDevice(ctx, jid)
+	if err != nil {
+		return nil, err
+	}
+	return dev, nil
+}
+
+func (c *Clients) repairPNLink(ctx context.Context, deviceID, pnJIDStr string) (*waStore.Device, bool) {
+	pn, err := types.ParseJID(pnJIDStr)
+	if err != nil {
+		return nil, false
+	}
+	lid, err := c.store.Container().LIDMap.GetLIDForPN(ctx, pn)
+	if err != nil || lid.IsEmpty() {
+		return nil, false
+	}
+	dev, err := c.store.Container().GetDevice(ctx, lid)
+	if err != nil || dev == nil || dev.ID == nil {
+		return nil, false
+	}
+	if err := c.store.Link(ctx, deviceID, dev.ID.String()); err != nil {
+		c.log.Warn("repair device link failed", "device_id", deviceID, "error", err)
+		return nil, false
+	}
+	c.log.Info("device link repaired", "device_id", deviceID)
+	return dev, true
+}
+
+func (c *Clients) adoptOrphanDevice(ctx context.Context, deviceID string) (*waStore.Device, bool) {
+	devs, err := c.store.Container().GetAllDevices(ctx)
+	if err != nil {
+		c.log.Warn("list whatsmeow devices failed", "device_id", deviceID, "error", err)
+		return nil, false
+	}
+	if len(devs) != 1 {
+		return nil, false
+	}
+	dev := devs[0]
+	if dev == nil || dev.ID == nil {
+		return nil, false
+	}
+	if err := c.store.Link(ctx, deviceID, dev.ID.String()); err != nil {
+		c.log.Warn("adopt device link failed", "device_id", deviceID, "error", err)
+		return nil, false
+	}
+	c.log.Info("adopted orphan whatsmeow device", "device_id", deviceID)
+	return dev, true
 }
 
 func (c *Clients) DropExcept(keep map[string]struct{}) {

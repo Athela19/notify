@@ -1,4 +1,3 @@
-// Package metrics provides a small, dependency-free Prometheus text registry.
 package metrics
 
 import (
@@ -42,7 +41,6 @@ type family struct {
 	series  sync.Map
 }
 
-// Registry stores metric families in memory. It is safe for concurrent use.
 type Registry struct {
 	families sync.Map
 }
@@ -51,7 +49,6 @@ func New() *Registry {
 	return &Registry{}
 }
 
-// Default is used by the application and package-level helper functions.
 var Default = New()
 
 func init() {

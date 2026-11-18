@@ -166,7 +166,6 @@ func (s *Service) Revoke(ctx context.Context, user auth.User, tenantID, id strin
 	return key, nil
 }
 
-// AuthenticateAPIKey validates a raw Bearer key and returns the tenant actor.
 func (s *Service) AuthenticateAPIKey(ctx context.Context, raw string) (auth.APIKeyActor, error) {
 	prefix, secret, err := parseKey(raw)
 	if err != nil {
@@ -201,7 +200,6 @@ func (s *Service) AuthenticateAPIKey(ctx context.Context, raw string) (auth.APIK
 	}, nil
 }
 
-// TakeAPIKeyLimit applies the in-memory fixed-window limit for a key.
 func (s *Service) TakeAPIKeyLimit(keyID string) (allowed bool, limit, remaining int, reset time.Duration) {
 	return s.limiter.take(keyID)
 }
@@ -231,7 +229,7 @@ func parseKey(raw string) (prefix, secret string, err error) {
 		return "", "", ErrInvalid
 	}
 	rest := strings.TrimPrefix(raw, keyScheme)
-	// The prefix is base32 lowercase (no underscore); the secret is base64url.
+
 	idx := strings.IndexByte(rest, '_')
 	if idx != prefixLen {
 		return "", "", ErrInvalid

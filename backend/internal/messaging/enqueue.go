@@ -10,7 +10,6 @@ import (
 	"notifwa/internal/platform/metrics"
 )
 
-// EnqueueInTx inserts outbound message + job inside an existing transaction.
 func (s *Service) EnqueueInTx(ctx context.Context, tx pgx.Tx, tenantID, country string, in SendInput) (Message, error) {
 	hasMedia := strings.TrimSpace(in.MediaPath) != ""
 	text := strings.TrimSpace(in.Text)
@@ -115,7 +114,6 @@ func hasMediaPath(path string) bool {
 	return strings.TrimSpace(path) != ""
 }
 
-// NormalizePhone exports E.164 normalization for other modules.
 func NormalizePhone(raw, country string) (string, error) {
 	return normalizePhone(raw, country)
 }

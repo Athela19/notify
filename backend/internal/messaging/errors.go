@@ -3,14 +3,14 @@ package messaging
 import "errors"
 
 var (
-	ErrNotFound            = errors.New("not found")
-	ErrEmailNotVerified    = errors.New("email not verified")
-	ErrDeviceNotConnected  = errors.New("device not connected")
-	ErrQueueLimit          = errors.New("queue limit exceeded")
-	ErrIdempotencyReuse    = errors.New("idempotency key reused")
-	ErrIdempotencyBusy     = errors.New("idempotency in progress")
-	ErrInvalidState        = errors.New("invalid state")
-	ErrMessageTooLong      = errors.New("message too long")
+	ErrNotFound           = errors.New("not found")
+	ErrEmailNotVerified   = errors.New("email not verified")
+	ErrDeviceNotConnected = errors.New("device not connected")
+	ErrQueueLimit         = errors.New("queue limit exceeded")
+	ErrIdempotencyReuse   = errors.New("idempotency key reused")
+	ErrIdempotencyBusy    = errors.New("idempotency in progress")
+	ErrInvalidState       = errors.New("invalid state")
+	ErrMessageTooLong     = errors.New("message too long")
 )
 
 type FieldError struct {

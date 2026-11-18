@@ -25,7 +25,6 @@ type Options struct {
 	Events         EventSink
 }
 
-// EventSink receives message and device lifecycle events.
 type EventSink interface {
 	messaging.EventSink
 	EmitBestEffort(ctx context.Context, tenantID, eventType string, data any)
@@ -107,7 +106,6 @@ func (e *Engine) Close() error {
 		delete(e.pairing, id)
 	}
 	e.pairMu.Unlock()
-	// Drop marks clients closing first so Disconnected events stay non-terminal.
 	e.clients.Close()
 	return e.store.Close()
 }
@@ -119,6 +117,7 @@ func (e *Engine) Run(ctx context.Context) error {
 		"pairing_timeout", e.opts.PairingTimeout.String(),
 		"smoke", len(e.opts.SmokeIDs),
 	)
+	e.healLoggedOutDevices(ctx)
 
 	tick := time.NewTicker(e.opts.PollEvery)
 	defer tick.Stop()

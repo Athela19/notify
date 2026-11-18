@@ -28,8 +28,6 @@ func Root() string {
 	return filepath.Join("data", "media")
 }
 
-// Abs resolves a stored path. Relative paths are resolved against MEDIA_DIR;
-// absolute paths are kept for messages created before paths became relative.
 func Abs(path string) string {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -85,9 +83,6 @@ func SaveUpload(tenantID string, fh *multipart.FileHeader) (rel, mimeType, name 
 	return filepath.ToSlash(filepath.Join(tenantID, filename)), mimeType, name, nil
 }
 
-// SaveReader stores r as filename inside the tenant directory. The filename is
-// sanitized and used as-is so the caller controls uniqueness. It returns the
-// relative path, stored filename, and bytes written.
 func SaveReader(tenantID, filename string, r io.Reader) (rel, name string, size int64, err error) {
 	if strings.TrimSpace(tenantID) == "" {
 		return "", "", 0, ErrInvalidPath
@@ -157,8 +152,6 @@ func Open(tenantID, path string) (*os.File, os.FileInfo, error) {
 	return f, info, nil
 }
 
-// Remove deletes a stored media file but only inside the tenant directory.
-// Missing files are treated as already removed.
 func Remove(tenantID, path string) error {
 	if tenantID == "" || strings.TrimSpace(path) == "" {
 		return ErrInvalidPath
@@ -220,7 +213,6 @@ func sanitizeName(name string) string {
 	return name
 }
 
-// FormatDisposition builds a safe Content-Disposition value.
 func FormatDisposition(inline bool, name string) string {
 	kind := "attachment"
 	if inline {

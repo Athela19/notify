@@ -45,11 +45,10 @@ func SessionFrom(ctx context.Context) (Session, bool) {
 	return s, ok
 }
 
-// Actor describes who performed a request: a dashboard user or an API key.
 type Actor struct {
 	User      User
 	Tenant    Tenant
-	Type      string // "user" | "api_key"
+	Type      string
 	SessionID string
 	KeyID     string
 	Scopes    []string

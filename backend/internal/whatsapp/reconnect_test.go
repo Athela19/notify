@@ -17,7 +17,7 @@ func TestReconnBackoffGrowsAndCaps(t *testing.T) {
 			t.Fatalf("fails=%d backoff=%s exceeds cap+jitter", fails, d)
 		}
 		if fails > 1 && fails <= 8 && d+time.Second < prev {
-			// jitter can make occasional dips; allow 1s slack
+
 			t.Fatalf("fails=%d backoff=%s shrank vs prev=%s", fails, d, prev)
 		}
 		prev = d

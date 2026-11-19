@@ -1,5 +1,6 @@
 import { KeyRound, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import ApiKeyActionsMenu from '../components/apikeys/ApiKeyActionsMenu.tsx'
 import CreateKeyDialog from '../components/apikeys/CreateKeyDialog.tsx'
 import ShowKeyDialog from '../components/apikeys/ShowKeyDialog.tsx'
 import ConfirmActionDialog from '../components/devices/ConfirmActionDialog.tsx'
@@ -26,31 +27,19 @@ const statusLabel: Record<ApiKeyStatus, string> = {
   revoked: 'Dicabut',
 }
 
-const scopeLabel: Record<string, string> = {
-  'messages:send': 'Kirim pesan',
-  'messages:read': 'Baca pesan',
-}
-
 const gridCols =
-  'grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.75fr)_5rem] gap-3'
+  'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.6fr)_3rem] gap-3'
 
 const skeletonColumns = [
-  'h-4 w-28',
   'h-4 w-32',
-  'h-5 w-20 rounded-full',
-  'h-4 w-24',
-  'h-4 w-24',
-  'h-4 w-24',
+  'h-4 w-28',
+  'h-4 w-28',
   'h-5 w-16 rounded-full',
-  'ml-auto h-8 w-14',
+  'ml-auto h-8 w-8',
 ]
 
 function statusTone(status: ApiKeyStatus): 'success' | 'neutral' {
   return status === 'active' ? 'success' : 'neutral'
-}
-
-function maskedKey(key: ApiKey): string {
-  return `sk_live_${key.key_prefix}…`
 }
 
 export default function ApiKeys() {
@@ -171,7 +160,7 @@ export default function ApiKeys() {
       action={
         <Button onClick={onAdd}>
           <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          Buat API key
+          Buat kunci API
         </Button>
       }
       className="h-full"
@@ -192,8 +181,7 @@ export default function ApiKeys() {
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
-        title="API Keys"
-        description="Akses programatik ke endpoint pesan dan perangkat."
+        title="Kunci API"
         toolbar={
           <SearchFilterBar
             search={
@@ -226,7 +214,7 @@ export default function ApiKeys() {
         actions={
           <Button onClick={onAdd} className="h-10 shrink-0 self-center">
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            Buat API key
+            Buat kunci API
           </Button>
         }
       />
@@ -236,13 +224,10 @@ export default function ApiKeys() {
         itemKey={(key) => key.id}
         columns={[
           { label: 'Nama' },
-          { label: 'Key' },
-          { label: 'Scope' },
           { label: 'Dibuat' },
-          { label: 'Terakhir dipakai' },
           { label: 'Kedaluwarsa' },
           { label: 'Status' },
-          { label: 'Aksi', className: 'text-right' },
+          { label: <span className="sr-only">Aksi</span>, className: 'text-right' },
         ]}
         gridCols={gridCols}
         skeletonColumns={skeletonColumns}
@@ -250,70 +235,34 @@ export default function ApiKeys() {
         busy={loading || apiKeys.isFetching}
         empty={showEmpty ? emptyContent : null}
         footer={pagination}
-        ariaLabel="Daftar API key"
+        ariaLabel="Daftar kunci API"
         renderRow={(key) => (
           <>
             <span className="truncate font-medium text-neutral-900" role="cell">
               {key.name}
             </span>
-            <span className="truncate font-mono text-[13px] text-neutral-600" role="cell">
-              {maskedKey(key)}
-            </span>
-            <span className="flex flex-wrap gap-1" role="cell">
-              {key.scopes.map((scope) => (
-                <Badge key={scope} tone="info">
-                  {scopeLabel[scope] ?? scope}
-                </Badge>
-              ))}
-            </span>
             <span className="truncate text-neutral-600" role="cell">
               {formatDateTime(key.created_at)}
             </span>
             <span className="truncate text-neutral-600" role="cell">
-              {formatDateTime(key.last_used_at)}
-            </span>
-            <span className="truncate text-neutral-600" role="cell">
-              {formatDateTime(key.expires_at)}
+              {key.expires_at ? formatDateTime(key.expires_at) : 'Tanpa batas'}
             </span>
             <span role="cell">
               <Badge tone={statusTone(key.status)}>{statusLabel[key.status]}</Badge>
             </span>
             <span className="flex justify-end" role="cell">
-              {key.status === 'active' ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-danger"
-                  onClick={() => {
-                    setRevokeTarget(key)
-                  }}
-                >
-                  Cabut
-                </Button>
-              ) : (
-                <span className="text-[13px] text-neutral-400">—</span>
-              )}
+              <ApiKeyActionsMenu apiKey={key} onRevoke={(target) => setRevokeTarget(target)} />
             </span>
           </>
         )}
         renderCard={(key) => (
           <>
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-semibold text-neutral-900">{key.name}</p>
-                <p className="mt-0.5 truncate font-mono text-[12px] text-neutral-500">
-                  {maskedKey(key)}
-                </p>
+              <p className="min-w-0 truncate font-semibold text-neutral-900">{key.name}</p>
+              <div className="flex shrink-0 items-center gap-2">
+                <Badge tone={statusTone(key.status)}>{statusLabel[key.status]}</Badge>
+                <ApiKeyActionsMenu apiKey={key} onRevoke={(target) => setRevokeTarget(target)} />
               </div>
-              <Badge tone={statusTone(key.status)}>{statusLabel[key.status]}</Badge>
-            </div>
-
-            <div className="flex flex-wrap gap-1">
-              {key.scopes.map((scope) => (
-                <Badge key={scope} tone="info">
-                  {scopeLabel[scope] ?? scope}
-                </Badge>
-              ))}
             </div>
 
             <dl className="grid grid-cols-2 gap-2 text-[13px] text-neutral-500">
@@ -322,27 +271,12 @@ export default function ApiKeys() {
                 <dd className="text-neutral-700">{formatDateTime(key.created_at)}</dd>
               </div>
               <div>
-                <dt>Terakhir dipakai</dt>
-                <dd className="text-neutral-700">{formatDateTime(key.last_used_at)}</dd>
-              </div>
-              <div>
                 <dt>Kedaluwarsa</dt>
-                <dd className="text-neutral-700">{formatDateTime(key.expires_at)}</dd>
+                <dd className="text-neutral-700">
+                  {key.expires_at ? formatDateTime(key.expires_at) : 'Tanpa batas'}
+                </dd>
               </div>
             </dl>
-
-            {key.status === 'active' && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-full text-danger"
-                onClick={() => {
-                  setRevokeTarget(key)
-                }}
-              >
-                Cabut key
-              </Button>
-            )}
           </>
         )}
       />

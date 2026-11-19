@@ -36,24 +36,23 @@ export default function ShowKeyDialog({ result, onClose }: Props) {
   return (
     <Dialog
       open
-      title="API key dibuat"
-      description={`Key “${result.api_key.name}” siap dipakai.`}
+      title="Kunci API dibuat"
       onClose={onClose}
       className="max-w-lg"
     >
       <div className="space-y-4">
-        <Alert tone="warning" title="Key tidak dapat ditampilkan lagi">
-          Salin dan simpan secret ini sekarang. Setelah dialog ditutup, secret tidak bisa
-          ditampilkan kembali.
-        </Alert>
-
         <Input
-          label="API key"
+          label="Kunci API"
           value={result.key}
           readOnly
           className="font-mono text-[13px]"
           onFocus={(event) => event.currentTarget.select()}
         />
+
+        <Alert tone="warning" title="Kunci tidak dapat ditampilkan lagi">
+          Salin dan simpan kunci ini sekarang. Setelah dialog ditutup, kunci ini tidak bisa
+          ditampilkan lagi.
+        </Alert>
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={copy}>

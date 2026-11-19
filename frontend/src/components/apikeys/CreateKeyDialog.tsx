@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Alert from '../ui/Alert.tsx'
 import Button from '../ui/Button.tsx'
@@ -35,7 +36,7 @@ export default function CreateKeyDialog({
   function submit() {
     const value = name.trim()
     if (value.length === 0 || value.length > 64) {
-      setLocalError('Nama key harus 1–64 karakter.')
+      setLocalError('Nama kunci harus 1–64 karakter.')
       return
     }
     let expiry: string | null = null
@@ -54,35 +55,41 @@ export default function CreateKeyDialog({
   return (
     <Dialog
       open={open}
-      title="Buat API key"
-      description="Key ini memberi akses programatik ke endpoint yang diizinkan."
+      title="Buat kunci API"
       onClose={onClose}
     >
       <div className="space-y-4">
         {(localError || error) && <Alert tone="error">{localError ?? error}</Alert>}
 
         <Input
-          label="Nama key"
+          label="Nama kunci"
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Contoh: Integrasi Kasir"
+          placeholder="Masukkan nama"
           maxLength={64}
           autoFocus
         />
         <Input
-          label="Kedaluwarsa (opsional)"
+          label="Kedaluwarsa"
           type="datetime-local"
           value={expiresAt}
           onChange={(event) => setExpiresAt(event.target.value)}
-          hint="Kosongkan bila key tidak perlu kedaluwarsa."
         />
+
+        <p className="flex items-start gap-2 text-xs leading-relaxed text-neutral-500">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>
+            Kunci ini memberi akses programatik ke endpoint yang diizinkan. Kosongkan bila kunci
+            tidak perlu kedaluwarsa.
+          </span>
+        </p>
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={loading}>
             Batal
           </Button>
           <Button onClick={submit} loading={loading}>
-            Buat key
+            Buat kunci
           </Button>
         </div>
       </div>

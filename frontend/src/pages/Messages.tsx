@@ -16,6 +16,7 @@ import FileInput from '../components/ui/FileInput.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import IconButton from '../components/ui/IconButton.tsx'
 import Input from '../components/ui/Input.tsx'
+import ListErrorState from '../components/ui/ListErrorState.tsx'
 import ListRowButton from '../components/ui/ListRowButton.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import Pressable from '../components/ui/Pressable.tsx'
@@ -323,12 +324,11 @@ export default function Messages() {
               />
             )}
             {!convs.isPlaceholderData && convsIsError && (
-              <div className="flex flex-col items-center gap-2 p-6 text-center">
-                <p className="text-[13px] text-neutral-500">Gagal memuat percakapan.</p>
-                <Button variant="ghost" size="sm" onClick={() => void convs.refetch()}>
-                  Coba lagi
-                </Button>
-              </div>
+              <ListErrorState
+                message="Percakapan gagal dimuat. Periksa koneksi Anda, lalu coba lagi."
+                onRetry={() => void convs.refetch()}
+                className="p-8"
+              />
             )}
             {!convs.isPlaceholderData && conversations.map((c) => {
               const label = contactLabel(c)

@@ -18,7 +18,7 @@ import {
 } from '../../lib/messageStatus.ts'
 import type { Message } from '../../types/message.ts'
 import { messageMediaUrl } from '../../services/messages.ts'
-import Badge from '../ui/Badge.tsx'
+import StatusBadge from '../ui/StatusBadge.tsx'
 import DetailRow from '../ui/DetailRow.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import IconButton from '../ui/IconButton.tsx'
@@ -127,7 +127,9 @@ export default function MessageDetailDialog({ messageId, onClose }: { messageId:
           <DetailRow label="Sumber">{message.source || 'platform'}</DetailRow>
           <hr className="border-neutral-200" />
           <DetailRow label="Status">
-            <Badge tone={statusTone(message.status)}>{statusLabel(message.status)}</Badge>
+            <StatusBadge tone={statusTone(message.status)}>
+              {statusLabel(message.status)}
+            </StatusBadge>
           </DetailRow>
           <hr className="border-neutral-200" />
           <div className="space-y-2">

@@ -1,6 +1,5 @@
 import type { Message } from '../types/message.ts'
-
-type BadgeTone = 'success' | 'warning' | 'error' | 'info' | 'neutral'
+import type { StatusTone } from './status.ts'
 
 const statusLabels: Record<string, string> = {
   queued: 'Antre',
@@ -28,7 +27,7 @@ export function statusLabel(status: string): string {
   return statusLabels[status] ?? status
 }
 
-export function statusTone(status: string): BadgeTone {
+export function statusTone(status: string): StatusTone {
   switch (status) {
     case 'sent':
     case 'delivered':

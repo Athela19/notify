@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import Layout from './components/Layout.tsx'
+import Layout from './components/layout/Layout.tsx'
 import RequireAuth from './components/RequireAuth.tsx'
 import ForgotPassword from './pages/auth/ForgotPassword.tsx'
 import Login from './pages/auth/Login.tsx'

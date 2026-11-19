@@ -1,21 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Monitor } from 'lucide-react'
+import { LogOut, Monitor } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Badge from '../ui/Badge.tsx'
 import Button from '../ui/Button.tsx'
-import DataList, { DataListHeader, DataListRow } from '../ui/DataList.tsx'
 import Dialog from '../ui/Dialog.tsx'
-import EmptyState from '../ui/EmptyState.tsx'
+import ListEmptyState from '../ui/ListEmptyState.tsx'
+import ListErrorState from '../ui/ListErrorState.tsx'
+import ResponsiveDataList from '../ui/ResponsiveDataList.tsx'
+import RowActionsMenu from '../ui/RowActionsMenu.tsx'
 import SectionHeader from '../ui/SectionHeader.tsx'
-import Skeleton from '../ui/Skeleton.tsx'
 import { useToast } from '../ui/Toast.tsx'
 import { authKeys, useFormatDateTime } from '../../hooks/useMe.ts'
 import { errorMessage } from '../../lib/errors.ts'
 import { authApi } from '../../services/auth.ts'
 import type { SessionInfo } from '../../types/auth.ts'
 
-const gridCols = 'grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto] gap-3'
+const gridCols = 'grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_3rem] gap-3'
+
+const skeletonColumns = ['h-4 w-40', 'h-4 w-32', 'ml-auto h-8 w-8']
 
 export default function SessionsCard() {
   const formatDateTime = useFormatDateTime()
@@ -61,51 +64,42 @@ export default function SessionsCard() {
 
   return (
     <>
-      <DataList
-        ariaLabel="Daftar sesi aktif"
-        busy={sessions.isLoading}
-        header={
-          <div>
-            <div className="p-5 pb-4">
-              <SectionHeader
-                title="Sesi aktif"
-                description="Perangkat yang saat ini masih masuk ke akun Anda."
+      <div className="space-y-4">
+        <SectionHeader
+          title="Sesi aktif"
+          description="Perangkat yang saat ini masih masuk ke akun Anda."
+        />
+        <ResponsiveDataList
+          items={rows}
+          itemKey={(session) => session.id}
+          columns={[
+            { label: 'Perangkat' },
+            { label: 'Terakhir dipakai' },
+            { label: <span className="sr-only">Aksi</span>, className: 'text-right' },
+          ]}
+          gridCols={gridCols}
+          skeletonColumns={skeletonColumns}
+          loading={sessions.isLoading}
+          busy={sessions.isLoading}
+          empty={
+            sessions.isSuccess && rows.length === 0 ? (
+              <ListEmptyState
+                icon={Monitor}
+                entity="sesi aktif"
+                hasFilter={false}
+                onReset={() => {}}
+                description="Sesi akan muncul di sini setelah Anda masuk dari perangkat lain."
               />
-            </div>
-            <DataListHeader
-              gridCols={gridCols}
-              columns={[
-                { label: 'Perangkat' },
-                { label: 'Terakhir dipakai' },
-                { label: 'Aksi', className: 'text-right' },
-              ]}
-            />
-          </div>
-        }
-      >
-        {sessions.isLoading ? (
-          <div className="space-y-3 p-5">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ) : sessions.isError ? (
-          <div className="flex flex-col items-center gap-3 p-8 text-center">
-            <p className="text-sm leading-6 text-neutral-600">
-              Sesi gagal dimuat. Periksa koneksi Anda, lalu coba lagi.
-            </p>
-            <Button size="sm" variant="outline" onClick={() => sessions.refetch()}>
-              Coba lagi
-            </Button>
-          </div>
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={Monitor}
-            title="Tidak ada sesi aktif"
-            description="Sesi akan muncul di sini setelah Anda masuk dari perangkat lain."
-          />
-        ) : (
-          rows.map((session) => (
-            <DataListRow key={session.id} gridCols={gridCols} className="py-2">
+            ) : null
+          }
+          error={
+            sessions.isError ? (
+              <ListErrorState onRetry={() => void sessions.refetch()} />
+            ) : undefined
+          }
+          ariaLabel="Daftar sesi aktif"
+          renderRow={(session) => (
+            <>
               <div className="min-w-0" role="cell">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-medium text-neutral-900">
@@ -123,15 +117,57 @@ export default function SessionsCard() {
                   Masuk {formatDateTime(session.created_at)}
                 </p>
               </div>
-              <div className="flex justify-end" role="cell">
-                <Button size="sm" variant="outline" onClick={() => setPending(session)}>
-                  Cabut
-                </Button>
+              <span className="flex justify-end" role="cell">
+                <RowActionsMenu
+                  label={`Aksi untuk sesi ${deviceLabel(session.user_agent)}`}
+                  items={[
+                    {
+                      label: 'Cabut sesi',
+                      icon: LogOut,
+                      danger: true,
+                      onSelect: () => setPending(session),
+                    },
+                  ]}
+                />
+              </span>
+            </>
+          )}
+          renderCard={(session) => (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate font-semibold text-neutral-900">
+                      {deviceLabel(session.user_agent)}
+                    </p>
+                    {session.current && <Badge tone="success">Sesi ini</Badge>}
+                  </div>
+                  <p className="mt-0.5 text-[13px] text-neutral-500">
+                    {session.ip || 'IP tidak tersedia'}
+                  </p>
+                </div>
+                <RowActionsMenu
+                  label={`Aksi untuk sesi ${deviceLabel(session.user_agent)}`}
+                  items={[
+                    {
+                      label: 'Cabut sesi',
+                      icon: LogOut,
+                      danger: true,
+                      onSelect: () => setPending(session),
+                    },
+                  ]}
+                />
               </div>
-            </DataListRow>
-          ))
-        )}
-      </DataList>
+              <div className="text-[13px] text-neutral-600">
+                <p>Terakhir dipakai {formatDateTime(session.last_used_at)}</p>
+                <p className="text-[12px] text-neutral-400">
+                  Masuk {formatDateTime(session.created_at)}
+                </p>
+              </div>
+            </>
+          )}
+        />
+      </div>
 
       <Dialog
         open={pending !== null}

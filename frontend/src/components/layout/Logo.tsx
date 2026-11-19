@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
-import { cn } from '../lib/cn.ts'
-import { APP_NAME } from '../lib/env.ts'
+import { cn } from '../../lib/cn.ts'
+import { APP_NAME } from '../../lib/env.ts'
 
 type Props = {
   to?: string

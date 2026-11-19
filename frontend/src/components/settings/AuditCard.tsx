@@ -7,6 +7,9 @@ import DataTable from '../ui/DataTable.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import EmptyState from '../ui/EmptyState.tsx'
 import Input from '../ui/Input.tsx'
+import ListErrorState from '../ui/ListErrorState.tsx'
+import ListToolbar from '../ui/ListToolbar.tsx'
+import RowActionsMenu from '../ui/RowActionsMenu.tsx'
 import SectionHeader from '../ui/SectionHeader.tsx'
 import Select from '../ui/Select.tsx'
 import { useToast } from '../ui/Toast.tsx'
@@ -111,7 +114,7 @@ export default function AuditCard() {
         className="mb-0"
       />
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <ListToolbar variant="grid">
         <Select
           label="Aksi"
           value={action}
@@ -130,7 +133,7 @@ export default function AuditCard() {
           onValueChange={(value) => setActorType(value as '' | AuditActorType)}
           options={actorOptions}
         />
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:col-span-2">
           <Input
             label="Dari"
             type="datetime-local"
@@ -144,35 +147,29 @@ export default function AuditCard() {
             onChange={(event) => setTo(event.target.value)}
           />
         </div>
-      </div>
-
-      {hasFilter && (
-        <div className="flex justify-end">
-          <Button size="sm" variant="outline" onClick={reset}>
-            Reset filter
-          </Button>
-        </div>
-      )}
+        {hasFilter && (
+          <div className="flex items-end justify-end sm:col-span-2">
+            <Button size="sm" variant="outline" onClick={reset}>
+              Reset filter
+            </Button>
+          </div>
+        )}
+      </ListToolbar>
 
       {query.isError ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-neutral-200 p-8 text-center">
-          <p className="text-sm leading-6 text-neutral-600">
-            Audit log gagal dimuat. Periksa koneksi Anda, lalu coba lagi.
-          </p>
-          <Button size="sm" variant="outline" onClick={() => query.refetch()}>
-            Coba lagi
-          </Button>
-        </div>
+        <ListErrorState
+          message={errorMessage(query.error)}
+          onRetry={() => void query.refetch()}
+          className="rounded-lg border border-neutral-200 p-8"
+        />
       ) : (
         <div className="overflow-hidden rounded-lg border border-neutral-200">
           <DataTable
-          rows={rows}
-          rowKey={(row) => row.id}
-          onRowClick={(row) => setSelected(row)}
-          empty={
-            query.isLoading ? (
-              'Memuat audit log…'
-            ) : (
+            rows={rows}
+            rowKey={(row) => row.id}
+            onRowClick={(row) => setSelected(row)}
+            loading={query.isLoading}
+            empty={
               <EmptyState
                 icon={ScrollText}
                 title={hasFilter ? 'Tidak ada log yang cocok' : 'Belum ada audit log'}
@@ -182,68 +179,79 @@ export default function AuditCard() {
                     : 'Aktivitas penting akan muncul di sini setelah ada aksi tulis.'
                 }
               />
-            )
-          }
-          columns={[
-            {
-              key: 'time',
-              header: 'Waktu',
-              cell: (row) => (
-                <span className="whitespace-nowrap text-[13px] text-neutral-600">
-                  {formatDateTime(row.created_at)}
-                </span>
-              ),
-            },
-            {
-              key: 'action',
-              header: 'Aksi',
-              cell: (row) => (
-                <div className="min-w-0 space-y-0.5">
-                  <p className="font-medium text-neutral-900">{auditActionLabel(row.action)}</p>
-                  <p className="font-mono text-[11px] text-neutral-500">{row.action}</p>
-                </div>
-              ),
-            },
-            {
-              key: 'actor',
-              header: 'Aktor',
-              cell: (row) => (
-                <div className="space-y-1">
-                  <Badge tone={actorTone(row.actor_type)}>
-                    {auditActorLabels[row.actor_type] ?? row.actor_type}
-                  </Badge>
-                  {row.actor_id && (
-                    <p className="font-mono text-[11px] text-neutral-500" title={row.actor_id}>
-                      {shortID(row.actor_id)}
+            }
+            columns={[
+              {
+                key: 'time',
+                header: 'Waktu',
+                cell: (row) => (
+                  <span className="whitespace-nowrap text-[13px] text-neutral-600">
+                    {formatDateTime(row.created_at)}
+                  </span>
+                ),
+              },
+              {
+                key: 'action',
+                header: 'Aksi',
+                cell: (row) => (
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-medium text-neutral-900">{auditActionLabel(row.action)}</p>
+                    <p className="font-mono text-[11px] text-neutral-500">{row.action}</p>
+                  </div>
+                ),
+              },
+              {
+                key: 'actor',
+                header: 'Aktor',
+                cell: (row) => (
+                  <div className="space-y-1">
+                    <Badge tone={actorTone(row.actor_type)}>
+                      {auditActorLabels[row.actor_type] ?? row.actor_type}
+                    </Badge>
+                    {row.actor_id && (
+                      <p className="font-mono text-[11px] text-neutral-500" title={row.actor_id}>
+                        {shortID(row.actor_id)}
+                      </p>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'resource',
+                header: 'Resource',
+                cell: (row) => (
+                  <div className="space-y-0.5">
+                    <p className="text-[13px] text-neutral-700">
+                      {auditResourceLabel(row.resource_type)}
                     </p>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: 'resource',
-              header: 'Resource',
-              cell: (row) => (
-                <div className="space-y-0.5">
-                  <p className="text-[13px] text-neutral-700">
-                    {auditResourceLabel(row.resource_type)}
-                  </p>
-                  {row.resource_id && (
-                    <p className="font-mono text-[11px] text-neutral-500" title={row.resource_id}>
-                      {shortID(row.resource_id)}
-                    </p>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: 'ip',
-              header: 'IP',
-              cell: (row) => (
-                <span className="font-mono text-[11px] text-neutral-500">{row.ip || '—'}</span>
-              ),
-            },
-          ]}
+                    {row.resource_id && (
+                      <p className="font-mono text-[11px] text-neutral-500" title={row.resource_id}>
+                        {shortID(row.resource_id)}
+                      </p>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'ip',
+                header: 'IP',
+                cell: (row) => (
+                  <span className="font-mono text-[11px] text-neutral-500">{row.ip || '—'}</span>
+                ),
+              },
+              {
+                key: 'actions',
+                header: <span className="sr-only">Aksi</span>,
+                headerClassName: 'text-right',
+                className: 'text-right',
+                cell: (row) => (
+                  <RowActionsMenu
+                    label={`Aksi untuk audit ${auditActionLabel(row.action)}`}
+                    items={[{ label: 'Lihat detail', onSelect: () => setSelected(row) }]}
+                  />
+                ),
+              },
+            ]}
           />
         </div>
       )}

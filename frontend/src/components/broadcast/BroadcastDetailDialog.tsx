@@ -7,16 +7,8 @@ import Button from '../ui/Button.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import DetailRow from '../ui/DetailRow.tsx'
 import { useFormatDateTime } from '../../hooks/useMe.ts'
-import type { Broadcast, BroadcastStatus } from '../../types/broadcast.ts'
-
-const statusLabel: Record<BroadcastStatus, string> = {
-  draft: 'Draft',
-  queued: 'Antrian',
-  running: 'Berjalan',
-  completed: 'Selesai',
-  cancelled: 'Dibatalkan',
-  failed: 'Gagal',
-}
+import { broadcastStatusLabels, broadcastStatusTone } from '../../lib/broadcastStatus.ts'
+import type { Broadcast } from '../../types/broadcast.ts'
 
 function attachmentName(content: Broadcast['content']): string | undefined {
   const name = content?.media_name?.trim()
@@ -49,22 +41,6 @@ function attachmentLabel(mime?: string, name?: string): string {
   return mime || 'File'
 }
 
-function tone(status: BroadcastStatus): 'neutral' | 'success' | 'warning' | 'error' | 'info' {
-  switch (status) {
-    case 'completed':
-      return 'success'
-    case 'failed':
-      return 'error'
-    case 'cancelled':
-      return 'warning'
-    case 'queued':
-    case 'running':
-      return 'info'
-    default:
-      return 'neutral'
-  }
-}
-
 type Props = {
   open: boolean
   broadcast: Broadcast | null
@@ -94,7 +70,9 @@ export default function BroadcastDetailDialog({
 
   const rows: ReactNode[] = [
     <DetailRow key="status" label="Status">
-      <Badge tone={tone(broadcast.status)}>{statusLabel[broadcast.status]}</Badge>
+      <Badge tone={broadcastStatusTone(broadcast.status)}>
+        {broadcastStatusLabels[broadcast.status]}
+      </Badge>
     </DetailRow>,
     <DetailRow key="perangkat" label="Perangkat">
       {broadcast.device_name ?? broadcast.device_id}

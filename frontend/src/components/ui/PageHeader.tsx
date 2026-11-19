@@ -2,13 +2,15 @@ import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn.ts'
 import Card from './Card.tsx'
 import PageTitle from './PageTitle.tsx'
+import SearchFilterBar from './SearchFilterBar.tsx'
 
 type Props = {
   title: string
   description?: string
+  search?: ReactNode
+  filters?: ReactNode
   toolbar?: ReactNode
   actions?: ReactNode
-  filters?: ReactNode
   className?: string
   titleClassName?: string
 }
@@ -16,12 +18,15 @@ type Props = {
 export default function PageHeader({
   title,
   description,
+  search,
+  filters,
   toolbar,
   actions,
-  filters,
   className,
   titleClassName,
 }: Props) {
+  const hasToolbar = Boolean(toolbar || search || filters)
+
   return (
     <>
       <header
@@ -38,11 +43,11 @@ export default function PageHeader({
         />
         {actions && <div className="flex shrink-0 items-center justify-end">{actions}</div>}
       </header>
-      {(toolbar || filters) && (
+      {hasToolbar && (
         <Card className="shrink-0">
           <div className="flex flex-col gap-3">
             {toolbar}
-            {filters}
+            {(search || filters) && <SearchFilterBar search={search} filters={filters} />}
           </div>
         </Card>
       )}

@@ -5,27 +5,28 @@ import CreateKeyDialog from '../components/apikeys/CreateKeyDialog.tsx'
 import ShowKeyDialog from '../components/apikeys/ShowKeyDialog.tsx'
 import ConfirmActionDialog from '../components/devices/ConfirmActionDialog.tsx'
 import VerifyEmailAlert from '../components/devices/VerifyEmailAlert.tsx'
-import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
-import EmptyState from '../components/ui/EmptyState.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
+import ListEmptyState from '../components/ui/ListEmptyState.tsx'
+import ListErrorState from '../components/ui/ListErrorState.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import Pagination from '../components/ui/Pagination.tsx'
 import ResponsiveDataList from '../components/ui/ResponsiveDataList.tsx'
-import SearchFilterBar from '../components/ui/SearchFilterBar.tsx'
 import SearchInput from '../components/ui/SearchInput.tsx'
+import StatusBadge from '../components/ui/StatusBadge.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '../hooks/useApiKeys.ts'
+import { useListState, useMobileRows } from '../hooks/useListState.ts'
 import { useFormatDateTime, useMe } from '../hooks/useMe.ts'
+import {
+  apiKeyStatusLabels,
+  apiKeyStatusOptions,
+  apiKeyStatusTone,
+} from '../lib/apikeyStatus.ts'
 import { errorMessage, fieldErrors } from '../lib/errors.ts'
 import type { ApiKey, ApiKeyCreateResult, ApiKeyStatus, CreateApiKeyInput } from '../types/apikey.ts'
 
 const PER_PAGE = 10
-
-const statusLabel: Record<ApiKeyStatus, string> = {
-  active: 'Aktif',
-  revoked: 'Dicabut',
-}
 
 const gridCols =
   'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.6fr)_3rem] gap-3'
@@ -38,10 +39,6 @@ const skeletonColumns = [
   'ml-auto h-8 w-8',
 ]
 
-function statusTone(status: ApiKeyStatus): 'success' | 'neutral' {
-  return status === 'active' ? 'success' : 'neutral'
-}
-
 export default function ApiKeys() {
   const { data: session } = useMe()
   const formatDateTime = useFormatDateTime()
@@ -52,30 +49,19 @@ export default function ApiKeys() {
   const [created, setCreated] = useState<ApiKeyCreateResult | null>(null)
   const [verifyOpen, setVerifyOpen] = useState(false)
   const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null)
-
-  const [queryInput, setQueryInput] = useState('')
-  const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'' | ApiKeyStatus>('')
-  const [page, setPage] = useState(1)
+  const list = useListState({ initialFilters: { status: '' } })
 
   const create = useCreateApiKey()
   const revoke = useRevokeApiKey()
 
   const verified = Boolean(session?.user.email_verified_at)
-  const hasActiveFilter = query.length > 0 || statusFilter !== ''
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setQuery(queryInput.trim())
-      setPage(1)
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [queryInput])
+  const statusFilter = list.filters.status as '' | ApiKeyStatus
+  const hasActiveFilter = list.query.length > 0 || statusFilter !== ''
 
   const apiKeys = useApiKeys({
-    q: query || undefined,
+    q: list.query || undefined,
     status: statusFilter || undefined,
-    page,
+    page: list.page,
     per_page: PER_PAGE,
   })
 
@@ -83,6 +69,12 @@ export default function ApiKeys() {
   const meta = apiKeys.data?.meta
   const loading = apiKeys.isLoading
   const showEmpty = apiKeys.isSuccess && rows.length === 0
+  const mobile = useMobileRows({
+    items: rows,
+    page: list.page,
+    meta,
+    itemKey: (key) => key.id,
+  })
 
   useEffect(() => {
     if (apiKeys.isError) {
@@ -144,29 +136,12 @@ export default function ApiKeys() {
     })
   }
 
-  function clearFilters() {
-    setQueryInput('')
-    setQuery('')
-    setStatusFilter('')
-    setPage(1)
-  }
-
-  const emptyContent = hasActiveFilter ? (
-    <EmptyState
+  const emptyContent = showEmpty ? (
+    <ListEmptyState
       icon={KeyRound}
-      title="Tidak ada API key yang cocok"
-      description="Ubah kata kunci atau status, lalu coba lagi."
-      action={
-        <Button size="sm" variant="outline" onClick={clearFilters}>
-          Reset filter
-        </Button>
-      }
-      className="h-full"
-    />
-  ) : (
-    <EmptyState
-      icon={KeyRound}
-      title="Belum ada API key"
+      entity="API key"
+      hasFilter={hasActiveFilter}
+      onReset={list.clearFilters}
       description="Buat key untuk integrasi server-to-server. Secret hanya ditampilkan sekali saat dibuat."
       action={
         <Button onClick={onAdd}>
@@ -174,52 +149,35 @@ export default function ApiKeys() {
           Buat kunci API
         </Button>
       }
-      className="h-full"
     />
-  )
-
-  const pagination = (
-    <Pagination
-      meta={meta}
-      page={page}
-      loading={loading || apiKeys.isFetching}
-      onChange={setPage}
-      label="API key"
-      className="shrink-0"
-    />
-  )
+  ) : null
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Kunci API"
-        toolbar={
-          <SearchFilterBar
-            search={
-              <SearchInput
-                label="Cari API key"
-                value={queryInput}
-                onChange={(event) => setQueryInput(event.target.value)}
-                placeholder="Cari nama atau prefix…"
-                maxLength={100}
-              />
-            }
-            filters={
-              <FilterSelect
-                label="Filter status"
-                className="w-full sm:w-44"
-                value={statusFilter}
-                onValueChange={(next) => {
-                  setStatusFilter(next as '' | ApiKeyStatus)
-                  setPage(1)
-                }}
-                options={[
-                  { value: '', label: 'Semua status' },
-                  { value: 'active', label: statusLabel.active },
-                  { value: 'revoked', label: statusLabel.revoked },
-                ]}
-              />
-            }
+        search={
+          <SearchInput
+            label="Cari API key"
+            value={list.queryInput}
+            onChange={(event) => list.setQueryInput(event.target.value)}
+            placeholder="Cari nama atau prefix…"
+            maxLength={100}
+          />
+        }
+        filters={
+          <FilterSelect
+            label="Filter status"
+            className="w-full sm:w-44"
+            value={statusFilter}
+            onValueChange={(next) => list.setFilter('status', next)}
+            options={[
+              { value: '', label: 'Semua status' },
+              ...apiKeyStatusOptions.map((option) => ({
+                value: option,
+                label: apiKeyStatusLabels[option],
+              })),
+            ]}
           />
         }
         actions={
@@ -244,8 +202,28 @@ export default function ApiKeys() {
         skeletonColumns={skeletonColumns}
         loading={loading}
         busy={loading || apiKeys.isFetching}
-        empty={showEmpty ? emptyContent : null}
-        footer={pagination}
+        empty={emptyContent}
+        error={
+          apiKeys.isError ? (
+            <ListErrorState onRetry={() => void apiKeys.refetch()} />
+          ) : undefined
+        }
+        footer={
+          <Pagination
+            meta={meta}
+            page={list.page}
+            loading={loading || apiKeys.isFetching}
+            onChange={list.setPage}
+            label="API key"
+            className="shrink-0"
+          />
+        }
+        mobile={{
+          items: mobile.items,
+          hasMore: mobile.hasMore,
+          loadingMore: apiKeys.isFetching,
+          onLoadMore: () => list.setPage((page) => page + 1),
+        }}
         ariaLabel="Daftar kunci API"
         renderRow={(key) => (
           <>
@@ -259,7 +237,9 @@ export default function ApiKeys() {
               {key.expires_at ? formatDateTime(key.expires_at) : 'Tanpa batas'}
             </span>
             <span role="cell">
-              <Badge tone={statusTone(key.status)}>{statusLabel[key.status]}</Badge>
+              <StatusBadge tone={apiKeyStatusTone(key.status)}>
+                {apiKeyStatusLabels[key.status]}
+              </StatusBadge>
             </span>
             <span className="flex justify-end" role="cell">
               <ApiKeyActionsMenu apiKey={key} onRevoke={(target) => setRevokeTarget(target)} />
@@ -271,7 +251,9 @@ export default function ApiKeys() {
             <div className="flex items-start justify-between gap-3">
               <p className="min-w-0 truncate font-semibold text-neutral-900">{key.name}</p>
               <div className="flex shrink-0 items-center gap-2">
-                <Badge tone={statusTone(key.status)}>{statusLabel[key.status]}</Badge>
+                <StatusBadge tone={apiKeyStatusTone(key.status)}>
+                  {apiKeyStatusLabels[key.status]}
+                </StatusBadge>
                 <ApiKeyActionsMenu apiKey={key} onRevoke={(target) => setRevokeTarget(target)} />
               </div>
             </div>

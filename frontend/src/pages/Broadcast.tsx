@@ -1,18 +1,17 @@
 import { Megaphone, Plus } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import BroadcastActionsMenu from '../components/broadcast/BroadcastActionsMenu.tsx'
 import BroadcastDetailDialog from '../components/broadcast/BroadcastDetailDialog.tsx'
 import CreateBroadcastDialog from '../components/broadcast/CreateBroadcastDialog.tsx'
-import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
-import DataListSkeleton from '../components/ui/DataListSkeleton.tsx'
-import EmptyState from '../components/ui/EmptyState.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
+import ListEmptyState from '../components/ui/ListEmptyState.tsx'
+import ListErrorState from '../components/ui/ListErrorState.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import Pagination from '../components/ui/Pagination.tsx'
 import ResponsiveDataList from '../components/ui/ResponsiveDataList.tsx'
-import SearchFilterBar from '../components/ui/SearchFilterBar.tsx'
 import SearchInput from '../components/ui/SearchInput.tsx'
+import StatusBadge from '../components/ui/StatusBadge.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
 import {
   useBroadcast,
@@ -21,12 +20,18 @@ import {
   useCreateBroadcast,
 } from '../hooks/useBroadcasts.ts'
 import { useDevices } from '../hooks/useDevices.ts'
+import { useListState, useMobileRows } from '../hooks/useListState.ts'
 import { useFormatDateTime } from '../hooks/useMe.ts'
+import {
+  broadcastStatusLabels,
+  broadcastStatusOptions,
+  broadcastStatusTone,
+} from '../lib/broadcastStatus.ts'
 import { errorMessage } from '../lib/errors.ts'
 import type { Broadcast, BroadcastStatus } from '../types/broadcast.ts'
 
 const gridCols =
-  'grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,3.5rem)] gap-3'
+  'grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,0.95fr)_minmax(0,0.95fr)_3rem] gap-3'
 
 const skeletonColumns = [
   'h-4 w-32',
@@ -35,62 +40,28 @@ const skeletonColumns = [
   'h-5 w-20 rounded-full',
   'h-4 w-24',
   'h-4 w-24',
+  'ml-auto h-8 w-8',
 ]
-
-const statusLabel: Record<BroadcastStatus, string> = {
-  draft: 'Draft',
-  queued: 'Antrian',
-  running: 'Berjalan',
-  completed: 'Selesai',
-  cancelled: 'Dibatalkan',
-  failed: 'Gagal',
-}
-
-const statusOptions: BroadcastStatus[] = [
-  'queued',
-  'running',
-  'completed',
-  'cancelled',
-  'failed',
-  'draft',
-]
-
-function tone(status: BroadcastStatus): 'neutral' | 'success' | 'warning' | 'error' | 'info' {
-  switch (status) {
-    case 'completed':
-      return 'success'
-    case 'failed':
-      return 'error'
-    case 'cancelled':
-      return 'warning'
-    case 'queued':
-    case 'running':
-      return 'info'
-    default:
-      return 'neutral'
-  }
-}
 
 const PER_PAGE = 10
 
 export default function BroadcastPage() {
   const formatDateTime = useFormatDateTime()
   const toast = useToast()
-  const [deviceId, setDeviceId] = useState('')
-  const [status, setStatus] = useState<'' | BroadcastStatus>('')
-  const [queryInput, setQueryInput] = useState('')
-  const [query, setQuery] = useState('')
-  const [page, setPage] = useState(1)
+  const list = useListState({ initialFilters: { device_id: '', status: '' } })
   const [openCreate, setOpenCreate] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const statusFilter = list.filters.status as '' | BroadcastStatus
+  const hasActiveFilter =
+    list.query.length > 0 || list.filters.device_id !== '' || statusFilter !== ''
 
   const devices = useDevices({ per_page: 50, page: 1 })
-  const list = useBroadcasts(
+  const broadcasts = useBroadcasts(
     {
-      device_id: deviceId || undefined,
-      status: status || undefined,
-      q: query || undefined,
-      page,
+      device_id: list.filters.device_id || undefined,
+      status: statusFilter || undefined,
+      q: list.query || undefined,
+      page: list.page,
       per_page: PER_PAGE,
     },
     { refetchInterval: openCreate ? false : undefined },
@@ -99,29 +70,27 @@ export default function BroadcastPage() {
   const create = useCreateBroadcast()
   const cancel = useCancelBroadcast()
 
+  const deviceOptions = devices.data?.devices ?? []
+  const rows = broadcasts.data?.data.broadcasts ?? []
+  const meta = broadcasts.data?.meta
+  const loading = broadcasts.isLoading
+  const showEmpty = broadcasts.isSuccess && rows.length === 0
+  const mobile = useMobileRows({
+    items: rows,
+    page: list.page,
+    meta,
+    itemKey: (broadcast) => broadcast.id,
+  })
+
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setQuery(queryInput.trim())
-      setPage(1)
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [queryInput])
-
-  const deviceOptions = useMemo(() => devices.data?.devices ?? [], [devices.data])
-  const rows = list.data?.data.broadcasts ?? []
-
-  const meta = list.data?.meta
-  const loading = devices.isLoading || list.isLoading
-  const showEmpty = list.isSuccess && rows.length === 0
-  const hasActiveFilter = query.length > 0 || deviceId !== '' || status !== ''
-
-  function clearFilters() {
-    setQueryInput('')
-    setQuery('')
-    setDeviceId('')
-    setStatus('')
-    setPage(1)
-  }
+    if (broadcasts.isError) {
+      toast.push({
+        title: 'Gagal memuat siaran',
+        message: errorMessage(broadcasts.error),
+        tone: 'error',
+      })
+    }
+  }, [broadcasts.isError, broadcasts.error, toast])
 
   function handleCancel(id: string) {
     cancel.mutate(id, {
@@ -141,22 +110,12 @@ export default function BroadcastPage() {
     onCancel: (broadcast: Broadcast) => handleCancel(broadcast.id),
   }
 
-  const emptyContent = hasActiveFilter ? (
-    <EmptyState
+  const emptyContent = showEmpty ? (
+    <ListEmptyState
       icon={Megaphone}
-      title="Tidak ada siaran yang cocok"
-      description="Ubah kata kunci, perangkat, atau status, lalu coba lagi."
-      action={
-        <Button size="sm" variant="outline" onClick={clearFilters}>
-          Reset filter
-        </Button>
-      }
-      className="h-full"
-    />
-  ) : (
-    <EmptyState
-      icon={Megaphone}
-      title="Belum ada siaran"
+      entity="siaran"
+      hasFilter={hasActiveFilter}
+      onReset={list.clearFilters}
       description="Kirim satu pesan ke banyak nomor sekaligus, lalu pantau progress-nya di sini."
       action={
         <Button onClick={() => setOpenCreate(true)}>
@@ -164,82 +123,51 @@ export default function BroadcastPage() {
           Tambah Siaran
         </Button>
       }
-      className="h-full"
     />
-  )
-
-  const pagination = (
-    <Pagination
-      meta={meta}
-      page={page}
-      loading={loading || list.isFetching}
-      onChange={setPage}
-      label="siaran"
-      className="shrink-0"
-    />
-  )
-
-  if (devices.isLoading && !devices.data) {
-    return (
-      <section className="flex min-h-0 flex-1 flex-col gap-4">
-        <PageHeader title="Siaran" />
-        <DataListSkeleton gridCols={gridCols} columns={skeletonColumns} />
-      </section>
-    )
-  }
+  ) : null
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Siaran"
-        toolbar={
-          <SearchFilterBar
-            search={
-              <SearchInput
-                label="Cari siaran"
-                value={queryInput}
-                onChange={(event) => setQueryInput(event.target.value)}
-                placeholder="Cari nama atau perangkat…"
-                maxLength={100}
-              />
-            }
-            filters={
-              <>
-                <FilterSelect
-                  label="Filter perangkat"
-                  className="w-full sm:w-44"
-                  value={deviceId}
-                  onValueChange={(next) => {
-                    setDeviceId(next)
-                    setPage(1)
-                  }}
-                  options={[
-                    { value: '', label: 'Semua perangkat' },
-                    ...deviceOptions.map((device) => ({
-                      value: device.id,
-                      label: device.name,
-                    })),
-                  ]}
-                />
-                <FilterSelect
-                  label="Filter status"
-                  className="w-full sm:w-40"
-                  value={status}
-                  onValueChange={(next) => {
-                    setStatus(next as '' | BroadcastStatus)
-                    setPage(1)
-                  }}
-                  options={[
-                    { value: '', label: 'Semua status' },
-                    ...statusOptions.map((option) => ({
-                      value: option,
-                      label: statusLabel[option],
-                    })),
-                  ]}
-                />
-              </>
-            }
+        search={
+          <SearchInput
+            label="Cari siaran"
+            value={list.queryInput}
+            onChange={(event) => list.setQueryInput(event.target.value)}
+            placeholder="Cari nama atau perangkat…"
+            maxLength={100}
           />
+        }
+        filters={
+          <>
+            <FilterSelect
+              label="Filter perangkat"
+              className="w-full sm:w-44"
+              value={list.filters.device_id}
+              onValueChange={(next) => list.setFilter('device_id', next)}
+              options={[
+                { value: '', label: 'Semua perangkat' },
+                ...deviceOptions.map((device) => ({
+                  value: device.id,
+                  label: device.name,
+                })),
+              ]}
+            />
+            <FilterSelect
+              label="Filter status"
+              className="w-full sm:w-40"
+              value={statusFilter}
+              onValueChange={(next) => list.setFilter('status', next)}
+              options={[
+                { value: '', label: 'Semua status' },
+                ...broadcastStatusOptions.map((option) => ({
+                  value: option,
+                  label: broadcastStatusLabels[option],
+                })),
+              ]}
+            />
+          </>
         }
         actions={
           <Button onClick={() => setOpenCreate(true)} className="h-10 shrink-0 self-center">
@@ -264,9 +192,29 @@ export default function BroadcastPage() {
         gridCols={gridCols}
         skeletonColumns={skeletonColumns}
         loading={loading}
-        busy={loading}
-        empty={showEmpty ? emptyContent : null}
-        footer={pagination}
+        busy={loading || broadcasts.isFetching}
+        empty={emptyContent}
+        error={
+          broadcasts.isError ? (
+            <ListErrorState onRetry={() => void broadcasts.refetch()} />
+          ) : undefined
+        }
+        footer={
+          <Pagination
+            meta={meta}
+            page={list.page}
+            loading={loading || broadcasts.isFetching}
+            onChange={list.setPage}
+            label="siaran"
+            className="shrink-0"
+          />
+        }
+        mobile={{
+          items: mobile.items,
+          hasMore: mobile.hasMore,
+          loadingMore: broadcasts.isFetching,
+          onLoadMore: () => list.setPage((page) => page + 1),
+        }}
         ariaLabel="Daftar siaran"
         renderRow={(broadcast) => (
           <>
@@ -280,7 +228,9 @@ export default function BroadcastPage() {
               {broadcast.sent} dari {broadcast.total} terkirim
             </span>
             <span role="cell">
-              <Badge tone={tone(broadcast.status)}>{statusLabel[broadcast.status]}</Badge>
+              <StatusBadge tone={broadcastStatusTone(broadcast.status)}>
+                {broadcastStatusLabels[broadcast.status]}
+              </StatusBadge>
             </span>
             <span className="truncate text-neutral-600" role="cell">
               {formatDateTime(broadcast.created_at)}
@@ -305,7 +255,9 @@ export default function BroadcastPage() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <Badge tone={tone(broadcast.status)}>{statusLabel[broadcast.status]}</Badge>
+                <StatusBadge tone={broadcastStatusTone(broadcast.status)}>
+                  {broadcastStatusLabels[broadcast.status]}
+                </StatusBadge>
                 <BroadcastActionsMenu broadcast={broadcast} {...menuProps} />
               </div>
             </div>

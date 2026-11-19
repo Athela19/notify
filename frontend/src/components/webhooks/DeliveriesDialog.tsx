@@ -1,11 +1,13 @@
-import { RefreshCw } from 'lucide-react'
+import { History, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import Badge from '../ui/Badge.tsx'
 import Alert from '../ui/Alert.tsx'
-import Button from '../ui/Button.tsx'
+import Badge from '../ui/Badge.tsx'
 import DataTable from '../ui/DataTable.tsx'
 import Dialog from '../ui/Dialog.tsx'
+import ListEmptyState from '../ui/ListEmptyState.tsx'
+import ListErrorState from '../ui/ListErrorState.tsx'
 import Pagination from '../ui/Pagination.tsx'
+import RowActionsMenu from '../ui/RowActionsMenu.tsx'
 import Select from '../ui/Select.tsx'
 import { useToast } from '../ui/Toast.tsx'
 import { useFormatDateTime } from '../../hooks/useMe.ts'
@@ -49,6 +51,7 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
 
   const rows = query.data?.deliveries ?? []
   const meta = query.data?.meta
+  const hasFilter = Boolean(status || eventType)
 
   useEffect(() => {
     if (query.isError) {
@@ -77,6 +80,12 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
         })
       },
     })
+  }
+
+  function resetFilters() {
+    setStatus('')
+    setEventType('')
+    setPage(1)
   }
 
   return (
@@ -127,89 +136,105 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
     >
       <div className="space-y-3">
         <div className="max-h-[55vh] overflow-auto rounded-lg border border-neutral-200">
-          <DataTable
-            rows={rows}
-            rowKey={(row) => row.id}
-            empty={query.isLoading ? 'Memuat riwayat…' : 'Belum ada delivery untuk filter ini.'}
-            columns={[
-              {
-                key: 'event',
-                header: 'Event',
-                cell: (row) => (
-                  <div className="space-y-0.5">
-                    <p className="font-medium text-neutral-900">
-                      {eventLabels[row.event_type] ?? row.event_type}
-                    </p>
-                    <p className="font-mono text-[11px] text-neutral-500">{row.event_type}</p>
-                  </div>
-                ),
-              },
-              {
-                key: 'status',
-                header: 'Status',
-                cell: (row) => (
-                  <div className="space-y-1">
-                    <Badge tone={deliveryStatusTone(row.status)}>
-                      {deliveryStatusLabels[row.status]}
-                    </Badge>
-                    <p className="text-[11px] text-neutral-500">Percobaan {row.attempt}</p>
-                  </div>
-                ),
-              },
-              {
-                key: 'response',
-                header: 'Respons',
-                cell: (row) => (
-                  <div className="max-w-[18rem] space-y-0.5 text-[13px]">
-                    <p className="text-neutral-700">
-                      {row.http_status ? `HTTP ${row.http_status}` : 'Tidak ada respons HTTP'}
-                      {row.response_ms != null ? ` · ${row.response_ms} ms` : ''}
-                    </p>
-                    {row.response_snippet && (
-                      <p className="truncate text-[11px] text-neutral-500" title={row.response_snippet}>
-                        {row.response_snippet}
+          {query.isError ? (
+            <ListErrorState
+              message={errorMessage(query.error)}
+              onRetry={() => void query.refetch()}
+              className="py-8"
+            />
+          ) : (
+            <DataTable
+              rows={rows}
+              rowKey={(row) => row.id}
+              loading={query.isLoading}
+              empty={
+                <ListEmptyState
+                  icon={History}
+                  entity="delivery"
+                  hasFilter={hasFilter}
+                  onReset={resetFilters}
+                  description="Belum ada event yang dikirim ke endpoint ini."
+                  className="py-6"
+                />
+              }
+              columns={[
+                {
+                  key: 'event',
+                  header: 'Event',
+                  cell: (row) => (
+                    <div className="space-y-0.5">
+                      <p className="font-medium text-neutral-900">
+                        {eventLabels[row.event_type] ?? row.event_type}
                       </p>
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: 'created',
-                header: 'Dibuat',
-                cell: (row) => (
-                  <div className="space-y-0.5 text-[13px] text-neutral-600">
-                    <p>{formatDateTime(row.created_at)}</p>
-                    {row.next_attempt_at && row.status === 'failed' && (
-                      <p className="text-[11px] text-warning">
-                        Berikutnya {formatDateTime(row.next_attempt_at)}
+                      <p className="font-mono text-[11px] text-neutral-500">{row.event_type}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  cell: (row) => (
+                    <div className="space-y-1">
+                      <Badge tone={deliveryStatusTone(row.status)}>
+                        {deliveryStatusLabels[row.status]}
+                      </Badge>
+                      <p className="text-[11px] text-neutral-500">Percobaan {row.attempt}</p>
+                    </div>
+                  ),
+                },
+                {
+                  key: 'response',
+                  header: 'Respons',
+                  cell: (row) => (
+                    <div className="max-w-[18rem] space-y-0.5 text-[13px]">
+                      <p className="text-neutral-700">
+                        {row.http_status ? `HTTP ${row.http_status}` : 'Tidak ada respons HTTP'}
+                        {row.response_ms != null ? ` · ${row.response_ms} ms` : ''}
                       </p>
-                    )}
-                  </div>
-                ),
-              },
-              {
-                key: 'actions',
-                header: '',
-                headerClassName: 'text-right',
-                className: 'text-right',
-                cell: (row) => (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={redeliver.isPending || row.status === 'pending'}
-                    onClick={() => runRedeliver(row)}
-                  >
-                    <RefreshCw
-                      className="h-3.5 w-3.5"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
+                      {row.response_snippet && (
+                        <p className="truncate text-[11px] text-neutral-500" title={row.response_snippet}>
+                          {row.response_snippet}
+                        </p>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'created',
+                  header: 'Dibuat',
+                  cell: (row) => (
+                    <div className="space-y-0.5 text-[13px] text-neutral-600">
+                      <p>{formatDateTime(row.created_at)}</p>
+                      {row.next_attempt_at && row.status === 'failed' && (
+                        <p className="text-[11px] text-warning">
+                          Berikutnya {formatDateTime(row.next_attempt_at)}
+                        </p>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'actions',
+                  header: <span className="sr-only">Aksi</span>,
+                  headerClassName: 'text-right',
+                  className: 'text-right',
+                  cell: (row) => (
+                    <RowActionsMenu
+                      label={`Aksi untuk delivery ${eventLabels[row.event_type] ?? row.event_type}`}
+                      items={[
+                        {
+                          label: 'Kirim ulang',
+                          icon: RefreshCw,
+                          disabled: redeliver.isPending || row.status === 'pending',
+                          onSelect: () => runRedeliver(row),
+                        },
+                      ]}
                     />
-                    Kirim ulang
-                  </Button>
-                ),
-              },
-            ]}
-          />
+                  ),
+                },
+              ]}
+            />
+          )}
         </div>
 
         <Pagination

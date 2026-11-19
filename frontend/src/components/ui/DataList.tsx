@@ -87,6 +87,9 @@ export function DataListRow({
         tabIndex: 0,
         onClick,
         onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => {
+          if (event.target !== event.currentTarget) {
+            return
+          }
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
             onClick()

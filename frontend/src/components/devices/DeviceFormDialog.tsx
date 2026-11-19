@@ -10,6 +10,7 @@ import { useToast } from '../ui/Toast.tsx'
 import { useCreateDevice } from '../../hooks/useDevices.ts'
 import { useFormatDateTime } from '../../hooks/useMe.ts'
 import { cn } from '../../lib/cn.ts'
+import { deviceStatusLabels } from '../../lib/deviceStatus.ts'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
 import type { Device } from '../../types/device.ts'
 import PairingPanel from './PairingPanel.tsx'
@@ -20,17 +21,6 @@ type Props = {
   open: boolean
   onClose: () => void
   onFinished?: (message: string) => void
-}
-
-const statusLabel: Record<Device['status'], string> = {
-  pending: 'Menunggu',
-  connecting: 'Menghubungkan',
-  qr_pending: 'Menunggu QR',
-  connected: 'Terhubung',
-  disconnected: 'Terputus',
-  logged_out: 'Keluar',
-  error: 'Error',
-  suspended: 'Ditangguhkan',
 }
 
 export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
@@ -146,7 +136,7 @@ export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
             <hr className="border-neutral-200" />
             <DetailRow label="Nomor">{confirmed.phone_number ?? '—'}</DetailRow>
             <hr className="border-neutral-200" />
-            <DetailRow label="Status">{statusLabel[confirmed.status]}</DetailRow>
+            <DetailRow label="Status">{deviceStatusLabels[confirmed.status]}</DetailRow>
             <hr className="border-neutral-200" />
             <DetailRow label="Terakhir terhubung">
               {formatDateTime(confirmed.last_connected_at)}

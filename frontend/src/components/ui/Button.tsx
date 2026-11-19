@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react'
+import { forwardRef } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cn } from '../../lib/cn.ts'
 
@@ -57,19 +58,23 @@ export function buttonStyles(
   )
 }
 
-export default function Button({
-  variant = 'primary',
-  size = 'md',
-  justify = 'center',
-  loading = false,
-  disabled,
-  className,
-  children,
-  type = 'button',
-  ...rest
-}: ButtonProps) {
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = 'primary',
+    size = 'md',
+    justify = 'center',
+    loading = false,
+    disabled,
+    className,
+    children,
+    type = 'button',
+    ...rest
+  },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
@@ -80,4 +85,6 @@ export default function Button({
       {children}
     </button>
   )
-}
+})
+
+export default Button

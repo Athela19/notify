@@ -5,17 +5,18 @@ import VerifyEmailAlert from '../components/devices/VerifyEmailAlert.tsx'
 import DeliveriesDialog from '../components/webhooks/DeliveriesDialog.tsx'
 import ShowSecretDialog from '../components/webhooks/ShowSecretDialog.tsx'
 import WebhookFormDialog from '../components/webhooks/WebhookFormDialog.tsx'
-import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
-import EmptyState from '../components/ui/EmptyState.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
-import IconButton from '../components/ui/IconButton.tsx'
+import ListEmptyState from '../components/ui/ListEmptyState.tsx'
+import ListErrorState from '../components/ui/ListErrorState.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import Pagination from '../components/ui/Pagination.tsx'
 import ResponsiveDataList from '../components/ui/ResponsiveDataList.tsx'
-import SearchFilterBar from '../components/ui/SearchFilterBar.tsx'
+import RowActionsMenu from '../components/ui/RowActionsMenu.tsx'
 import SearchInput from '../components/ui/SearchInput.tsx'
+import StatusBadge from '../components/ui/StatusBadge.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
+import { useListState, useMobileRows } from '../hooks/useListState.ts'
 import { useFormatDateTime, useMe } from '../hooks/useMe.ts'
 import {
   useCreateWebhook,
@@ -36,7 +37,7 @@ import type { WebhookEndpoint, WebhookInput, WebhookStatus } from '../types/webh
 const PER_PAGE = 10
 
 const gridCols =
-  'grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_minmax(0,1.6fr)] gap-3'
+  'grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_3rem] gap-3'
 
 const skeletonColumns = [
   'h-4 w-56',
@@ -44,7 +45,7 @@ const skeletonColumns = [
   'h-5 w-20 rounded-full',
   'h-4 w-28',
   'h-4 w-14',
-  'ml-auto h-8 w-44',
+  'ml-auto h-8 w-8',
 ]
 
 export default function Webhooks() {
@@ -52,11 +53,7 @@ export default function Webhooks() {
   const formatDateTime = useFormatDateTime()
   const toast = useToast()
 
-  const [queryInput, setQueryInput] = useState('')
-  const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'' | WebhookStatus>('')
-  const [page, setPage] = useState(1)
-
+  const list = useListState({ initialFilters: { status: '' } })
   const [formOpen, setFormOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<WebhookEndpoint | null>(null)
   const [formFields, setFormFields] = useState<Record<string, string> | undefined>(undefined)
@@ -75,20 +72,13 @@ export default function Webhooks() {
   const test = useTestWebhook()
 
   const verified = Boolean(session?.user.email_verified_at)
-  const hasActiveFilter = query.length > 0 || statusFilter !== ''
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setQuery(queryInput.trim())
-      setPage(1)
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [queryInput])
+  const statusFilter = list.filters.status as '' | WebhookStatus
+  const hasActiveFilter = list.query.length > 0 || statusFilter !== ''
 
   const webhooks = useWebhooks({
-    q: query || undefined,
+    q: list.query || undefined,
     status: statusFilter || undefined,
-    page,
+    page: list.page,
     per_page: PER_PAGE,
   })
 
@@ -96,6 +86,12 @@ export default function Webhooks() {
   const meta = webhooks.data?.meta
   const loading = webhooks.isLoading
   const showEmpty = webhooks.isSuccess && rows.length === 0
+  const mobile = useMobileRows({
+    items: rows,
+    page: list.page,
+    meta,
+    itemKey: (endpoint) => endpoint.id,
+  })
 
   useEffect(() => {
     if (webhooks.isError) {
@@ -222,29 +218,45 @@ export default function Webhooks() {
     })
   }
 
-  function clearFilters() {
-    setQueryInput('')
-    setQuery('')
-    setStatusFilter('')
-    setPage(1)
+  function actions(endpoint: WebhookEndpoint) {
+    return (
+      <RowActionsMenu
+        label={`Aksi untuk ${endpoint.url}`}
+        items={[
+          {
+            label: 'Kirim test',
+            icon: Play,
+            disabled: endpoint.status !== 'active' || testingID === endpoint.id,
+            onSelect: () => runTest(endpoint),
+          },
+          {
+            label: 'Riwayat delivery',
+            icon: History,
+            onSelect: () => setDeliveriesTarget(endpoint),
+          },
+          { label: 'Edit endpoint', icon: Pencil, onSelect: () => openEdit(endpoint) },
+          {
+            label: 'Rotasi secret',
+            icon: KeyRound,
+            onSelect: () => setRotateTarget(endpoint),
+          },
+          {
+            label: 'Hapus endpoint',
+            icon: Trash2,
+            danger: true,
+            onSelect: () => setDeleteTarget(endpoint),
+          },
+        ]}
+      />
+    )
   }
 
-  const emptyContent = hasActiveFilter ? (
-    <EmptyState
+  const emptyContent = showEmpty ? (
+    <ListEmptyState
       icon={Webhook}
-      title="Tidak ada endpoint yang cocok"
-      description="Ubah kata kunci atau status, lalu coba lagi."
-      action={
-        <Button size="sm" variant="outline" onClick={clearFilters}>
-          Reset filter
-        </Button>
-      }
-      className="h-full"
-    />
-  ) : (
-    <EmptyState
-      icon={Webhook}
-      title="Belum ada endpoint webhook"
+      entity="endpoint webhook"
+      hasFilter={hasActiveFilter}
+      onReset={list.clearFilters}
       description="Terima event perangkat dan pesan secara real-time di server Anda dengan signature HMAC."
       action={
         <Button onClick={openCreate}>
@@ -252,96 +264,34 @@ export default function Webhooks() {
           Tambah endpoint
         </Button>
       }
-      className="h-full"
     />
-  )
-
-  function actions(endpoint: WebhookEndpoint) {
-    return (
-      <span className="flex flex-wrap justify-end gap-1" role="cell">
-        <IconButton
-          label="Kirim test"
-          size="sm"
-          variant="ghost"
-          disabled={endpoint.status !== 'active' || testingID === endpoint.id}
-          onClick={() => runTest(endpoint)}
-        >
-          <Play className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label="Riwayat delivery"
-          size="sm"
-          variant="ghost"
-          onClick={() => setDeliveriesTarget(endpoint)}
-        >
-          <History className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label="Edit endpoint"
-          size="sm"
-          variant="ghost"
-          onClick={() => openEdit(endpoint)}
-        >
-          <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label="Rotasi secret"
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setRotateTarget(endpoint)
-          }}
-        >
-          <KeyRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label="Hapus endpoint"
-          size="sm"
-          variant="ghost"
-          className="text-danger"
-          onClick={() => {
-            setDeleteTarget(endpoint)
-          }}
-        >
-          <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-        </IconButton>
-      </span>
-    )
-  }
+  ) : null
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Webhooks"
-        description="Kirim event platform ke endpoint tenant secara real-time dan aman."
-        toolbar={
-          <SearchFilterBar
-            search={
-              <SearchInput
-                label="Cari webhook"
-                value={queryInput}
-                onChange={(event) => setQueryInput(event.target.value)}
-                placeholder="Cari URL atau event…"
-                maxLength={200}
-              />
-            }
-            filters={
-              <FilterSelect
-                label="Filter status"
-                className="w-full sm:w-52"
-                value={statusFilter}
-                onValueChange={(next) => {
-                  setStatusFilter(next as '' | WebhookStatus)
-                  setPage(1)
-                }}
-                options={[
-                  { value: '', label: 'Semua status' },
-                  { value: 'active', label: webhookStatusLabels.active },
-                  { value: 'paused', label: webhookStatusLabels.paused },
-                  { value: 'disabled', label: webhookStatusLabels.disabled },
-                ]}
-              />
-            }
+        search={
+          <SearchInput
+            label="Cari webhook"
+            value={list.queryInput}
+            onChange={(event) => list.setQueryInput(event.target.value)}
+            placeholder="Cari URL atau event…"
+            maxLength={200}
+          />
+        }
+        filters={
+          <FilterSelect
+            label="Filter status"
+            className="w-full sm:w-52"
+            value={statusFilter}
+            onValueChange={(next) => list.setFilter('status', next)}
+            options={[
+              { value: '', label: 'Semua status' },
+              { value: 'active', label: webhookStatusLabels.active },
+              { value: 'paused', label: webhookStatusLabels.paused },
+              { value: 'disabled', label: webhookStatusLabels.disabled },
+            ]}
           />
         }
         actions={
@@ -361,23 +311,34 @@ export default function Webhooks() {
           { label: 'Status' },
           { label: 'Terakhir kirim' },
           { label: 'Berhasil' },
-          { label: 'Aksi', className: 'text-right' },
+          { label: <span className="sr-only">Aksi</span>, className: 'text-right' },
         ]}
         gridCols={gridCols}
         skeletonColumns={skeletonColumns}
         loading={loading}
         busy={loading || webhooks.isFetching}
-        empty={showEmpty ? emptyContent : null}
+        empty={emptyContent}
+        error={
+          webhooks.isError ? (
+            <ListErrorState onRetry={() => void webhooks.refetch()} />
+          ) : undefined
+        }
         footer={
           <Pagination
             meta={meta}
-            page={page}
+            page={list.page}
             loading={loading || webhooks.isFetching}
-            onChange={setPage}
+            onChange={list.setPage}
             label="endpoint"
             className="shrink-0"
           />
         }
+        mobile={{
+          items: mobile.items,
+          hasMore: mobile.hasMore,
+          loadingMore: webhooks.isFetching,
+          onLoadMore: () => list.setPage((page) => page + 1),
+        }}
         ariaLabel="Daftar endpoint webhook"
         renderRow={(endpoint) => (
           <>
@@ -393,18 +354,18 @@ export default function Webhooks() {
             </span>
             <span className="flex flex-wrap gap-1" role="cell">
               {endpoint.events.slice(0, 2).map((event) => (
-                <Badge key={event} tone="info">
+                <StatusBadge key={event} tone="info">
                   {eventLabels[event] ?? event}
-                </Badge>
+                </StatusBadge>
               ))}
               {endpoint.events.length > 2 && (
-                <Badge tone="neutral">+{endpoint.events.length - 2}</Badge>
+                <StatusBadge tone="neutral">+{endpoint.events.length - 2}</StatusBadge>
               )}
             </span>
             <span role="cell">
-              <Badge tone={webhookStatusTone(endpoint.status)}>
+              <StatusBadge tone={webhookStatusTone(endpoint.status)}>
                 {webhookStatusLabels[endpoint.status]}
-              </Badge>
+              </StatusBadge>
             </span>
             <span className="truncate text-neutral-600" role="cell">
               {formatDateTime(endpoint.last_delivery_at)}
@@ -412,26 +373,31 @@ export default function Webhooks() {
             <span className="text-neutral-600" role="cell">
               {endpoint.success_rate.toFixed(0)}%
             </span>
-            {actions(endpoint)}
+            <span className="flex justify-end" role="cell">
+              {actions(endpoint)}
+            </span>
           </>
         )}
         renderCard={(endpoint) => (
           <>
             <div className="flex items-start justify-between gap-3">
               <p className="min-w-0 break-all font-semibold text-neutral-900">{endpoint.url}</p>
-              <Badge tone={webhookStatusTone(endpoint.status)}>
-                {webhookStatusLabels[endpoint.status]}
-              </Badge>
+              <div className="flex shrink-0 items-center gap-2">
+                <StatusBadge tone={webhookStatusTone(endpoint.status)}>
+                  {webhookStatusLabels[endpoint.status]}
+                </StatusBadge>
+                {actions(endpoint)}
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-1">
               {endpoint.events.slice(0, 3).map((event) => (
-                <Badge key={event} tone="info">
+                <StatusBadge key={event} tone="info">
                   {eventLabels[event] ?? event}
-                </Badge>
+                </StatusBadge>
               ))}
               {endpoint.events.length > 3 && (
-                <Badge tone="neutral">+{endpoint.events.length - 3}</Badge>
+                <StatusBadge tone="neutral">+{endpoint.events.length - 3}</StatusBadge>
               )}
             </div>
 
@@ -450,51 +416,6 @@ export default function Webhooks() {
                 </div>
               )}
             </dl>
-
-            <div className="flex flex-wrap gap-1.5">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={endpoint.status !== 'active' || testingID === endpoint.id}
-                onClick={() => runTest(endpoint)}
-              >
-                <Play className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                Test
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setDeliveriesTarget(endpoint)}
-              >
-                <History className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                Riwayat
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => openEdit(endpoint)}>
-                <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                Edit
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setRotateTarget(endpoint)
-                }}
-              >
-                <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                Secret
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-danger"
-                onClick={() => {
-                  setDeleteTarget(endpoint)
-                }}
-              >
-                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                Hapus
-              </Button>
-            </div>
           </>
         )}
       />
@@ -514,11 +435,7 @@ export default function Webhooks() {
         onSubmit={submitForm}
       />
 
-      <ShowSecretDialog
-        secret={secret}
-        title={secretTitle}
-        onClose={() => setSecret(null)}
-      />
+      <ShowSecretDialog secret={secret} title={secretTitle} onClose={() => setSecret(null)} />
 
       <DeliveriesDialog endpoint={deliveriesTarget} onClose={() => setDeliveriesTarget(null)} />
 

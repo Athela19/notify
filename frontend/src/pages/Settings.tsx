@@ -27,7 +27,7 @@ export default function Settings() {
   if (isLoading && !data) {
     return (
       <section className="max-w-4xl space-y-6">
-        <PageHeader title="Settings" />
+        <PageHeader title="Pengaturan" />
         <Card padding="lg" className="space-y-4">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-4 w-64" />
@@ -48,7 +48,7 @@ export default function Settings() {
 
   return (
     <section className="max-w-4xl space-y-6">
-      <PageHeader title="Settings" />
+      <PageHeader title="Pengaturan" />
 
       <div
         className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
@@ -90,20 +90,21 @@ function TabButton({
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
+    <Button
       role="tab"
       aria-selected={active}
       onClick={onClick}
+      variant="ghost"
+      size="sm"
       className={cn(
-        'inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition',
+        'h-auto rounded-md px-3 py-2',
         active
-          ? 'bg-brand-50 text-brand-700'
+          ? 'bg-brand-50 text-brand-700 hover:bg-brand-50'
           : 'text-neutral-500 hover:bg-neutral-50 hover:text-neutral-700',
       )}
     >
       {children}
-    </button>
+    </Button>
   )
 }
 

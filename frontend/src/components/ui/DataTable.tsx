@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn.ts'
+import Skeleton from './Skeleton.tsx'
 
 export type DataTableColumn<T> = {
   key: string
@@ -16,6 +17,8 @@ type Props<T> = {
   empty?: ReactNode
   className?: string
   onRowClick?: (row: T) => void
+  loading?: boolean
+  skeletonRows?: number
 }
 
 export default function DataTable<T>({
@@ -25,6 +28,8 @@ export default function DataTable<T>({
   empty = 'Belum ada data',
   className,
   onRowClick,
+  loading = false,
+  skeletonRows = 6,
 }: Props<T>) {
   return (
     <table className={cn('w-full text-left text-sm', className)}>
@@ -38,7 +43,17 @@ export default function DataTable<T>({
         </tr>
       </thead>
       <tbody>
-        {rows.length === 0 ? (
+        {loading ? (
+          Array.from({ length: skeletonRows }).map((_, index) => (
+            <tr key={index} className="border-t border-neutral-100">
+              {columns.map((column) => (
+                <td key={column.key} className={cn('px-3 py-2', column.className)}>
+                  <Skeleton className="h-4 w-full max-w-[10rem]" />
+                </td>
+              ))}
+            </tr>
+          ))
+        ) : rows.length === 0 ? (
           <tr>
             <td colSpan={columns.length} className="px-3 py-6 text-center text-neutral-500">
               {empty}
@@ -57,6 +72,9 @@ export default function DataTable<T>({
               onKeyDown={
                 onRowClick
                   ? (event) => {
+                      if (event.target !== event.currentTarget) {
+                        return
+                      }
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault()
                         onRowClick(row)

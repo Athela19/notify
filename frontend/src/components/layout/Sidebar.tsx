@@ -11,8 +11,8 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
-import { cn } from '../lib/cn.ts'
-import IconButton from './ui/IconButton.tsx'
+import { cn } from '../../lib/cn.ts'
+import IconButton from '../ui/IconButton.tsx'
 import Logo from './Logo.tsx'
 
 type NavItem = {

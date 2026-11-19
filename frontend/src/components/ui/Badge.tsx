@@ -1,13 +1,12 @@
 import type { HTMLAttributes } from 'react'
 import { cn } from '../../lib/cn.ts'
-
-type Tone = 'success' | 'warning' | 'error' | 'info' | 'neutral'
+import type { StatusTone } from '../../lib/status.ts'
 
 type Props = HTMLAttributes<HTMLSpanElement> & {
-  tone?: Tone
+  tone?: StatusTone
 }
 
-const tones: Record<Tone, string> = {
+const tones: Record<StatusTone, string> = {
   success: 'bg-success-bg text-success',
   warning: 'bg-warning-bg text-warning',
   error: 'bg-danger-bg text-danger',

@@ -8,8 +8,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Card from '../components/ui/Card.tsx'
-import EmptyState from '../components/ui/EmptyState.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
+import ListEmptyState from '../components/ui/ListEmptyState.tsx'
 import ListRow from '../components/ui/ListRow.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import SectionHeader from '../components/ui/SectionHeader.tsx'
@@ -272,7 +272,7 @@ export default function Overview() {
             {activities.isLoading && !activities.data ? (
               <div className="space-y-3 py-5 mx-5">
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="h-10 animate-pulse rounded bg-neutral-100" />
+                  <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
             ) : flatActivities.length > 0 ? (
@@ -291,9 +291,11 @@ export default function Overview() {
                 )}
               </>
             ) : (
-              <EmptyState
+              <ListEmptyState
                 icon={MessageSquare}
-                title="Belum ada aktivitas"
+                entity="aktivitas"
+                hasFilter={false}
+                onReset={() => {}}
                 description="Aktivitas muncul setelah perangkat terhubung dan pesan mulai dikirim."
                 className="py-8"
               />

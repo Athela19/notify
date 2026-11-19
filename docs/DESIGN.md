@@ -258,10 +258,15 @@ The source of truth for UI primitives is `frontend/src/components/ui`. Pages, di
 | Page title, section title, auth title | `PageHeader`, `PageTitle`, `SectionHeader` |
 | Search, filter, toolbar | `SearchInput`, `FilterSelect`, `SearchFilterBar`, `ListToolbar` |
 | Button, icon button, link button, menu item | `Button`, `IconButton`, `ButtonLink`, `MenuItem` |
+| Dropdown, row action menu | `DropdownMenu`, `RowActionsMenu` |
 | Clickable row/card/surface | `ListRowButton`, `ListRow`, `Pressable` |
-| Data list, responsive list, table, empty state | `DataList`, `ResponsiveDataList`, `DataTable`, `EmptyState` |
+| Data list, responsive list, table | `DataList`, `ResponsiveDataList`, `DataTable` |
+| Loading, empty, error state | `Skeleton`, `DataListSkeleton`, `ListEmptyState`, `ListErrorState` |
+| Status and data type display | `StatusBadge`, `Badge` |
 | Form controls | `Input`, `Select`, `Textarea`, `FileInput` |
-| Container and feedback | `Card`, `Dialog`, `Toast`, `Badge`, `Pagination`, `Skeleton` |
+| Container and feedback | `Card`, `Dialog`, `Toast`, `Pagination` |
+
+List state (debounced search, filters, page, mobile accumulation) is shared via `hooks/useListState.ts`; pages must not reimplement debounce, reset-page, or mobile row accumulation.
 
 Rules:
 
@@ -270,15 +275,17 @@ Rules:
 - Search and filtering belong in the page header. Use `PageHeader` with `toolbar` or `filters`, or render `ListToolbar variant="header"` immediately below the title/actions.
 - Search and filtering must not be placed inside `DataList`, `DataTable`, the scrollable body of a data list, or the body of a data-list dialog.
 - A dialog that needs search/filter around a list must put those controls in the dialog header slot, separate from the scrollable list body.
-- `DataList` owns loading, empty, row, and footer rendering. Its header is for column labels only, not page filters.
-- Keep the existing responsive pattern: desktop table rows and mobile cards use `ResponsiveDataList`.
+- `ResponsiveDataList` owns loading, empty, error, row, card, and footer rendering. Its header is for column labels only, not page filters.
+- Keep the responsive pattern: desktop table rows and mobile cards use `ResponsiveDataList`.
+- Pagination is desktop-only; mobile lists use infinite scroll via `ResponsiveDataList`'s `mobile` prop and must not render the pagination footer.
+- Row actions use `RowActionsMenu` (vertical three-dot trigger). Do not build a row of icon buttons for actions.
 
 **Page layout standard (applies to every page, reference implementation: Devices):**
 
-1. The page header (`PageHeader`: title + `actions`) sits **outside any card**, above a dedicated search/filter card. Search is on the left; filters start from the right (`SearchFilterBar`).
+1. The page header (`PageHeader`: title + `actions` + `search`/`filters`) sits **outside any card**, above a dedicated search/filter card rendered by `PageHeader` itself. Search is on the left; filters start from the right (`SearchFilterBar`).
 2. The column-label header of a datagrid (`DataListHeader` / `DataTable` `thead`) and the pagination footer (`Pagination`) are **identical**: height `h-11`, font Inter `text-xs font-semibold`, color `text-neutral-500`, horizontal padding `px-5` (compact dialog pagination: `px-3`).
-3. Page-based pagination uses **10 items per page** (`PER_PAGE = 10`) as the default for all list pages. Mobile lists that opt into infinite scroll (e.g. Devices) fetch 10 items per load and must not render a pagination footer.
-4. Row action columns use the vertical three-dot icon (`MoreVertical`) opening a dropdown menu.
+3. Page-based pagination uses **10 items per page** (`PER_PAGE = 10`) on desktop for all list pages. Mobile lists use infinite scroll, fetch 10 items per load, and must not render a pagination footer.
+4. Row action columns use `RowActionsMenu` with the vertical three-dot icon (`MoreVertical`) opening a dropdown menu.
 5. Section titles inside cards keep their `SectionHeader` styling; only page headers follow rule 1.
 
 ### 6.1 Cards

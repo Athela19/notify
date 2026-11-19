@@ -186,7 +186,7 @@ Titik yang perlu perhatian khusus:
 - [ ] Log tidak menduplikasi payload sensitif atau body request mentah.
 - [ ] Log retention dan akses log sesuai kebijakan operasional.
 
-**Kandidat temuan awal:** mapping level di sebagian besar `logFailure` (auth guard, messaging, device, webhook, tenant, dashboard, apikey, broadcast) baru menaikkan level untuk `401/403`; `429` masih tertinggal di `info`. Auth handler sudah menangani `429`. Verifikasi dan perbaiki agar sesuai tabel TRD.
+**Kandidat temuan awal:** mapping level di sebagian besar `logFailure` (auth guard, messaging, device, webhook, tenant, dashboard, apikey, siaran) baru menaikkan level untuk `401/403`; `429` masih tertinggal di `info`. Auth handler sudah menangani `429`. Verifikasi dan perbaiki agar sesuai tabel TRD.
 
 ### 5.3 Autentikasi, Otorisasi, dan Tenant Isolation
 
@@ -225,7 +225,7 @@ Titik yang perlu perhatian khusus:
 - [ ] Query jalur panas diukur dengan `EXPLAIN` bila memungkinkan.
 - [ ] Connection pool, context timeout, dan cancellation konsisten.
 - [ ] Transaksi tidak menahan lock terlalu lama.
-- [ ] Pekerjaan berat (webhook, media, broadcast, retensi) tidak blocking request.
+- [ ] Pekerjaan berat (webhook, media, siaran, retensi) tidak blocking request.
 - [ ] Retry memakai batas dan backoff; tidak ada retry tanpa akhir.
 - [ ] Metrik HTTP/queue/device tersedia dan label route tidak memiliki cardinality liar.
 - [ ] Endpoint readiness melakukan ping database dengan timeout wajar.

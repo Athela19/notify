@@ -137,7 +137,7 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 - Settings mencakup ubah nama, ubah email (dengan OTP), ubah password, form workspace (nama, timezone, kode negara), dan daftar sesi aktif.
 - Form workspace memakai `Select` berisi `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, `Asia/Singapore`, dan `UTC`; setelah simpan, cache `useMe` diinvalidasi agar nama/timezone baru langsung dipakai.
 - Kartu sesi menampilkan perangkat dari `user_agent`, IP, waktu terakhir dipakai, dan badge "Sesi ini". Pencabutan memakai dialog konfirmasi; bila sesi saat ini dicabut, pengguna diarahkan ke `/login`.
-- `formatDateTime(value, timeZone)` di `src/lib/format.ts` memakai cache `Intl.DateTimeFormat` per timezone. `useFormatDateTime()` membaca timezone tenant dari `useMe`, sehingga tanggal di Overview, Devices, Messages, dan Broadcast mengikuti workspace, bukan zona waktu browser.
+- `formatDateTime(value, timeZone)` di `src/lib/format.ts` memakai cache `Intl.DateTimeFormat` per timezone. `useFormatDateTime()` membaca timezone tenant dari `useMe`, sehingga tanggal di Overview, Devices, Messages, dan Siaran mengikuti workspace, bukan zona waktu browser.
 
 ### Verifikasi
 

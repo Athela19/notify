@@ -4,7 +4,7 @@
 |---|---|
 | Modul | SHELL |
 | Prioritas | P1 |
-| Status | Sebagian — toast untuk semua response aksi + skeleton Ringkasan/Messages/Broadcast/Settings/Devices |
+| Status | Sebagian — toast untuk semua response aksi + skeleton Ringkasan/Messages/Siaran/Settings/Devices |
 | Dokumen acuan | [DESIGN](../DESIGN.md) · [02-DASHBOARD](./02-DASHBOARD.md) · [03-DEVICE](./03-DEVICE.md) |
 
 Menyelaraskan shell aplikasi (sidebar, header, token, komponen `ui/*`) dengan [DESIGN.md](../DESIGN.md), dan mencatat backlog fitur yang masih UI placeholder atau belum dikerjakan.
@@ -39,16 +39,16 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 ### Feedback & loading (DESIGN §9)
 
 - [x] **Toast system** — `ToastProvider` + `useToast`; semua response aksi (sukses/error) memakai toast: desktop kanan bawah, mobile kanan atas. Tidak ada lagi modal feedback.
-- [x] **Skeleton datagrid Devices** — memakai `DataListSkeleton` bersama dengan Broadcast (baris tabel di desktop, kartu di mobile; lihat [03-DEVICE](./03-DEVICE.md)).
-- [x] **Skeleton loaders halaman lain** — Ringkasan KPI, Messages, Broadcast, Settings.
+- [x] **Skeleton datagrid Devices** — memakai `DataListSkeleton` bersama dengan Siaran (baris tabel di desktop, kartu di mobile; lihat [03-DEVICE](./03-DEVICE.md)).
+- [x] **Skeleton loaders halaman lain** — Ringkasan KPI, Messages, Siaran, Settings.
 
 ### Restyle halaman lain ke DESIGN
 
 - [x] Ringkasan (Overview) — KPI 2×2 di mobile + label Indonesia, grafik periode (tanpa subheadline), aktivitas terbaru (headline saja, infinite scroll, scrollbar internal card), kuota (data API)
 - [x] Devices — standar halaman baru: header di luar card, card search/filter (search kiri, filter kanan), header kolom & footer pagination identik, pagination 10/page di desktop, mobile infinite scroll (10/fetch) tanpa footer, aksi `MoreVertical` dropdown
 - [x] Messages — toolbar `Input`/`Select`/`Button`; search/filter di `PageHeader`; modal pilih nomor menaruh device/search di slot `header` `Dialog`, terpisah dari data list
-- [x] Broadcast — datagrid seperti Devices; wizard tambah 3 step (Penerima → Konten → Konfirmasi)
-- [x] Tenant realtime WS (`/api/v1/realtime/ws`) untuk Devices + Broadcast; polling jadi fallback
+- [x] Siaran — datagrid seperti Devices; wizard tambah 3 step (Penerima → Konten → Konfirmasi)
+- [x] Tenant realtime WS (`/api/v1/realtime/ws`) untuk Devices + Siaran; polling jadi fallback
 - [x] Settings — skeleton loading + Card/Input token
 - [x] Auth pages — AuthLayout background `bg-background` + card shadow
 - [ ] API Keys / Webhooks (saat halaman ada)

@@ -2,6 +2,7 @@ import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import Button from '../ui/Button.tsx'
+import DetailRow from '../ui/DetailRow.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import Input from '../ui/Input.tsx'
 import { ModalMessage, ModalStage } from '../ui/ModalStage.tsx'
@@ -72,17 +73,17 @@ export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
   }
 
   function skipConnect() {
-    onFinished?.('Device berhasil ditambahkan. Anda bisa menghubungkan nanti.')
+    onFinished?.('Perangkat berhasil ditambahkan. Anda bisa menghubungkan nanti.')
     onClose()
   }
 
   function finishConfirm() {
-    onFinished?.('Device berhasil terhubung.')
+    onFinished?.('Perangkat berhasil terhubung.')
     onClose()
   }
 
   const title =
-    step === 1 ? 'Tambah Device' : step === 2 ? 'Hubungkan Device' : 'Konfirmasi Data'
+    step === 1 ? 'Tambah Perangkat' : step === 2 ? 'Hubungkan Perangkat' : 'Konfirmasi Data'
 
   return (
     <Dialog open={open} title={title} onClose={onClose} className={step === 2 ? 'max-w-lg' : undefined}>
@@ -96,12 +97,12 @@ export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
                 <Loader2 className="h-8 w-8 animate-spin text-brand-500" aria-hidden="true" />
                 <span className="sr-only">Menyimpan</span>
               </ModalStage>
-              <ModalMessage detail="Menyimpan device…" />
+              <ModalMessage detail="Menyimpan perangkat…" />
             </>
           ) : (
             <form onSubmit={submit} className="space-y-4" noValidate>
               <Input
-                label="Nama device"
+                label="Nama perangkat"
                 name="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -140,23 +141,16 @@ export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
 
       {step === 3 && confirmed && (
         <div className="mt-4 space-y-4">
-          <dl className="space-y-3 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Nama</dt>
-              <dd className="font-medium text-neutral-900">{confirmed.name}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Nomor</dt>
-              <dd className="font-medium text-neutral-900">{confirmed.phone_number ?? '—'}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Status</dt>
-              <dd className="font-medium text-neutral-900">{statusLabel[confirmed.status]}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Terakhir terhubung</dt>
-              <dd className="font-medium text-neutral-900">{formatDateTime(confirmed.last_connected_at)}</dd>
-            </div>
+          <dl className="space-y-4">
+            <DetailRow label="Nama">{confirmed.name}</DetailRow>
+            <hr className="border-neutral-200" />
+            <DetailRow label="Nomor">{confirmed.phone_number ?? '—'}</DetailRow>
+            <hr className="border-neutral-200" />
+            <DetailRow label="Status">{statusLabel[confirmed.status]}</DetailRow>
+            <hr className="border-neutral-200" />
+            <DetailRow label="Terakhir terhubung">
+              {formatDateTime(confirmed.last_connected_at)}
+            </DetailRow>
           </dl>
           <div className="flex justify-end">
             <Button type="button" onClick={finishConfirm}>
@@ -171,12 +165,12 @@ export default function DeviceFormDialog({ open, onClose, onFinished }: Props) {
 
 function StepIndicator({ step }: { step: Step }) {
   return (
-    <ol className="flex items-center gap-2" aria-label="Langkah tambah device">
+    <ol className="flex items-center gap-2" aria-label="Langkah tambah perangkat">
       <StepItem index={1} label="Detail" active={step === 1} done={step > 1} />
       <div className="h-px flex-1 bg-neutral-200" aria-hidden="true" />
       <StepItem index={2} label="Connect" active={step === 2} done={step > 2} />
       <div className="h-px flex-1 bg-neutral-200" aria-hidden="true" />
-      <StepItem index={3} label="Selesai" active={step === 3} done={false} />
+      <StepItem index={3} label="Konfirmasi" active={step === 3} done={false} />
     </ol>
   )
 }

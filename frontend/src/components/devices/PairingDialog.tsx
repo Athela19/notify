@@ -10,7 +10,7 @@ type Props = {
 
 export default function PairingDialog({ device, onClose, onConnected }: Props) {
   const open = Boolean(device)
-  const title = device ? `Hubungkan ${device.name}` : 'Hubungkan device'
+  const title = device ? `Hubungkan ${device.name}` : 'Hubungkan perangkat'
 
   return (
     <Dialog open={open} title={title} onClose={onClose} className="max-w-lg">

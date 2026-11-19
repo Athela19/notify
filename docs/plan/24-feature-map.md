@@ -31,7 +31,7 @@ Dokumen ini memetakan 15 modul kompetitor ke `docs/feat/*` (kondisi kode hari in
 | 3 | Inbox & Live Chat | [Kode] MVP selesai | Backlog: conversation status, contact profile, search | `docs/feat/04-MESSAGING.md` |
 | 4 | Multi CS Management | Belum ada | [Plan 26] (+22 prasyarat) | `docs/feat/13-MULTI-CS.md` |
 | 5 | Contact Management | Tabel `contacts` ada (inbound); modul belum | [Plan 25] | `docs/feat/12-CONTACTS.md` |
-| 6 | WhatsApp Broadcast | [Kode] MVP selesai | [Plan 18] (scheduler) | `docs/feat/04-MESSAGING.md` |
+| 6 | WhatsApp Siaran | [Kode] MVP selesai | [Plan 18] (scheduler) | `docs/feat/04-MESSAGING.md` |
 | 7 | Campaign Management | Belum ada | [Plan 27] | `docs/feat/14-CAMPAIGN.md` |
 | 8 | Automation & Chatbot | Belum ada | [Plan 28] | `docs/feat/15-AUTOMATION.md` |
 | 9 | Message Reports | Data event ada; modul belum | [Plan 29] | `docs/feat/16-REPORTS.md` |
@@ -86,13 +86,13 @@ Semua **[Plan 25]** (`docs/feat/12-CONTACTS.md`), kecuali:
 - [Kode] Tabel `contacts` terisi otomatis dari inbound (basis modul).
 - Contact List, Add Contact, Import (CSV/Excel), Export, Groups, Tags, Custom Fields, Validation, Duplicate Detection, Segmentation → plan 25.
 
-### 6. WhatsApp Broadcast
+### 6. WhatsApp Siaran
 
-- [Kode] Create Broadcast, Bulk Message, Broadcast History, media broadcast, multi-nomor, progress, cancel, repeat-send/resend gagal (feat/04).
+- [Kode] Create Siaran, Bulk Message, Siaran History, media siaran, multi-nomor, progress, cancel, repeat-send/resend gagal (feat/04).
 - [Kode] Single Message — via `POST /messages`/composer (satu nomor).
 - [Kode] Batch Sending — queue pacing (engine + worker); delivery rate dikontrol dispatcher.
-- [Plan 18] Scheduled Broadcast — plan broadcast scheduler.
-- [Backlog] Personalization (`{{nama}}`) — dimasukkan plan 27 (campaign), bukan 18; broadcast sederhana tetap polos.
+- [Plan 18] Scheduled Siaran — plan siaran scheduler.
+- [Backlog] Personalization (`{{nama}}`) — dimasukkan plan 27 (campaign), bukan 18; siaran sederhana tetap polos.
 - [Di luar] **Group Message** — TRD: 1:1 saja. [Keputusan] jika produk menginginkan.
 - [Kode] Failed Message Retry — resend via endpoint messages (hanya gagal).
 
@@ -122,7 +122,7 @@ Semua **[Plan 29]** (`docs/feat/16-REPORTS.md`):
 
 - [Kode] REST API, API Key Management (scope, rate limit, UI), Webhook Management (HMAC, rotate secret, redeliver, deliveries log) (feat/05, 06).
 - [Kode] Webhook Logs — `GET /webhooks/{id}/deliveries` + redeliver.
-- [Kode] Callback Events — event `message.sent/delivered/read/failed`, device.*, broadcast.*, webhook.disabled.
+- [Kode] Callback Events — event `message.sent/delivered/read/failed`, device.*, siaran.*, webhook.disabled.
 - [Plan 14] API Documentation — OpenAPI 3.1 + Swagger UI same-origin (tahap A spec+test, tahap B UI).
 - [Backlog] API Usage Statistics — sebagian tersedia via `usage_counters` + metrics; belum ada halaman khusus; tidak ada plan (kandidat plan 16/17 dashboard monitoring).
 - [Di luar] Integration Plugins (Shopify/WooCommerce/dll) — out of scope awal; revisit setelah modul 12.

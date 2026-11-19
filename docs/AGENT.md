@@ -178,11 +178,11 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 |---|---|---|---|
 | 1 | Foundation | Register, verifikasi email OTP, login, refresh/logout, profil, reset password, dashboard shell | Sebagian selesai: auth + device CRUD; overview KPI/stats/usage dari DB |
 | 2 | WhatsApp Integration | Pairing, session persistence, reconnect, WebSocket, pulih setelah restart | Selesai: store + lease + pairing + lifecycle + auto-reclaim `disconnected` (bukan user-paused) |
-| 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, chat, broadcast | Selesai MVP teks 1:1 + broadcast |
+| 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, chat, siaran | Selesai MVP teks 1:1 + siaran |
 | 4 | Developer Integration | API Key, OpenAPI docs, Webhook + signature + retry, idempotency, rate limit | Belum |
 | 5 | Stabilization | Security review, tenant-isolation test, load test, backup/restore, monitoring | Belum |
 | 6 | Pilot Terbatas | Beta tertutup, metrik PRD §2.3 dipantau | Belum |
-| 7 | Future | Media, broadcast, scheduler, kontak, analytics, multi-user tenant, billing | Belum |
+| 7 | Future | Media, siaran, scheduler, kontak, analytics, multi-user tenant, billing | Belum |
 
 **Spike sebelum Fase 2:** prototipe 1–3 hari untuk memvalidasi pairing, reconnect, pengiriman, receipt, dan perilaku identitas LID dengan `whatsmeow` + PostgreSQL.
 

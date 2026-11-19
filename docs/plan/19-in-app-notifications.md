@@ -17,8 +17,8 @@ Mengganti ikon bel placeholder di header dengan pusat notifikasi in-app: daftar 
 | UI | Ikon bel di header hanya placeholder; belum ada dropdown/panel. |
 | Model | Belum ada tabel notifikasi. |
 | API | Belum ada endpoint notifikasi. |
-| Realtime | WebSocket tenant `/api/v1/realtime/ws` sudah dipakai Devices + Broadcast. |
-| Event | Device status, broadcast, dan webhook sudah punya sumber data; biaya per pesan dihitung di plan 23. |
+| Realtime | WebSocket tenant `/api/v1/realtime/ws` sudah dipakai Devices + Siaran. |
+| Event | Device status, siaran, dan webhook sudah punya sumber data; biaya per pesan dihitung di plan 23. |
 
 ## 3. Ruang Lingkup
 
@@ -29,7 +29,7 @@ Mengganti ikon bel placeholder di header dengan pusat notifikasi in-app: daftar 
 | Badge unread di header | Notifikasi lintas tenant |
 | Panel/dropdown notifikasi + navigasi ke resource | Notifikasi untuk super admin |
 | Realtime `notification.created` | Retensi notifikasi (ikut kebijakan retensi) |
-| Sumber event awal: device, broadcast, webhook, biaya | Notifikasi chat per pesan |
+| Sumber event awal: device, siaran, webhook, biaya | Notifikasi chat per pesan |
 
 ## 4. Keputusan yang Perlu Dikonfirmasi
 
@@ -94,7 +94,7 @@ Semua endpoint tenant-scoped dan hanya untuk user yang login.
 ### 6.3 Integrasi event
 
 - Buat helper `notification.Notify(ctx, tenantID, type, resource, payload)`.
-- Panggil dari service device/broadcast/webhook/usage setelah transaksi sukses.
+- Panggil dari service device/siaran/webhook/usage setelah transaksi sukses.
 - Jangan menggagalkan operasi utama jika pembuatan notifikasi gagal; log `warn`.
 - Kirim realtime `notification.created` ke user terkait lewat hub yang sudah ada.
 - Audit tidak perlu per notifikasi; cukup log terstruktur.
@@ -134,7 +134,7 @@ Semua endpoint tenant-scoped dan hanya untuk user yang login.
 - [ ] Notifikasi dapat ditandai dibaca (satu/semua).
 - [ ] Notifikasi baru muncul realtime tanpa refresh.
 - [ ] Notifikasi terisolasi per tenant/user.
-- [ ] Event device, broadcast, webhook, dan (opsional) biaya tercakup.
+- [ ] Event device, siaran, webhook, dan (opsional) biaya tercakup.
 - [ ] `docs/feat/21-NOTIFICATIONS.md` diperbarui penuh; `docs/feat/11-APP-SHELL.md` diperbarui (bel + badge di shell).
 
 ## 10. Risiko

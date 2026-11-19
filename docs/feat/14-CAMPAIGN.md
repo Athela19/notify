@@ -13,8 +13,8 @@ Kampanye pemasaran berseri: campaign builder, lead capture & management, drip ca
 
 ## Yang Sudah Ada di Kode Hari Ini
 
-- Broadcast MVP (feat/04): multi-nomor, progress, cancel, retry via resend.
-- Broadcast scheduler (plan 18, belum dikerjakan) akan menjadi mesin waktu untuk drip.
+- Siaran MVP (feat/04): multi-nomor, progress, cancel, retry via resend.
+- Siaran scheduler (plan 18, belum dikerjakan) akan menjadi mesin waktu untuk drip.
 - Segmentasi/tag kontak belum ada (plan 25).
 
 ## Requirement (ringkas)

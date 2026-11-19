@@ -224,13 +224,13 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrDeviceNotConnected):
 		status, code, message = http.StatusConflict, "DEVICE_NOT_CONNECTED", "Perangkat yang dipilih belum terhubung."
 	case errors.Is(err, ErrTooManyRecipients):
-		status, code, message = http.StatusUnprocessableEntity, "TOO_MANY_RECIPIENTS", "Maksimal 500 penerima per broadcast."
+		status, code, message = http.StatusUnprocessableEntity, "TOO_MANY_RECIPIENTS", "Maksimal 500 penerima per siaran."
 	case errors.Is(err, ErrNoRecipients):
 		status, code, message = http.StatusUnprocessableEntity, "NO_RECIPIENTS", "Tambahkan minimal satu nomor penerima."
 	case errors.Is(err, ErrQueueLimit):
 		status, code, message = http.StatusTooManyRequests, "QUEUE_LIMIT_EXCEEDED", "Antrean pesan sudah penuh. Coba lagi nanti."
 	case errors.Is(err, ErrInvalidState):
-		status, code, message = http.StatusUnprocessableEntity, "INVALID_STATE", "Broadcast ini sudah tidak bisa dibatalkan."
+		status, code, message = http.StatusUnprocessableEntity, "INVALID_STATE", "Siaran ini sudah tidak bisa dibatalkan."
 	case errors.Is(err, ErrNotFound):
 		status, code, message = http.StatusNotFound, "NOT_FOUND", "Data yang dicari tidak ditemukan."
 	case errors.Is(err, media.ErrTooLarge):

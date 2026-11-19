@@ -9,7 +9,7 @@ Prasyarat: plan 07 (`internal/audit`), plan 08/09/10 untuk aksi yang diaudit.
 
 Menjadikan audit log bisa dibaca dan mencakup seluruh aksi penting, bukan hanya auth dan device.
 
-Saat ini hanya `auth.*` dan `device.*` yang tercatat; messaging, broadcast, API key, webhook, dan perubahan workspace tidak. Tidak ada endpoint baca maupun UI.
+Saat ini hanya `auth.*` dan `device.*` yang tercatat; messaging, siaran, API key, webhook, dan perubahan workspace tidak. Tidak ada endpoint baca maupun UI.
 
 ## 2. Ruang Lingkup
 
@@ -37,7 +37,7 @@ Saat ini hanya `auth.*` dan `device.*` yang tercatat; messaging, broadcast, API 
 | Auth | `auth.register`, `auth.login`, `auth.logout`, `auth.refresh`, `auth.password_reset`, `auth.email_change`, `auth.session_revoke` |
 | Device | `device.create`, `device.delete`, `device.connect`, `device.disconnect`, `device.logout`, `device.reconnect`, `device.deactivate`, `device.activate` |
 | Messaging | `message.send`, `message.resend`, `message.reply` |
-| Broadcast | `broadcast.create`, `broadcast.cancel` |
+| Siaran | `broadcast.create`, `broadcast.cancel` |
 | Tenant | `tenant.update` |
 | API Key | `apikey.create`, `apikey.revoke` |
 | Webhook | `webhook.create`, `webhook.update`, `webhook.delete`, `webhook.rotate_secret`, `webhook.test`, `webhook.redeliver` |
@@ -61,7 +61,7 @@ Aturan:
 func metaFrom(r *http.Request) (ip, requestID string)
 ```
 
-- Untuk messaging dan broadcast, tulis setelah service sukses agar ID resource tersedia.
+- Untuk messaging dan siaran, tulis setelah service sukses agar ID resource tersedia.
 - Untuk aksi yang sudah berada dalam transaksi (device, tenant), tetap gunakan transaksi yang sama.
 - Bila audit gagal, log warning dan lanjut; jangan mengembalikan error ke klien.
 

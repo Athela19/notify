@@ -40,7 +40,7 @@ export default function DeleteDeviceDialog({ device, onClose, onDeleted }: Props
   }
 
   return (
-    <Dialog open={device !== null} onClose={onClose} title="Hapus device?">
+    <Dialog open={device !== null} onClose={onClose} title="Hapus perangkat?">
       <div className="space-y-4">
         {remove.isPending && (
           <ModalStage>
@@ -50,7 +50,7 @@ export default function DeleteDeviceDialog({ device, onClose, onDeleted }: Props
         )}
 
         <ModalMessage
-          detail={device ? `Device “${device.name}” akan dihapus dari daftar.` : undefined}
+          detail={device ? `Perangkat “${device.name}” akan dihapus dari daftar.` : undefined}
         />
 
         {!remove.isPending && (

@@ -236,7 +236,7 @@ export default function Webhooks() {
     <EmptyState
       icon={Webhook}
       title="Belum ada endpoint webhook"
-      description="Terima event device dan pesan secara real-time di server Anda dengan signature HMAC."
+      description="Terima event perangkat dan pesan secara real-time di server Anda dengan signature HMAC."
       action={
         <Button onClick={openCreate}>
           <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

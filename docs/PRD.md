@@ -14,7 +14,7 @@
 
 **Dokumen terkait:** [TRD](./TRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md) · [Spesifikasi fitur](./feat/)
 
-> **Status implementasi:** modul `AUTH` sudah berjalan end-to-end. Modul `DEV` (CRUD + pairing QR + lifecycle) sudah ada tanpa limit device. Modul `MSG` (chat teks & media, riwayat, detail, resend, broadcast) dan `QUEUE` (worker + engine) sudah berjalan. `API`, `WEB`, `RATE`, `ADM`, dan `AUDIT` lanjutan masih spesifikasi. Dashboard menampilkan auth, settings akun, overview, devices, messages, dan broadcast; modul lain masih placeholder.
+> **Status implementasi:** modul `AUTH` sudah berjalan end-to-end. Modul `DEV` (CRUD + pairing QR + lifecycle) sudah ada tanpa limit device. Modul `MSG` (chat teks & media, riwayat, detail, resend, siaran) dan `QUEUE` (worker + engine) sudah berjalan. `API`, `WEB`, `RATE`, `ADM`, dan `AUDIT` lanjutan masih spesifikasi. Dashboard menampilkan auth, settings akun, overview, devices, messages, dan siaran; modul lain masih placeholder.
 
 ---
 
@@ -119,7 +119,7 @@ Pada MVP setiap akun memiliki **satu tenant utama** (1 user : 1 tenant). Struktu
 | Retensi pesan | 30 hari |
 | Pesan outbound | Tidak dibatasi; biaya Rp.500 per pesan (revisi 2026-11-18) |
 | Antrean | 1.000 job queued per tenant |
-| Broadcast / Scheduler | Tidak tersedia |
+| Siaran / Scheduler | Tidak tersedia |
 
 Semua limit dikonfigurasi melalui sistem (tabel konfigurasi + override per tenant), bukan ditanam dalam kode. Tidak ada limit yang menjamin akun WhatsApp bebas pembatasan.
 
@@ -147,7 +147,7 @@ Detail setiap fitur (requirement, aturan, acceptance criteria) berada di folder 
 | MSG | Riwayat pesan | P0 | [04-MESSAGING.md](./feat/04-MESSAGING.md) |
 | MSG | Conversation inbox | P0 | [04-MESSAGING.md](./feat/04-MESSAGING.md) |
 | MSG | Image dan document | P1 | [04-MESSAGING.md](./feat/04-MESSAGING.md) |
-| MSG | Broadcast | P2 | [04-MESSAGING.md](./feat/04-MESSAGING.md) |
+| MSG | Siaran | P2 | [04-MESSAGING.md](./feat/04-MESSAGING.md) |
 | MSG | Scheduled message | P2 | [04-MESSAGING.md](./feat/04-MESSAGING.md) |
 | API | Create & revoke API Key | P0 | [05-API-KEY.md](./feat/05-API-KEY.md) |
 | API | Send message endpoint | P0 | [05-API-KEY.md](./feat/05-API-KEY.md) |
@@ -172,7 +172,7 @@ Detail setiap fitur (requirement, aturan, acceptance criteria) berada di folder 
 
 - WhatsApp Business Cloud API resmi.
 - Chatbot builder dan AI chatbot.
-- Campaign management dan segmentasi broadcast.
+- Campaign management dan segmentasi siaran.
 - Integrasi pembayaran dan subscription billing.
 - Team-based customer service dan assignment percakapan.
 - Contact CRM lanjutan.

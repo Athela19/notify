@@ -97,7 +97,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - [x] Session pulih setelah restart tanpa scan ulang (claim `connected` + keepAlive).
 - [x] Disconnect mempertahankan session; Logout menghapusnya + clear phone.
 - [x] Nonaktifkan → `suspended`; ban WhatsApp (`TemporaryBan`) → `suspended`.
-- [x] Delete menghapus kredensial session (engine orphan purge) dan membatalkan job/pesan/broadcast tertunda.
+- [x] Delete menghapus kredensial session (engine orphan purge) dan membatalkan job/pesan/siaran tertunda.
 - [x] QR dan session tidak muncul di log (redaction + `qr issued` tanpa payload).
 - [x] Tenant suspend enforcement: worker menunda job, engine melepas lease tanpa hapus session, reaktivasi tanpa pairing ulang (plan 05).
 
@@ -123,7 +123,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - Desktop: datagrid dengan **pagination footer** 10 data per page. Header kolom (`DataListHeader`) dan footer pagination (`Pagination`) dibuat **sama persis**: tinggi `h-11`, font Inter `text-xs font-semibold`, warna `text-neutral-500`, padding horizontal `px-5`, border `neutral-200`.
 - Mobile: setiap device ditampilkan sebagai **kartu data dengan background putih** (item card saja); **tidak ada card pembungkus utama** dan tanpa padding container. Tanpa pagination; memakai **infinite scroll** 10 data per fetch (`page`/`per_page=10`) dengan sentinel `IntersectionObserver` sampai semua data termuat.
 - Kolom aksi memakai ikon tiga titik **vertikal** (`MoreVertical`) yang membuka dropdown menu (`DeviceActionsMenu`), bukan tombol aksi terpisah.
-- Pagination desain standar untuk semua daftar di halaman (Devices desktop, Broadcast, Webhooks, API Keys, dialog delivery/penerima, riwayat pesan) adalah **10 data per page** (`PER_PAGE = 10`).
+- Pagination desain standar untuk semua daftar di halaman (Devices desktop, Siaran, Webhooks, API Keys, dialog delivery/penerima, riwayat pesan) adalah **10 data per page** (`PER_PAGE = 10`).
 - Loading baris memakai `ListRowsSkeleton`/`ListCardsSkeleton` dari `components/ui/DataListSkeleton.tsx`; desktop menampilkan pagination saat loading, mobile menampilkan skeleton kartu.
 - `Select` = custom listbox (bukan native `<select>`/OS dropdown); selected `brand-50` + check icon.
 - Toolbar filter: `SearchFilterBar` + `SearchInput` + `FilterSelect` di `PageHeader`.
@@ -143,7 +143,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 ### Deviasi
 
 - **FR-DEV-001 / PRD §3.3:** tidak ada batas jumlah device (limit paket ditunda).
-- Hapus device membatalkan `jobs`/`messages` queued|processing dan broadcast queued|running pada device yang sama (`CancelPendingForDevice`).
+- Hapus device membatalkan `jobs`/`messages` queued|processing dan siaran queued|running pada device yang sama (`CancelPendingForDevice`).
 
 ### Verifikasi
 

@@ -1,10 +1,10 @@
 # Notify
 
-WhatsApp Notification & Messaging Gateway multi-tenant: hubungkan akun WhatsApp, kelola device, kirim dan terima pesan, jalankan broadcast, lalu pantau semuanya dari dashboard.
+WhatsApp Notification & Messaging Gateway multi-tenant: hubungkan akun WhatsApp, kelola device, kirim dan terima pesan, jalankan siaran, lalu pantau semuanya dari dashboard.
 
 Notify terdiri dari backend Go, database PostgreSQL, engine WhatsApp berbasis `whatsmeow`, queue worker, dan dashboard React. API memakai autentikasi cookie sesi dashboard; integrasi server-ke-server memakai API key Bearer.
 
-> **Status:** MVP aktif. Authentication, Google SSO, Devices (CRUD + pairing QR + lifecycle), Messaging 1:1 (teks & media keluar, riwayat, detail, resend), Broadcast (multi-nomor/CSV/file), Dashboard, Queue/Worker, Engine, API key (Bearer), dan Webhook sudah berjalan.
+> **Status:** MVP aktif. Authentication, Google SSO, Devices (CRUD + pairing QR + lifecycle), Messaging 1:1 (teks & media keluar, riwayat, detail, resend), Siaran (multi-nomor/CSV/file), Dashboard, Queue/Worker, Engine, API key (Bearer), dan Webhook sudah berjalan.
 >
 > **Penting:** Integrasi WhatsApp memakai protokol WhatsApp Web tidak resmi melalui `whatsmeow`, **bukan** WhatsApp Business Platform resmi milik Meta. Penggunaan berisiko terkena pembatasan atau banned. Gunakan nomor khusus, patuhi ketentuan WhatsApp, dan jangan menganggap ini jalur resmi untuk notifikasi bisnis kritikal.
 >
@@ -42,8 +42,8 @@ Notify menyediakan satu workspace per tenant untuk:
 1. Menghubungkan satu atau beberapa nomor WhatsApp sebagai **device**.
 2. Mengirim pesan teks dan lampiran ke kontak WhatsApp.
 3. Menerima pesan masuk dan menampilkannya sebagai percakapan.
-4. Mengirim broadcast ke banyak penerima sekaligus.
-5. Memantau status device, pesan, broadcast, dan aktivitas dari dashboard.
+4. Mengirim siaran ke banyak penerima sekaligus.
+5. Memantau status device, pesan, siaran, dan aktivitas dari dashboard.
 
 Setiap user yang mendaftar otomatis mendapat tenant sendiri. Saat ini satu tenant efektif dimiliki satu user; multi-user dan role management belum diimplementasikan.
 
@@ -59,12 +59,12 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 | Device management | Selesai | CRUD, pairing QR, disconnect/reconnect, logout, nonaktifkan/aktifkan, soft delete. |
 | WhatsApp engine | Selesai dasar | Session store PostgreSQL, lease device, pairing, restore session, reconnect, deteksi logout/ban. |
 | Messaging 1:1 | Selesai untuk teks & media keluar | Media masuk baru dicatat sebagai metadata/placeholder; file masuk belum diunduh (plan 06). |
-| Broadcast | Selesai untuk kirim langsung | Penerima manual/CSV, teks dan/atau file, progress realtime, cancel sisa antrean. |
+| Siaran | Selesai untuk kirim langsung | Penerima manual/CSV, teks dan/atau file, progress realtime, cancel sisa antrean. |
 | Queue & worker | Selesai | Queue PostgreSQL, serial per device, pacing, lease, reaper, retry terbatas. |
-| Realtime WebSocket | Selesai | Device pairing/status dan event tenant (device, broadcast, chat). |
+| Realtime WebSocket | Selesai | Device pairing/status dan event tenant (device, siaran, chat). |
 | API key / Bearer auth | Selesai | Bearer auth + manajemen key (`sk_live_*`), scope, revoke; lihat [feat/05-API-KEY](docs/feat/05-API-KEY.md). |
 | Webhook | Selesai | Outbox + dispatcher + HMAC signature + retry terbatas; lihat [feat/06-WEBHOOK](docs/feat/06-WEBHOOK.md). |
-| Broadcast terjadwal | Belum | Broadcast langsung dikirim; scheduler belum ada. |
+| Siaran terjadwal | Belum | Siaran langsung dikirim; scheduler belum ada. |
 | Admin / super admin | Belum | Role `super_admin` ada di skema, tetapi belum ada endpoint, guard, atau UI. |
 | Retensi & pembersihan media | Belum | Belum ada job retensi; file media tidak otomatis dihapus. |
 | Multi-user tenant | Belum | Efektif satu user per tenant. |
@@ -103,9 +103,9 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 - Usage harian masuk/keluar; kuota keluar 500 pesan/hari ditampilkan sebagai informasi (belum di-enforce di jalur kirim).
 - Halaman Devices: daftar, pencarian/filter status, pagination 10/page di desktop, infinite scroll (10/fetch) di mobile, create, pairing QR, dan aksi lifecycle.
 - Halaman Messages: tab Percakapan dan Riwayat; balas, lampiran, detail, timeline status, resend, dan media.
-- Halaman Broadcast: buat broadcast, progres, detail penerima, dan cancel.
+- Halaman Siaran: buat siaran, progres, detail penerima, dan cancel.
 - Settings untuk profil/akun.
-- Realtime WebSocket untuk memperbarui device, broadcast, percakapan, dan status pesan.
+- Realtime WebSocket untuk memperbarui device, siaran, percakapan, dan status pesan.
 - Halaman API Keys dan Webhooks tersedia (list, buat/kelola, deliveries, redeliver).
 
 ### Devices dan Pairing
@@ -160,23 +160,23 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 - Media pesan disajikan lewat endpoint terautentikasi dan tenant-scoped.
 - Realtime `message.created`, `message.status`, dan `conversation.updated` untuk dashboard.
 
-### Broadcast
+### Siaran
 
-- Penerima maksimum 500 per broadcast.
+- Penerima maksimum 500 per siaran.
 - Penerima dapat berasal dari:
   - JSON array `recipients`;
   - field multipart `recipients` (JSON array atau dipisah baris/koma/titik koma);
   - file CSV pada field `csv` (maksimum 2 MB, kolom pertama, header `phone`/`to`/`nomor`/`number` diabaikan);
   - upload file media pada field `file`.
 - Nomor duplikat dihapus sambil mempertahankan urutan.
-- Nomor tidak valid menjadi penerima `skipped`; broadcast tetap dibuat.
-- Broadcast teks bisa memakai JSON; media/CSV memakai multipart.
+- Nomor tidak valid menjadi penerima `skipped`; siaran tetap dibuat.
+- Siaran teks bisa memakai JSON; media/CSV memakai multipart.
 - Satu file media dipakai untuk seluruh penerima.
-- Broadcast langsung di-enqueue; tidak ada penjadwalan.
-- Status broadcast: `draft`, `queued`, `running`, `completed`, `cancelled`, `failed`.
+- Siaran langsung di-enqueue; tidak ada penjadwalan.
+- Status siaran: `draft`, `queued`, `running`, `completed`, `cancelled`, `failed`.
 - Counter total/queued/sent/failed/skipped diperbarui dan dipublikasikan realtime.
 - Cancel bersifat best-effort untuk sisa antrean; pesan yang sudah terkirim tidak bisa ditarik.
-- Daftar broadcast memakai pagination `page`/`per_page`; pencarian lanjutan belum ada.
+- Daftar siaran memakai pagination `page`/`per_page`; pencarian lanjutan belum ada.
 
 ### Queue, Worker, dan Engine
 
@@ -203,7 +203,7 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
                                              │        API         │
                                              │ auth, dashboard,   │
                                              │ devices, messages, │
-                                             │ broadcast, WS hub  │
+                                             │ siaran, WS hub  │
                                              └───┬────────────┬───┘
                                                  │            │
                                    SQL (pgx)     │            │ media files
@@ -230,7 +230,7 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 | Komponen | Fungsi |
 |---|---|
 | `frontend` | Dashboard React; di dev memakai Vite, di Compose dilayani Nginx. |
-| `api` | HTTP API, autentikasi, CRUD, enqueue pesan/broadcast, penyajian media, dan WebSocket hub. |
+| `api` | HTTP API, autentikasi, CRUD, enqueue pesan/siaran, penyajian media, dan WebSocket hub. |
 | `worker` | Mengklaim job `send_message`, memublikasikan command ke engine, memantau hasil, dan menjalankan reaper. |
 | `engine` | Mengelola koneksi WhatsApp (`whatsmeow`), pairing QR, session, pengiriman, pesan masuk, dan receipt. |
 | `dispatcher` | Memproses outbox webhook dengan HMAC signature, retry terbatas, dan backoff exponential. |
@@ -294,7 +294,7 @@ notify/
 │   │   ├── auth/                # sesi, OTP, Google SSO, guard, mailer, rate limit
 │   │   ├── device/              # CRUD, pairing, lifecycle, WS device
 │   │   ├── messaging/           # pesan, conversation, status, media, realtime
-│   │   ├── broadcast/           # broadcast, recipient, progress
+│   │   ├── siaran/           # siaran, recipient, progress
 │   │   ├── dashboard/           # overview, stats, activities, usage
 │   │   ├── media/               # penyimpanan, path safety, inline policy
 │   │   ├── queue/               # job, worker, reaper
@@ -313,8 +313,8 @@ notify/
 │   └── go.sum
 ├── frontend/
 │   ├── src/
-│   │   ├── pages/               # auth, Overview, Devices, Messages, Broadcast, Settings
-│   │   ├── components/          # layout, UI, devices, messages, broadcast
+│   │   ├── pages/               # auth, Overview, Devices, Messages, Siaran, Settings
+│   │   ├── components/          # layout, UI, devices, messages, siaran
 │   │   ├── hooks/               # TanStack Query hooks
 │   │   ├── services/            # pemanggilan API
 │   │   ├── lib/                 # helper
@@ -472,7 +472,7 @@ Untuk pengembangan lokal:
 2. Daftar akun baru.
 3. Verifikasi email dengan OTP yang dikirim SMTP (atau login dengan Google jika SSO aktif).
 4. Buat device, lalu klik Connect dan scan QR.
-5. Setelah device `connected`, buka Messages atau Broadcast.
+5. Setelah device `connected`, buka Messages atau Siaran.
 
 ## Konfigurasi Environment
 
@@ -606,7 +606,7 @@ Tabel runtime tambahan:
 | `message_status_events` | Timeline status per pesan. |
 | `idempotency_keys` | Idempotency 24 jam untuk pengiriman. |
 | `jobs` | Queue durable `send_message`. |
-| `broadcasts` | Header broadcast dan counter. |
+| `broadcasts` | Header siaran dan counter. |
 | `broadcast_recipients` | Penerima, status, message ID, alasan gagal. |
 | `usage_counters` | Counter harian masuk/keluar per tenant. |
 
@@ -721,10 +721,10 @@ Aturan request:
 
 ### Request dan Response
 
-Body JSON maksimum umumnya 1 MB (broadcast 2 MB). Field yang tidak dikenal ditolak. Untuk multipart:
+Body JSON maksimum umumnya 1 MB (siaran 2 MB). Field yang tidak dikenal ditolak. Untuk multipart:
 
 - Pesan/balasan: total body maksimum 17 MB (file maksimum 16 MB).
-- Broadcast: total body maksimum 20 MB; file CSV maksimum 2 MB.
+- Siaran: total body maksimum 20 MB; file CSV maksimum 2 MB.
 
 Success envelope:
 
@@ -879,13 +879,13 @@ Field kirim pesan JSON:
 
 `from`/`to` pada riwayat memakai timestamp RFC3339. `direction` berisi `inbound`/`outbound`; `status` mengikuti status pesan.
 
-### Endpoint Broadcast
+### Endpoint Siaran
 
 Prefix: `/api/v1`. Semua memakai sesi dashboard; mutasi wajib CSRF dan Origin.
 
 | Method | Endpoint | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/broadcasts` | sesi | Daftar broadcast: `device_id`, `status`, `page`, `per_page`. |
+| GET | `/broadcasts` | sesi | Daftar siaran: `device_id`, `status`, `page`, `per_page`. |
 | POST | `/broadcasts` | sesi + CSRF | Buat + enqueue; `202`. |
 | GET | `/broadcasts/{id}` | sesi | Detail + counter. |
 | GET | `/broadcasts/{id}/recipients` | sesi | Daftar penerima: `page`, `per_page`. |
@@ -907,7 +907,7 @@ Multipart (teks dan/atau media/CSV):
 | Field | Isi |
 |---|---|
 | `device_id` | UUID device. |
-| `name` | Nama broadcast (opsional). |
+| `name` | Nama siaran (opsional). |
 | `text` | Teks/caption. |
 | `recipients` | JSON array atau daftar dipisah baris/koma/titik koma. |
 | `csv` | File CSV, maksimum 2 MB, kolom pertama. |
@@ -926,7 +926,7 @@ Multipart (teks dan/atau media/CSV):
 
 | Method | Endpoint | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/realtime/ws` | sesi + email terverifikasi | WebSocket event tenant (device, broadcast, chat). |
+| GET | `/realtime/ws` | sesi + email terverifikasi | WebSocket event tenant (device, siaran, chat). |
 | GET | `/devices/{id}/ws` | sesi + pemilik device | WebSocket QR/status pairing device. |
 
 Detail event ada di [WebSocket](#websocket).
@@ -1111,9 +1111,9 @@ curl -i -X POST http://localhost:8080/api/v1/conversations/<conversation_id>/mes
 
 Balas dengan lampiran memakai multipart field `text` dan `file`.
 
-### 6. Broadcast
+### 6. Siaran
 
-Broadcast teks:
+Siaran teks:
 
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/broadcasts \
@@ -1129,7 +1129,7 @@ curl -i -X POST http://localhost:8080/api/v1/broadcasts \
   }'
 ```
 
-Broadcast dengan CSV dan lampiran:
+Siaran dengan CSV dan lampiran:
 
 ```bash
 curl -i -X POST http://localhost:8080/api/v1/broadcasts \
@@ -1172,7 +1172,7 @@ curl -s -b cookies.txt \
 - Tipe aman ditampilkan `inline`: JPEG, PNG, WebP, GIF, MP3, OGG, MP4 audio, WAV, AMR, MP4 video, WebM, PDF. Selain itu dikirim sebagai `attachment`.
 - SVG/HTML tidak di-inline.
 - Media masuk dari WhatsApp **belum diunduh**; yang tersimpan hanya tipe/caption/note. Implementasi unduhan ada di plan 06.
-- Tidak ada pembersihan media otomatis; file tetap ada setelah pesan/broadcast dihapus sampai plan retensi dikerjakan.
+- Tidak ada pembersihan media otomatis; file tetap ada setelah pesan/siaran dihapus sampai plan retensi dikerjakan.
 
 Di Docker Compose, media berada di volume `media_data`. Backup volume ini bersama database jika riwayat media penting.
 
@@ -1246,7 +1246,7 @@ Contoh:
 |---|---|
 | `200 OK` | Berhasil. |
 | `201 Created` | Resource dibuat (register, create device). |
-| `202 Accepted` | Diterima untuk diproses asynchronous (send, resend, connect, broadcast). |
+| `202 Accepted` | Diterima untuk diproses asynchronous (send, resend, connect, siaran). |
 | `204 No Content` | Berhasil tanpa body (logout, delete, mark read). |
 | `400 Bad Request` | Body/format request tidak valid. |
 | `401 Unauthorized` | Sesi tidak ada/kedaluwarsa atau kredensial salah. |
@@ -1279,9 +1279,9 @@ Contoh:
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Key sama dipakai untuk payload berbeda. |
 | `MESSAGE_TOO_LONG` | 422 | Teks melebihi 4096 karakter. |
 | `MEDIA_TOO_LARGE` | 422 | File melebihi 16 MB. |
-| `TOO_MANY_RECIPIENTS` | 422 | Broadcast melebihi 500 penerima. |
-| `NO_RECIPIENTS` | 422 | Broadcast tanpa penerima valid. |
-| `INVALID_STATE` | 422 | Broadcast/pesan tidak bisa diproses pada status saat ini. |
+| `TOO_MANY_RECIPIENTS` | 422 | Siaran melebihi 500 penerima. |
+| `NO_RECIPIENTS` | 422 | Siaran tanpa penerima valid. |
+| `INVALID_STATE` | 422 | Siaran/pesan tidak bisa diproses pada status saat ini. |
 | `RATE_LIMITED` | 429 | Rate limit autentikasi. |
 | `OTP_TOO_MANY_ATTEMPTS` | 429 | Percobaan OTP per token habis. |
 | `QUEUE_LIMIT_EXCEEDED` | 429 | Antrean tenant mencapai 1000 job. |
@@ -1434,12 +1434,12 @@ Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell lo
 - Path di message harus berada di subdirektori tenant.
 - File yang hilang menghasilkan `404`; storage bermasalah menghasilkan `503 MEDIA_STORAGE_UNAVAILABLE`.
 
-### Broadcast gagal dibuat
+### Siaran gagal dibuat
 
 - Minimal satu penerima valid.
 - Maksimum 500 penerima setelah deduplikasi.
 - CSV maksimum 2 MB dan memakai kolom pertama.
-- Nomor tidak valid menjadi `skipped`, bukan selalu menggagalkan seluruh broadcast.
+- Nomor tidak valid menjadi `skipped`, bukan selalu menggagalkan seluruh siaran.
 - Untuk media/CSV gunakan multipart, bukan JSON.
 - Periksa `QUEUE_LIMIT_EXCEEDED` bila antrean tenant penuh.
 
@@ -1490,7 +1490,7 @@ Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell lo
 
 ### Batasan Saat Ini
 
-- Belum ada broadcast terjadwal.
+- Belum ada siaran terjadwal.
 - Belum ada admin panel; role `super_admin` hanya ada di skema.
 - Belum ada multi-user tenant/role.
 - Belum ada unduhan media masuk.
@@ -1512,14 +1512,14 @@ Sumber: [`docs/plan/README.md`](./docs/plan/README.md).
 | 05 | Tenant enforcement | Suspend tenant berlaku di worker dan engine. |
 | 06 | Inbound media | Unduh dan simpan media masuk. |
 | 07 | Workspace settings | Ubah workspace, kelola sesi, ekstrak audit. |
-| 08 | Broadcast pagination | Penguatan pagination/pencarian broadcast dan penerima. |
+| 08 | Siaran pagination | Penguatan pagination/pencarian siaran dan penerima. |
 | 09 | API keys | API key, Bearer auth, scope, rate limit. |
 | 10 | Webhooks | Outbox, dispatcher, signature, retry, UI. |
 | 11 | Audit log | Cakupan audit, endpoint baca, UI. |
 | 12 | Retention | Retensi data dan pembersihan media. |
 | 13 | Observability | Request ID lanjutan, metrik, readiness. |
 
-Belum dijadwalkan: admin, API documentation/OpenAPI, broadcast scheduler, notifikasi in-app, hapus/ekspor akun, multi-user tenant.
+Belum dijadwalkan: admin, API documentation/OpenAPI, siaran scheduler, notifikasi in-app, hapus/ekspor akun, multi-user tenant.
 
 ## Dokumentasi
 

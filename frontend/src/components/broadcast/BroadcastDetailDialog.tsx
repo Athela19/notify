@@ -139,7 +139,7 @@ export default function BroadcastDetailDialog({
   return (
     <Dialog
       open={open}
-      title={broadcast.name || 'Detail broadcast'}
+      title={broadcast.name || 'Detail siaran'}
       description={`${broadcast.device_name ?? broadcast.device_id} · ${formatDateTime(broadcast.created_at)}`}
       onClose={onClose}
       className="max-w-3xl"

@@ -15,7 +15,7 @@ Saat ini `cmd/dispatcher` hanya heartbeat dan tidak ada event yang pernah dibuat
 
 | Masuk | Di luar |
 |---|---|
-| Tabel endpoint, event, delivery | Event `broadcast.*` |
+| Tabel endpoint, event, delivery | Event `siaran.*` |
 | Outbox untuk event pesan dan device | Ordering terjamin |
 | Dispatcher + HMAC + retry + auto-pause | Distribusi multi-region |
 | SSRF guard | UI analitik success rate historis |

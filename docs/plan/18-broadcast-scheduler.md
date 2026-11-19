@@ -1,4 +1,4 @@
-# Rencana — Broadcast Terjadwal
+# Rencana — Siaran Terjadwal
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
@@ -8,15 +8,15 @@ Dokumen acuan: `docs/PRD.md`, `docs/TRD.md` (§3.9–3.10), `docs/ERD.md` (§3.9
 
 ## 1. Tujuan
 
-Memungkinkan tenant menjadwalkan broadcast pada waktu tertentu, melihat status terjadwal, dan membatalkannya sebelum mulai dikirim.
+Memungkinkan tenant menjadwalkan siaran pada waktu tertentu, melihat status terjadwal, dan membatalkannya sebelum mulai dikirim.
 
 ## 2. Kondisi Saat Ini
 
 | Area | Fakta |
 |---|---|
-| Pengiriman | Broadcast langsung di-expand menjadi `messages` + job `send_message` saat dibuat. |
+| Pengiriman | Siaran langsung di-expand menjadi `messages` + job `send_message` saat dibuat. |
 | Status | `draft`, `queued`, `running`, `completed`, `cancelled`, `failed`. |
-| Scheduler | Belum ada kolom waktu kirim dan belum ada proses yang memulai broadcast terjadwal. |
+| Scheduler | Belum ada kolom waktu kirim dan belum ada proses yang memulai siaran terjadwal. |
 | Cancel | Best-effort membatalkan sisa `pending`/`queued`. |
 | Segmentasi | Hanya daftar nomor manual/CSV; belum ada segmentasi kontak lanjutan. |
 
@@ -25,8 +25,8 @@ Memungkinkan tenant menjadwalkan broadcast pada waktu tertentu, melihat status t
 | Masuk | Di luar |
 |---|---|
 | Kolom `scheduled_at` + status `scheduled` | Segmentasi kontak lanjutan |
-| Pembuatan broadcast terjadwal via UI/API | Pengulangan otomatis (recurring broadcast) |
-| Proses worker/dispatcher yang memulai broadcast jatuh tempo | Template pesan |
+| Pembuatan siaran terjadwal via UI/API | Pengulangan otomatis (recurring siaran) |
+| Proses worker/dispatcher yang memulai siaran jatuh tempo | Template pesan |
 | Edit jadwal dan cancel sebelum mulai | A/B testing |
 | Zona waktu tenant pada tampilan dan validasi | Penjadwalan per penerima |
 | Notifikasi/toast status terjadwal | Billing |
@@ -38,11 +38,11 @@ Memungkinkan tenant menjadwalkan broadcast pada waktu tertentu, melihat status t
 | 1 | Status baru | Tambah `scheduled` ke constraint `broadcasts.status`. |
 | 2 | Kapan expand penerima | Saat jatuh tempo, bukan saat dibuat, agar kondisi device terbaru dipakai. |
 | 3 | Sumber waktu | `scheduled_at timestamptz` (UTC); input UI memakai zona waktu tenant. |
-| 4 | Toleransi | Broadcast yang terlewat (worker mati) dijalankan segera setelah worker hidup, maksimal 24 jam; lebih dari itu ditandai `failed` dengan alasan `MISSED_SCHEDULE`. |
+| 4 | Toleransi | Siaran yang terlewat (worker mati) dijalankan segera setelah worker hidup, maksimal 24 jam; lebih dari itu ditandai `failed` dengan alasan `MISSED_SCHEDULE`. |
 | 5 | Edit | Hanya boleh mengubah `scheduled_at` dan konten selama status `scheduled`. |
 | 6 | Cancel | `cancelled` tanpa mengirim apa pun. |
-| 7 | Concurrency | Klaim broadcast dengan `SELECT … FOR UPDATE SKIP LOCKED` agar tidak dobel. |
-| 8 | Batas | Tetap 500 penerima/broadcast. Tidak ada kuota harian; setiap pesan dihitung Rp.500/pesan (plan 23). |
+| 7 | Concurrency | Klaim siaran dengan `SELECT … FOR UPDATE SKIP LOCKED` agar tidak dobel. |
+| 8 | Batas | Tetap 500 penerima/siaran. Tidak ada kuota harian; setiap pesan dihitung Rp.500/pesan (plan 23). |
 
 ## 5. Migrasi Database
 
@@ -87,7 +87,7 @@ FOR UPDATE SKIP LOCKED
 LIMIT 10;
 ```
 
-- Untuk setiap broadcast: set `running`, expand penerima, enqueue pesan/job, lalu lanjutkan alur yang sudah ada.
+- Untuk setiap siaran: set `running`, expand penerima, enqueue pesan/job, lalu lanjutkan alur yang sudah ada.
 - Jika device tidak valid atau workspace dihapus, tandai penerima `failed`/`skipped` dengan alasan yang sesuai.
 - Job scheduler harus idempoten dan aman saat multi-instance.
 
@@ -104,38 +104,38 @@ LIMIT 10;
 
 - Audit `broadcast.schedule` dan `broadcast.schedule_update`.
 - Kirim event realtime `broadcast.scheduled` agar daftar ter-refresh.
-- Webhook broadcast belum ada; tetap di luar scope.
+- Webhook siaran belum ada; tetap di luar scope.
 
 ## 7. Frontend
 
-- Wizard broadcast menambah langkah/opsi **Kirim sekarang** vs **Jadwalkan**.
+- Wizard siaran menambah langkah/opsi **Kirim sekarang** vs **Jadwalkan**.
 - Input tanggal + waktu memakai zona waktu tenant; tampilkan ringkasan “Akan dikirim 20 Nov 2026, 09.00 WIB”.
-- Daftar broadcast menampilkan badge `Terjadwal` dan waktu kirim.
+- Daftar siaran menampilkan badge `Terjadwal` dan waktu kirim.
 - Aksi **Batalkan jadwal** memakai dialog konfirmasi; respons via toast.
-- Detail broadcast terjadwal menampilkan penerima dan jadwal, belum ada progress pengiriman.
+- Detail siaran terjadwal menampilkan penerima dan jadwal, belum ada progress pengiriman.
 
 ## 8. Verifikasi
 
 - Unit test validasi waktu dan transisi status.
 - Integration test:
-  - Broadcast `scheduled_at` di masa depan tidak langsung mengirim.
+  - Siaran `scheduled_at` di masa depan tidak langsung mengirim.
   - Setelah waktu lewat, worker mengirim dan status berubah.
-  - Dua worker tidak memproses broadcast yang sama.
+  - Dua worker tidak memproses siaran yang sama.
   - Cancel sebelum jatuh tempo tidak mengirim apa pun.
-  - Broadcast terlewat > 24 jam ditandai gagal.
+  - Siaran terlewat > 24 jam ditandai gagal.
   - Perhitungan Rp.500/pesan dihormati saat eksekusi (plan 23).
 - Manual: buat jadwal, ubah jadwal, cancel, lihat badge dan toast.
 - `go vet ./...`, `go test ./...`, `npm run build`.
 
 ## 9. Acceptance Criteria
 
-- [ ] Broadcast dapat dijadwalkan pada waktu tertentu.
-- [ ] Broadcast terjadwal tidak mengirim sebelum waktunya.
-- [ ] Worker memproses broadcast jatuh tempo secara idempoten.
+- [ ] Siaran dapat dijadwalkan pada waktu tertentu.
+- [ ] Siaran terjadwal tidak mengirim sebelum waktunya.
+- [ ] Worker memproses siaran jatuh tempo secara idempoten.
 - [ ] Jadwal dapat diubah/dibatalkan selama status `scheduled`.
 - [ ] Zona waktu tenant ditampilkan dan divalidasi dengan benar.
-- [ ] Broadcast terlewat memiliki status akhir yang jelas.
-- [ ] Dokumentasi `docs/feat/04-MESSAGING.md` diperbarui (bagian broadcast terjadwal).
+- [ ] Siaran terlewat memiliki status akhir yang jelas.
+- [ ] Dokumentasi `docs/feat/04-MESSAGING.md` diperbarui (bagian siaran terjadwal).
 - [ ] `docs/feat/07-QUEUE.md` diperbarui bila perilaku worker/queue berubah.
 
 ## 10. Risiko

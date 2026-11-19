@@ -9,18 +9,18 @@
 
 ## Tujuan
 
-Notifikasi in-app + badge unread realtime ke pengguna dashboard (device terhubung/terputus/login, broadcast selesai/gagal, webhook dinonaktifkan, milestone biaya), tersimpan dan dapat di-mark-read.
+Notifikasi in-app + badge unread realtime ke pengguna dashboard (device terhubung/terputus/login, siaran selesai/gagal, webhook dinonaktifkan, milestone biaya), tersimpan dan dapat di-mark-read.
 
 ## Yang Sudah Ada di Kode Hari Ini
 
 - Realtime WebSocket tenant (`/api/v1/realtime/ws`) sudah tersedia.
-- Sumber event device/broadcast/webhook sudah ada (metering + handler).
+- Sumber event device/siaran/webhook sudah ada (metering + handler).
 - Tidak ada tabel `notifications`, tidak ada bell/badge di AppShell, tidak ada preferensi notifikasi.
 
 ## Requirement (ringkas)
 
 - FR-NTF-001 List notifikasi (unread count, mark read, mark all).
-- FR-NTF-002 Event awal: device.*, broadcast.*, webhook.disabled; `billing.cost_milestone` opsional.
+- FR-NTF-002 Event awal: device.*, siaran.*, webhook.disabled; `billing.cost_milestone` opsional.
 - FR-NTF-003 Deduplikasi `(user_id, type, resource_id, day)`.
 - FR-NTF-004 Push via WebSocket realtime yang sudah ada; tidak menambah komponen baru.
 

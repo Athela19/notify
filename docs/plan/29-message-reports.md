@@ -14,7 +14,7 @@ Halaman laporan terpadu: sent / incoming / outgoing / delivered / read / failed 
 
 | Area | Fakta |
 |---|---|
-| Status events | `message_status_events` (sent/delivered/read/failed) tercatat; broadcast progress dihitung dari ini. |
+| Status events | `message_status_events` (sent/delivered/read/failed) tercatat; siaran progress dihitung dari ini. |
 | Dashboard | `GET /dashboard/stats` — agregat periode; bukan laporan per pesan. |
 | Riwayat pesan | Filter + detail ada di Messages; tidak ada ekspor. |
 | Ekspor | Tidak ada endpoint ekspor laporan. |

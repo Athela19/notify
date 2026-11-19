@@ -1,9 +1,9 @@
 import type { DeliveryStatus, WebhookStatus } from '../types/webhook.ts'
 
 export const webhookEvents = [
-  { value: 'device.connected', label: 'Device terhubung' },
-  { value: 'device.disconnected', label: 'Device terputus' },
-  { value: 'device.logged_out', label: 'Device logout' },
+  { value: 'device.connected', label: 'Perangkat terhubung' },
+  { value: 'device.disconnected', label: 'Perangkat terputus' },
+  { value: 'device.logged_out', label: 'Perangkat logout' },
   { value: 'message.received', label: 'Pesan masuk' },
   { value: 'message.sent', label: 'Pesan terkirim' },
   { value: 'message.delivered', label: 'Pesan delivered' },

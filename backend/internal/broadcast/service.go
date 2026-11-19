@@ -85,7 +85,7 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		name = "Broadcast " + time.Now().Format("02 Jan 15:04")
+		name = "Siaran " + time.Now().Format("02 Jan 15:04")
 	}
 
 	msgType := "text"

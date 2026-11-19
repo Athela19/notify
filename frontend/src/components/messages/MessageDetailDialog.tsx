@@ -9,7 +9,6 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 import { useMessage } from '../../hooks/useMessages.ts'
 import {
   isMediaMessage,
@@ -20,18 +19,10 @@ import {
 import type { Message } from '../../types/message.ts'
 import { messageMediaUrl } from '../../services/messages.ts'
 import Badge from '../ui/Badge.tsx'
+import DetailRow from '../ui/DetailRow.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import IconButton from '../ui/IconButton.tsx'
 import { useToast } from '../ui/Toast.tsx'
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <dt className="shrink-0 text-[12px] text-neutral-500">{label}</dt>
-      <dd className="break-words text-right text-[13px] text-neutral-800">{children}</dd>
-    </div>
-  )
-}
 
 function attachmentIcon(message: Message): LucideIcon {
   const mime = message.content?.media_mime ?? ''
@@ -121,23 +112,23 @@ export default function MessageDetailDialog({ messageId, onClose }: { messageId:
 
       {message && (
         <dl className="space-y-4">
-          <Row label="Dari">
+          <DetailRow label="Dari">
             {message.direction === 'outbound'
               ? message.device_phone || message.device_name || '—'
               : message.to || '—'}
-          </Row>
+          </DetailRow>
           <hr className="border-neutral-200" />
-          <Row label="Kepada">
+          <DetailRow label="Kepada">
             {message.direction === 'outbound'
               ? message.to || '—'
               : message.device_phone || message.device_name || '—'}
-          </Row>
+          </DetailRow>
           <hr className="border-neutral-200" />
-          <Row label="Sumber">{message.source || 'platform'}</Row>
+          <DetailRow label="Sumber">{message.source || 'platform'}</DetailRow>
           <hr className="border-neutral-200" />
-          <Row label="Status">
+          <DetailRow label="Status">
             <Badge tone={statusTone(message.status)}>{statusLabel(message.status)}</Badge>
-          </Row>
+          </DetailRow>
           <hr className="border-neutral-200" />
           <div className="space-y-2">
             <dt className="text-[12px] text-neutral-500">Pesan</dt>

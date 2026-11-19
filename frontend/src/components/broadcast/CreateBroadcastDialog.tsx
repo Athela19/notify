@@ -1,8 +1,17 @@
+import {
+  File,
+  FileAudio,
+  FileImage,
+  FileText,
+  FileVideo,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Device } from '../../types/device.ts'
 import { cn } from '../../lib/cn.ts'
 import Button from '../ui/Button.tsx'
+import DetailRow from '../ui/DetailRow.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import FileInput from '../ui/FileInput.tsx'
 import Input from '../ui/Input.tsx'
@@ -31,9 +40,31 @@ const MAX_CSV_BYTES = 2 * 1024 * 1024
 
 function splitRecipients(raw: string): string[] {
   return raw
-    .split(/[\n,;]+/)
+    .split(/\n+/)
     .map((s) => s.trim())
     .filter(Boolean)
+}
+
+function attachmentIcon(file: File): LucideIcon {
+  const type = file.type
+  if (type.startsWith('image/')) {
+    return FileImage
+  }
+  if (type.startsWith('video/')) {
+    return FileVideo
+  }
+  if (type.startsWith('audio/')) {
+    return FileAudio
+  }
+  if (type) {
+    return FileText
+  }
+  return File
+}
+
+function attachmentTypeLabel(file: File): string {
+  const ext = file.name.includes('.') ? file.name.split('.').pop()?.toUpperCase() : undefined
+  return ext || file.type || 'File'
 }
 
 export default function CreateBroadcastDialog({ open, devices, loading, onClose, onSubmit }: Props) {
@@ -45,6 +76,7 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
   const [text, setText] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
+  const [csvError, setCsvError] = useState<string | null>(null)
   const wasOpen = useRef(false)
 
   useEffect(() => {
@@ -64,16 +96,18 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
     setText('')
     setFile(null)
     setFileError(null)
+    setCsvError(null)
   }, [open, devices])
 
   const recipients = useMemo(() => splitRecipients(recipientsRaw), [recipientsRaw])
   const selectedDevice = devices.find((d) => d.id === deviceId)
-  const canStep1 = !!deviceId && (recipients.length > 0 || !!csv)
+  const canStep1 = !!deviceId && !!name.trim() && (recipients.length > 0 || !!csv)
   const canStep2 = !!text.trim() || !!file
+  const AttachmentIcon = file ? attachmentIcon(file) : File
   const canSubmit = canStep1 && canStep2 && !loading
 
   const title =
-    step === 1 ? 'Tambah Broadcast' : step === 2 ? 'Konten Broadcast' : 'Konfirmasi Data'
+    step === 1 ? 'Tambah Siaran' : step === 2 ? 'Konten Siaran' : 'Konfirmasi Data'
 
   function goNext(event: FormEvent) {
     event.preventDefault()
@@ -107,51 +141,53 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
       {step === 1 && (
         <form className="mt-4 space-y-4" onSubmit={goNext} noValidate>
           <Select
-            label="Device"
+            label="Perangkat"
             value={deviceId}
             onValueChange={setDeviceId}
-            placeholder="Pilih device"
+            placeholder="Pilih perangkat"
             options={devices.map((d) => ({
               value: d.id,
               label: `${d.name}${d.status === 'connected' ? '' : ` · ${d.status}`}`,
             }))}
             hint={
               selectedDevice && selectedDevice.status !== 'connected'
-                ? 'Device harus terhubung saat broadcast dimulai.'
+                ? 'Perangkat harus terhubung saat siaran dimulai.'
                 : undefined
             }
           />
 
           <Input
-            label="Nama (opsional)"
+            label="Nama"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="Promo Maret"
+            placeholder="Nama Siaran"
             autoComplete="off"
+            required
           />
 
           <Textarea
             label="Penerima"
             value={recipientsRaw}
-            onChange={(event) => setRecipientsRaw(event.target.value)}
+            onChange={(event) => setRecipientsRaw(event.target.value.replace(/[^\d\n]+/g, '\n'))}
             rows={5}
-            placeholder={'Satu nomor per baris\n0812…\n62813…'}
+            placeholder="Satu nomor per baris"
             className="font-mono"
-            hint={`${recipients.length} nomor dari textarea`}
           />
 
           <FileInput
-            label="CSV (opsional)"
+            label="Upload file penerima (opsional)"
             accept=".csv,text/csv"
+            hint="CSV, maksimal 2 MB."
+            error={csvError ?? undefined}
             onChange={(event) => {
               const next = event.target.files?.[0] ?? null
               if (next && next.size > MAX_CSV_BYTES) {
                 setCsv(null)
-                setFileError('CSV maksimal 2 MB.')
+                setCsvError('CSV maksimal 2 MB.')
                 event.target.value = ''
                 return
               }
-              setFileError(null)
+              setCsvError(null)
               setCsv(next)
             }}
           />
@@ -171,15 +207,15 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
       {step === 2 && (
         <form className="mt-4 space-y-4" onSubmit={goNext} noValidate>
           <Textarea
-            label="Teks / caption"
+            label="Pesan"
             value={text}
             onChange={(event) => setText(event.target.value)}
             rows={5}
-            placeholder="Isi pesan (opsional jika ada file)"
+            placeholder="Isi pesan"
           />
 
           <FileInput
-            label="File lampiran (opsional)"
+            label="File"
             onChange={(event) => {
               const next = event.target.files?.[0] ?? null
               if (next && next.size > MAX_MEDIA_BYTES) {
@@ -208,57 +244,56 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
 
       {step === 3 && (
         <div className="mt-4 space-y-4">
-          <dl className="space-y-3 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Device</dt>
-              <dd className="text-right font-medium text-neutral-900">
-                {selectedDevice?.name ?? '—'}
+          <dl className="space-y-4">
+            <DetailRow label="Perangkat">{selectedDevice?.name ?? '—'}</DetailRow>
+            <hr className="border-neutral-200" />
+            <DetailRow label="Nama">{name.trim()}</DetailRow>
+            <hr className="border-neutral-200" />
+            <DetailRow label="Jumlah nomor">
+              {recipients.length > 0 ? `${recipients.length} nomor` : '—'}
+              {csv ? `${recipients.length > 0 ? ' + ' : ''}${csv.name}` : ''}
+            </DetailRow>
+            <hr className="border-neutral-200" />
+            <div className="space-y-2">
+              <dt className="text-[12px] text-neutral-500">Pesan</dt>
+              <dd className="break-words text-[13px] text-neutral-800 whitespace-pre-wrap">
+                {text.trim() || '—'}
               </dd>
             </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Nama</dt>
-              <dd className="text-right font-medium text-neutral-900">{name.trim() || '—'}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Penerima</dt>
-              <dd className="text-right font-medium text-neutral-900">
-                {recipients.length > 0 ? `${recipients.length} nomor` : '—'}
-                {csv ? `${recipients.length > 0 ? ' + ' : ''}${csv.name}` : ''}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Konten</dt>
-              <dd className="max-w-[60%] text-right font-medium text-neutral-900">
-                {text.trim() ? (
-                  <span className="line-clamp-3 whitespace-pre-wrap">{text.trim()}</span>
-                ) : (
-                  '—'
-                )}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-neutral-500">Lampiran</dt>
-              <dd className="text-right font-medium text-neutral-900">{file?.name ?? '—'}</dd>
-            </div>
+            {file && (
+              <>
+                <hr className="border-neutral-200" />
+                <div className="space-y-2">
+                  <dt className="text-[12px] text-neutral-500">File</dt>
+                  <dd>
+                    <div className="flex items-center gap-3 rounded-lg border border-neutral-200 p-2">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-500">
+                        <AttachmentIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className="block truncate text-[13px] font-medium text-neutral-800"
+                          title={file.name}
+                        >
+                          {file.name}
+                        </span>
+                        <span className="block text-[11px] text-neutral-500">
+                          {attachmentTypeLabel(file)}
+                        </span>
+                      </span>
+                    </div>
+                  </dd>
+                </div>
+              </>
+            )}
           </dl>
-
-          {recipients.length > 0 && (
-            <div className="max-h-28 overflow-y-auto rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 font-mono text-[12px] text-neutral-600 [scrollbar-width:thin]">
-              {recipients.slice(0, 20).map((phone) => (
-                <p key={phone}>{phone}</p>
-              ))}
-              {recipients.length > 20 && (
-                <p className="mt-1 text-neutral-400">+{recipients.length - 20} nomor lainnya</p>
-              )}
-            </div>
-          )}
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={() => setStep(2)} disabled={loading}>
               Kembali
             </Button>
             <Button type="button" loading={loading} disabled={!canSubmit} onClick={submit}>
-              Mulai broadcast
+              Mulai siaran
             </Button>
           </div>
         </div>
@@ -269,7 +304,7 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
 
 function StepIndicator({ step }: { step: Step }) {
   return (
-    <ol className="flex items-center gap-2" aria-label="Langkah tambah broadcast">
+    <ol className="flex items-center gap-2" aria-label="Langkah tambah siaran">
       <StepItem index={1} label="Penerima" active={step === 1} done={step > 1} />
       <div className="h-px flex-1 bg-neutral-200" aria-hidden="true" />
       <StepItem index={2} label="Konten" active={step === 2} done={step > 2} />

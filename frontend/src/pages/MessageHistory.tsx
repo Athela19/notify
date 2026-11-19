@@ -71,7 +71,6 @@ const skeletonColumns = [
   'h-3 w-16',
   'h-4 w-24',
   'h-4 w-24',
-  'h-8 w-8 rounded-md',
 ]
 
 function preview(message: Message): { text: string; danger: boolean } {
@@ -302,12 +301,12 @@ export default function MessageHistoryPage() {
             filters={
               <>
                 <FilterSelect
-                  label="Filter device"
+                  label="Filter perangkat"
                   className="w-full sm:w-40"
                   value={deviceId}
                   onValueChange={resetFilter(setDeviceId)}
                   options={[
-                    { value: '', label: 'Semua device' },
+                    { value: '', label: 'Semua perangkat' },
                     ...(devices.data?.devices ?? []).map((device) => ({
                       value: device.id,
                       label: device.name,
@@ -367,10 +366,10 @@ export default function MessageHistoryPage() {
               { label: 'Kontak' },
               { label: 'Pesan' },
               { label: 'Status' },
-              { label: 'Device' },
-              { label: 'Waktu Job Dibuat', className: 'truncate' },
+              { label: 'Perangkat' },
+              { label: 'Waktu Dibuat', className: 'truncate' },
               { label: 'Waktu Pengiriman', className: 'truncate' },
-              { label: 'Aksi', className: 'text-center' },
+              { label: <span className="sr-only">Aksi</span>, className: 'text-center' },
             ]}
           />
         }

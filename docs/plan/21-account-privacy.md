@@ -17,7 +17,7 @@ Memenuhi kebutuhan privasi: pengguna dapat mengekspor data akunnya dan menghapus
 | Hapus akun | Belum ada endpoint/UI. |
 | Ekspor data | Belum ada. |
 | Kepemilikan tenant | Efektif satu user per tenant; belum ada konsep owner. |
-| Data terkait | Device, session WhatsApp, pesan, broadcast, API key, webhook, audit, usage, media. |
+| Data terkait | Device, session WhatsApp, pesan, siaran, API key, webhook, audit, usage, media. |
 | Retensi | Job retensi sudah berjalan untuk data lama. |
 | Audit | Audit log append-only; tidak boleh dihapus lewat aplikasi. |
 
@@ -42,7 +42,7 @@ Memenuhi kebutuhan privasi: pengguna dapat mengekspor data akunnya dan menghapus
 | 4 | Login selama tenggang | Ditolak; arahkan ke halaman pembatalan via token email (opsional) atau hubungi support. |
 | 5 | Audit log | Tetap disimpan (append-only) tanpa isi pesan; actor tetap ID user. |
 | 6 | Media | File media dihapus saat hard delete; retensi existing tetap berlaku sampai saat itu. |
-| 7 | Ekspor | JSON berisi profil, tenant, device (tanpa secret), API key (prefix saja), webhook (tanpa secret), broadcast, pesan teks, usage. |
+| 7 | Ekspor | JSON berisi profil, tenant, device (tanpa secret), API key (prefix saja), webhook (tanpa secret), siaran, pesan teks, usage. |
 | 8 | Rate limit | Ekspor maksimal 1 kali/24 jam; file kedaluwarsa setelah 24 jam. |
 
 ## 5. Migrasi Database
@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS data_export_jobs (
 - Set `deleted_at` pada user + tenant; cabut semua sesi, API key, dan pause device.
 - Worker setelah 7 hari:
   - Hapus device + session WhatsApp dari store.
-  - Hapus pesan, broadcast, API key, webhook, usage, notifikasi.
+  - Hapus pesan, siaran, API key, webhook, usage, notifikasi.
   - Hapus file media dan export.
   - Hard delete tenant/user (cascade) atau anonimisasi bila diwajibkan audit.
 - Batalkan job tertunda agar tidak mengirim setelah akun dihapus.

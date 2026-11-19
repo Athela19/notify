@@ -281,7 +281,7 @@ export default function Messages() {
                   />
                 </div>
                 <FilterSelect
-                  label="Filter device"
+                  label="Filter perangkat"
                   className="w-full"
                   value={deviceId}
                   onValueChange={(next) => {
@@ -290,7 +290,7 @@ export default function Messages() {
                     setSelectedSnapshot(null)
                   }}
                   options={[
-                    { value: '', label: 'Semua device' },
+                    { value: '', label: 'Semua perangkat' },
                     ...(devices.data?.devices ?? []).map((device) => ({
                       value: device.id,
                       label: device.name,
@@ -318,7 +318,7 @@ export default function Messages() {
               <EmptyState
                 icon={MessageSquare}
                 title="Belum ada percakapan"
-                description="Kirim broadcast atau terima pesan masuk untuk memulai chat."
+                description="Kirim siaran atau terima pesan masuk untuk memulai chat."
                 className="p-8"
               />
             )}
@@ -417,7 +417,7 @@ export default function Messages() {
 
                 {!connected && (
                   <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-[13px] text-neutral-600">
-                    Device belum terhubung. Composer dinonaktifkan sampai status terhubung.
+                    Perangkat belum terhubung. Composer dinonaktifkan sampai status terhubung.
                   </div>
                 )}
 
@@ -541,7 +541,7 @@ export default function Messages() {
                         value={draft}
                         onChange={(event) => setDraft(event.target.value)}
                         disabled={!connected || reply.isPending}
-                        placeholder={connected ? 'Tulis balasan…' : 'Device tidak terhubung'}
+                        placeholder={connected ? 'Tulis balasan…' : 'Perangkat tidak terhubung'}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter' && !event.shiftKey) {
                             event.preventDefault()

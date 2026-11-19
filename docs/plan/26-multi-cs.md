@@ -124,4 +124,4 @@ CREATE TABLE user_work_hours (
 
 - Scope creep (SLA, AI, QA) — batasi ke assignment + notes + metrik dasar.
 - Beban auto-assign pada volume tinggi — batasi ke 1 query round-robin dengan index.
-- Peran `cs` memengaruhi modul lain (broadcast CS?) — kunci akses: CS tidak boleh create broadcast/API keys.
+- Peran `cs` memengaruhi modul lain (siaran CS?) — kunci akses: CS tidak boleh create siaran/API keys.

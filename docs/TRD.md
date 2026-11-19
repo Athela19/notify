@@ -12,7 +12,7 @@
 
 **Dokumen terkait:** [PRD](./PRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md)
 
-> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks & media MVP (enqueue + worker + engine send/inbound/receipt + Messages chat + riwayat + detail/resend + media + Broadcast) sudah berjalan. Binary `dispatcher` masih placeholder; Webhook, API Key, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
+> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks & media MVP (enqueue + worker + engine send/inbound/receipt + Messages chat + riwayat + detail/resend + media + Siaran) sudah berjalan. Binary `dispatcher` masih placeholder; Webhook, API Key, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
 
 ---
 
@@ -142,7 +142,7 @@ Single VPS berarti downtime saat maintenance atau kegagalan host. Diterima pada 
 | Semantik pengiriman | At-most-once untuk hasil ambigu; Webhook at-least-once |
 | Cakupan chat | Hanya 1:1; grup & Status diabaikan |
 
-Parameter awal yang dapat ditinjau: device 2/tenant, API key 5/tenant, webhook 3/tenant, retensi pesan 30 hari, harga pesan Rp.500/pesan (revisi 2026-11-18: tanpa kuota harian), broadcast & scheduler fase lanjutan.
+Parameter awal yang dapat ditinjau: device 2/tenant, API key 5/tenant, webhook 3/tenant, retensi pesan 30 hari, harga pesan Rp.500/pesan (revisi 2026-11-18: tanpa kuota harian), siaran & scheduler fase lanjutan.
 
 ### 1.8 Open Questions
 
@@ -232,10 +232,10 @@ Versioning: versi mayor pada path (`/v1`). Breaking change hanya pada versi baru
 | GET | `/messages/page` | Riwayat pesan (page pagination, filter + `q`) |
 | GET | `/messages/:id` | Detail pesan + riwayat status |
 | POST | `/messages/:id/resend` | Kirim ulang pesan `failed` (membuat pesan baru yang merujuk yang lama) |
-| GET | `/broadcasts` | List broadcast (page) |
-| POST | `/broadcasts` | Buat broadcast + enqueue (`202`) |
+| GET | `/broadcasts` | List siaran (page) |
+| POST | `/broadcasts` | Buat siaran + enqueue (`202`) |
 | GET | `/broadcasts/:id` | Detail + counter |
-| GET | `/broadcasts/:id/recipients` | Penerima broadcast |
+| GET | `/broadcasts/:id/recipients` | Penerima siaran |
 | POST | `/broadcasts/:id/cancel` | Batalkan sisa antrean |
 | GET | `/conversations` | Daftar percakapan |
 | GET | `/conversations/page` | Daftar percakapan (page pagination, filter + `q`) |
@@ -860,7 +860,7 @@ Integration test WhatsApp memakai akun uji terpisah; test yang memerlukan protok
 - [ ] Status bergerak sesuai receipt dan tidak pernah mundur.
 - [ ] Riwayat dapat difilter dan dipaginasi cursor.
 - [x] Messages (chat) menampilkan percakapan, unread count, dan dapat membalas.
-- [x] Broadcast multi-penerima dengan progress dan cancel.
+- [x] Siaran multi-penerima dengan progress dan cancel.
 - [ ] Request ulang dengan key sama tidak membuat pesan ganda; payload berbeda ditolak.
 
 **API Key**

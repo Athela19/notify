@@ -4,12 +4,12 @@
 |---|---|
 | Modul | MSG |
 | Prioritas | P0 (scheduler P2) |
-| Status | Selesai MVP teks & media 1:1 + broadcast massal + Messages (chat, riwayat, detail, resend) |
+| Status | Selesai MVP teks & media 1:1 + siaran massal + Messages (chat, riwayat, detail, resend) |
 | Dokumen acuan | [PRD](../PRD.md) · [TRD §3.4–3.13](../TRD.md) · [ERD §3.9–3.11](../ERD.md) |
 
 ## Tujuan
 
-Mengirim dan menerima pesan WhatsApp dua arah, menyimpan riwayat, menyajikan chat 1:1, dan mengirim broadcast massal.
+Mengirim dan menerima pesan WhatsApp dua arah, menyimpan riwayat, menyajikan chat 1:1, dan mengirim siaran massal.
 
 ## Information architecture
 
@@ -17,7 +17,7 @@ Mengirim dan menerima pesan WhatsApp dua arah, menyimpan riwayat, menyajikan cha
 |---|---|
 | `/messages` | **Percakapan** (ex-Inbox): daftar percakapan + thread + balas + lampiran, masing-masing dalam card terpisah |
 | `/messages/history` | **Riwayat Pesan** global: filter device/status/arah/rentang waktu, detail, resend |
-| `/broadcast` | Kirim massal + progress batch |
+| `/siaran` | Kirim massal + progress batch |
 | `/inbox` | Redirect ke `/messages` |
 
 Sidebar Utama: Ringkasan, Perangkat, **Percakapan**, **Riwayat Pesan**, **Siaran**.
@@ -34,14 +34,14 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Pengiriman asynchronous; API menjawab `202 Accepted` dengan `message_id` dan status `queued`.
 - "Tidak terdaftar di WhatsApp" dilaporkan sebagai kegagalan pesan (`RECIPIENT_NOT_ON_WHATSAPP`), bukan error HTTP.
 
-### FR-MSG-010 Broadcast (MVP)
+### FR-MSG-010 Siaran (MVP)
 
-- Satu konten (teks dan/atau file) ke banyak nomor; max **500** penerima/broadcast.
+- Satu konten (teks dan/atau file) ke banyak nomor; max **500** penerima/siaran.
 - Penerima: array JSON / textarea multi-baris / CSV (kolom nomor; header `phone`/`to`/`nomor` diabaikan).
 - Normalisasi E.164 + dedupe; nomor invalid → recipient `skipped`.
 - Tiap penerima valid di-expand jadi `messages` + job `send_message` (pacing/serial device tetap).
 - Progress: `FinishSend` / `FailSend` memperbarui `broadcast_recipients` + counter `broadcasts`.
-- Daftar broadcast bisa dicari server-side lewat `q` (nama broadcast dan nama device).
+- Daftar siaran bisa dicari server-side lewat `q` (nama siaran dan nama device).
 - Daftar penerima dipaginasi (`page`, `per_page` default 50 / maks 100; UI mengirim 10), difilter status (`pending`, `queued`, `sent`, `failed`, `skipped`), dan dicari nomor telepon lewat `q`.
 - Tanpa scheduler waktu kirim; tanpa segmentasi kontak lanjutan.
 - Cancel: best-effort batalkan sisa `pending`/`queued`.
@@ -61,7 +61,7 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 | GET | `/conversations/:id/messages` | Pesan dalam percakapan |
 | POST | `/conversations/:id/messages` | Balas percakapan |
 | POST | `/conversations/:id/read` | Tandai sudah dibaca |
-| GET | `/broadcasts` | List broadcast page-based (`page`, `per_page`, `q`); `q` mencari nama broadcast/device |
+| GET | `/broadcasts` | List siaran page-based (`page`, `per_page`, `q`); `q` mencari nama siaran/device |
 | POST | `/broadcasts` | Buat + enqueue (JSON atau multipart) |
 | GET | `/broadcasts/:id` | Detail + counter |
 | GET | `/broadcasts/:id/recipients` | Datagrid penerima (`page`, `per_page`, `status`, `q`) + `meta.total` |
@@ -80,9 +80,9 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - [x] Media keluar dapat dilihat lewat endpoint media; lampiran bisa dikirim dari composer. Media masuk menampilkan placeholder aman sampai unduhan file dikerjakan di plan 06.
 - [x] Idempotency mencegah pesan ganda; payload berbeda ditolak.
 - [x] Pesan grup/channel/Status tidak disimpan.
-- [x] Broadcast multi-nomor/CSV/file dengan progress dan cancel.
-- [x] Daftar broadcast mendukung pencarian server-side (`q`), total, dan pagination halaman.
-- [x] Detail broadcast: penerima dipaginasi, difilter status, dicari nomor, dengan rentang "Menampilkan x–y dari n penerima"; `failure_reason` tampil pada baris gagal.
+- [x] Siaran multi-nomor/CSV/file dengan progress dan cancel.
+- [x] Daftar siaran mendukung pencarian server-side (`q`), total, dan pagination halaman.
+- [x] Detail siaran: penerima dipaginasi, difilter status, dicari nomor, dengan rentang "Menampilkan x–y dari n penerima"; `failure_reason` tampil pada baris gagal.
 
 ## Catatan Implementasi
 
@@ -90,14 +90,14 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 
 - Migrasi `0003_messaging.sql`: contacts, conversations, messages, message_status_events, idempotency_keys, jobs.
 - Migrasi `0004_broadcasts.sql`: broadcasts, broadcast_recipients.
-- Modul `internal/messaging`: enqueue transaksional (`EnqueueInTx`), list/get/resend, conversations; hook progress broadcast di `FinishSend`/`FailSend`.
+- Modul `internal/messaging`: enqueue transaksional (`EnqueueInTx`), list/get/resend, conversations; hook progress siaran di `FinishSend`/`FailSend`.
 - Modul `internal/broadcast`: create/list/detail/recipients/cancel.
 - Modul `internal/queue` + `cmd/worker`: claim `SKIP LOCKED`, serial per device, pacing, reaper, publish command `send`.
 - Engine: `SendMessage` teks/media, inbound `events.Message`, receipt `delivered`/`read`.
 - UI: `/messages` chat memakai komponen shared `components/ui` (`PageHeader`, `SearchInput`, `FilterSelect`, `Button`, `IconButton`, `Badge`, `Dialog`, `DataList`, `EmptyState`). Tombol **Pesan baru** memakai dua modal terpisah: (1) **Pilih nomor** — device/search di slot `header` `Dialog`, daftar chat existing vs nomor baru di body; (2) **Tulis pesan** — compose untuk nomor baru. Search/filter tidak diletakkan di dalam body data list.
-- UI `/broadcast`: datagrid + pagination seperti Devices memakai `PageHeader`, `SearchInput`, `FilterSelect`, `ResponsiveDataList`, `Button`, `Pagination`; pencarian nama/device dikirim ke server lewat `q` (debounce 300 ms, maks 100 karakter). Wizard tambah broadcast 3 langkah — **Penerima** (device, nama, nomor/CSV) → **Konten** (teks/file) → **Konfirmasi**. Detail progress tetap di dialog; `/inbox` → `/messages`.
-- Detail broadcast (`BroadcastDetailDialog`) memakai shared `Dialog` + `DataTable` + `Pagination`. Search nomor dan filter status penerima berada di slot `header` `Dialog` (bukan body list), dikirim ke server bersama `page`/`per_page` (10). Halaman di-reset ke 1 saat filter/kata kunci berubah; pindah halaman memakai `placeholderData` agar dialog tidak kosong. Footer menampilkan rentang "Menampilkan x–y dari n penerima", state kosong dibedakan antara belum ada penerima dan tidak ada hasil filter, dan kolom keterangan menampilkan `failure_reason` (dengan tooltip).
-- Broadcast progress realtime via tenant WS event `broadcast.updated` (emit dari create/cancel + `FinishSend`/`FailSend`). List/detail/recipients **tanpa poll** saat WS connected; fallback 30s (list) / 3s (detail aktif) saat WS putus; list tetap **dijeda** saat modal tambah terbuka.
+- UI `/siaran`: datagrid + pagination seperti Devices memakai `PageHeader`, `SearchInput`, `FilterSelect`, `ResponsiveDataList`, `Button`, `Pagination`; pencarian nama/device dikirim ke server lewat `q` (debounce 300 ms, maks 100 karakter). Wizard tambah siaran 3 langkah — **Penerima** (device, nama, nomor/CSV) → **Konten** (teks/file) → **Konfirmasi**. Detail progress tetap di dialog; `/inbox` → `/messages`.
+- Detail siaran (`BroadcastDetailDialog`) memakai shared `Dialog` + `DataTable` + `Pagination`. Search nomor dan filter status penerima berada di slot `header` `Dialog` (bukan body list), dikirim ke server bersama `page`/`per_page` (10). Halaman di-reset ke 1 saat filter/kata kunci berubah; pindah halaman memakai `placeholderData` agar dialog tidak kosong. Footer menampilkan rentang "Menampilkan x–y dari n penerima", state kosong dibedakan antara belum ada penerima dan tidak ada hasil filter, dan kolom keterangan menampilkan `failure_reason` (dengan tooltip).
+- Siaran progress realtime via tenant WS event `broadcast.updated` (emit dari create/cancel + `FinishSend`/`FailSend`). List/detail/recipients **tanpa poll** saat WS connected; fallback 30s (list) / 3s (detail aktif) saat WS putus; list tetap **dijeda** saat modal tambah terbuka.
 - Upload multipart: API max ~20 MiB; nginx `client_max_body_size 20m` (web). Lampiran media max 16 MiB; CSV max 2 MiB.
 - Media store: `MEDIA_DIR` (default `/app/data/media` di Compose) + volume `media_data` dishare api/worker/engine. Image backend membuat `/app/data` writable untuk user `app` (hindari `mkdir data: permission denied`).
 - Paket `internal/media`: `Abs` (path relatif terhadap `MEDIA_DIR`, absolut lama tetap didukung), `SaveUpload`, `SaveReader`, `Open` (cek containment tenant + symlink), `CanInline`, `FormatDisposition`. Direktori tenant dibuat `0750`, file `0640`.
@@ -109,14 +109,14 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Endpoint page-based `/messages/page` dan `/conversations/page` dipakai UI untuk daftar Riwayat dan Percakapan dengan parameter `page`, `per_page`, dan `q` (pencarian kontak/isi pesan). Endpoint cursor `/conversations` dan `/conversations/:id/messages` tetap dipakai untuk pemilih penerima dan thread percakapan. Pencarian nomor menerima format lokal (`0812…`), E.164 (`62812…`), maupun `+62…`.
 - Realtime `message.created` di-*prepend* ke halaman pertama cache thread (API mengembalikan DESC) agar pesan baru tampil di bawah, bukan di atas.
 - Media masuk (plan 06): engine mengunduh image/document/video/audio via `whatsmeow` (timeout 60s, max 16 MiB) lalu menyimpan ke `MEDIA_DIR/<tenant_id>/inbound_<timestamp>_<nama>`. `messages.content` berisi `media_path` (relatif), `media_mime`, `media_name`, `media_size`, plus caption di `text`. Unduhan gagal tetap menyimpan pesan dengan `media_error` (`download_failed`, `too_large`, `unavailable`); UI menampilkan **Media tidak tersedia** tanpa merusak layout. Sticker/location tidak diunduh.
-- Realtime dashboard: `GET /api/v1/realtime/ws` — Devices, Broadcast, dan chat 1:1 (`message.created`, `message.status`, `conversation.updated`). Polling Messages hanya fallback saat WS putus.
+- Realtime dashboard: `GET /api/v1/realtime/ws` — Devices, Siaran, dan chat 1:1 (`message.created`, `message.status`, `conversation.updated`). Polling Messages hanya fallback saat WS putus.
 - Engine reconnect: event Disconnected non-terminal; claim multi-device per tick; mark dead setelah 10 gagal.
 
 ### Keputusan
 
 - Device tidak connected → tolak enqueue (`409`).
 - Worker poll hasil job (timeout → `OUTCOME_UNKNOWN`).
-- Broadcast memakai antrean `send_message` yang sama; engine tidak perlu tahu broadcast.
+- Siaran memakai antrean `send_message` yang sama; engine tidak perlu tahu siaran.
 - Media diakses lewat endpoint sesi (`/messages/:id/media`), bukan signed URL.
 - Webhook message.* / API Key / scheduler: di luar scope MVP.
 
@@ -127,8 +127,20 @@ cd backend && go test ./internal/media ./internal/broadcast ./internal/messaging
 TEST_DATABASE_URL='postgres://...' go test ./tests/... -run 'TestMessagingMediaHTTPIntegration|TestBroadcastRecipientFiltersIntegration' -count=1 -v
 cd frontend && npm run build
 # jalankan migrate up, lalu api + worker + engine
-# Manual: buka Devices/Broadcast → Network harus ada WS /api/v1/realtime/ws; progress broadcast tanpa GET spam tiap 4s
+# Manual: buka Devices/Siaran → Network harus ada WS /api/v1/realtime/ws; progress siaran tanpa GET spam tiap 4s
 # Manual: kirim teks + file dari chat, buka menu Riwayat, filter failed, buka detail, resend, buka media
 # Manual: Percakapan & Riwayat — cari, filter, pindah halaman; tombol Pesan baru dari Riwayat membuka chat
-# Manual: Broadcast — cari nama/device, buka detail 200+ penerima, cari nomor, filter status, pindah halaman; tenant lain harus 404
+# Manual: Siaran — cari nama/device, buka detail 200+ penerima, cari nomor, filter status, pindah halaman; tenant lain harus 404
 ```
+
+## Terminologi UI: Broadcast → Siaran (2026-11-19)
+
+Seluruh teks tampilan yang menyebut fitur ini diganti dari **Broadcast** menjadi **Siaran** (menu sidebar sudah lebih dulu memakai "Siaran"). Perubahan mencakup:
+
+- Frontend: judul halaman & PageHeader, wizard tambah siaran (`Tambah Siaran`/`Konten Siaran`/`Konfirmasi Data`, tombol `Mulai siaran`), toast (`Siaran dibuat`, `Siaran dibatalkan`, `Gagal membuat siaran`, `Gagal membatalkan`), empty state (`Belum ada siaran`, `Tidak ada siaran yang cocok`, `Tambah Siaran`), search/pagination label, aria-label, fallback nama (`Siaran`), dialog detail (`Detail siaran`), label baris **Jumlah nomor** di langkah Konfirmasi (daftar nomor mentah tidak lagi ditampilkan), kolom daftar (`Nama | Perangkat | Progress` format `x dari y terkirim` | `Status` | `Waktu Dibuat` | `Waktu Pengiriman` | aksi tanpa label) dan aksi memakai menu tiga titik tanpa label.
+- Backend (pesan user-facing): `Maksimal 500 penerima per siaran.`, `Siaran ini sudah tidak bisa dibatalkan.`, nama default `Siaran <tanggal-jam>`, fallback nama pencarian `COALESCE(NULLIF(b.name, ''), 'Siaran')`, `failure_reason` penerima `Siaran dibatalkan.`.
+- Route frontend diganti `/broadcast` → `/siaran` (sidebar menyatakan `/siaran`; API path `/api/v1/broadcasts` **tidak berubah**).
+- Audit log: label `broadcast.create`/`broadcast.cancel` menjadi `Siaran dibuat`/`Siaran dibatalkan`; resource label `broadcast` → `Siaran`.
+- Docs: terminologi prosa di PRD/TRD/ERD/README/feat/plan diganti mengikuti kebijakan yang sama.
+
+Identifier teknis **tidak berubah**: tabel `broadcasts`/`broadcast_recipients`, `broadcast_id`, kolom counter, API path `/api/v1/broadcasts`, audit action `broadcast.create`/`broadcast.cancel`/`broadcast.create_rejected`, event WS `broadcast.updated` (+ `broadcast.completed`/`broadcast.failed`/`broadcast.scheduled` pada plan), file `0004_broadcasts.sql`, modul `internal/broadcast`, `src/pages/Broadcast.tsx`, `src/hooks/useBroadcasts.ts`, `src/services/broadcasts.ts`, tipe `Broadcast`, query key `broadcasts`, dan nama file plan `18-broadcast-scheduler.md`. Nama OpenAPI tag `Broadcasts` pada plan 14 juga dipertahankan.

@@ -96,7 +96,7 @@ Backfill: setiap `users.tenant_id` existing menjadi baris `tenant_members` denga
 - Middleware `RequireTenantRole(min Role)` membaca membership user pada tenant aktif.
 - Terapkan:
   - Device/API key/webhook mutation → `admin`.
-  - Kirim pesan/broadcast → `member`.
+  - Kirim pesan/siaran → `member`.
   - Kelola anggota → `admin`.
   - Hapus tenant/transfer ownership → `owner`.
 - `super_admin` tetap dapat mengakses semua (plan 17).

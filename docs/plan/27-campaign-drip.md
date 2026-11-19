@@ -14,7 +14,7 @@ Kampanye pemasaran berseri: campaign builder, audience segmentation (di atas mod
 
 | Area | Fakta |
 |---|---|
-| Broadcast | MVP berjalan (multi-nomor/CSV/progress/cancel/resend). Scheduler (plan 18) belum. |
+| Siaran | MVP berjalan (multi-nomor/CSV/progress/cancel/resend). Scheduler (plan 18) belum. |
 | Kontak & segmentasi | Tabel `contacts` ada (inbound); modul kontak belum (plan 25). |
 | Analytics | `usage_counters` + status events (sent/delivered/read/failed) ada; belum ada per-campaign. |
 | Personalisasi | Belum ada variabel `{{nama}}` dkk. |
@@ -36,7 +36,7 @@ Kampanye pemasaran berseri: campaign builder, audience segmentation (di atas mod
 | # | Keputusan | Usulan |
 |---|---|---|
 | 1 | Model data | `campaigns(id, tenant_id, name, status, segment jsonb, created_at)` + `campaign_steps(id, campaign_id, position, delay_minutes, content, media)` + `campaign_enrollments(campaign_id, contact_id, current_step, next_run_at, status)`. |
-| 2 | Mesin eksekusi | Worker cron memproses `next_run_at <= now` per tenant (anti-flood via pacing broadcast yang ada). |
+| 2 | Mesin eksekusi | Worker cron memproses `next_run_at <= now` per tenant (anti-flood via pacing siaran yang ada). |
 | 3 | Personalisasi | Resolusi server-side saat enqueue; variabel hilang → fallback kosong, bukan error. |
 | 4 | Biaya | Setiap pesan per langkah metering Rp.500 (plan 23); enrollment yang tidak punya nomor valid → `skipped`. |
 | 5 | Enroll ulang | Default tidak; opsi "allow re-enroll after N days" per campaign. |

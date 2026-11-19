@@ -1,4 +1,4 @@
-# Rencana — Pagination dan Pencarian Broadcast
+# Rencana — Pagination dan Pencarian Siaran
 
 Dokumen acuan: `docs/CLAUDE.md`, `docs/TRD.md` (§2.2), `docs/ERD.md` (§3.9–3.10), `docs/feat/04-MESSAGING.md`.
 
@@ -7,22 +7,22 @@ Prasyarat: tidak ada.
 
 ## 1. Tujuan
 
-Membuat daftar broadcast dan daftar penerima bisa ditelusuri pada data besar.
+Membuat daftar siaran dan daftar penerima bisa ditelusuri pada data besar.
 
 Kondisi awal:
 
-- Detail broadcast mengambil penerima sekali dengan `per_page: 100`.
+- Detail siaran mengambil penerima sekali dengan `per_page: 100`.
 - Pencarian penerima hanya memfilter halaman yang sedang tampil di klien.
-- Daftar broadcast belum mendukung pencarian nama.
+- Daftar siaran belum mendukung pencarian nama.
 - Tidak ada total, sehingga pengguna tidak tahu masih ada data lain.
 
 ## 2. Ruang Lingkup
 
 | Masuk | Di luar |
 |---|---|
-| Pencarian nama broadcast di server | Retry per penerima |
+| Pencarian nama siaran di server | Retry per penerima |
 | Pagination penerima + total | Ekspor CSV |
-| Filter status penerima | Broadcast terjadwal |
+| Filter status penerima | Siaran terjadwal |
 | Pencarian nomor penerima | Perubahan skema |
 
 ## 3. Keputusan yang Perlu Dikonfirmasi
@@ -31,19 +31,19 @@ Kondisi awal:
 |---|---|---|
 | 1 | Bentuk pagination | `page`/`per_page` + `meta.total` (konsisten dengan endpoint sekarang) |
 | 2 | Batas `per_page` | Maksimum 100, default 50 |
-| 3 | Pencarian nama broadcast | `ILIKE '%q%'` pada nama broadcast **dan** nama device |
+| 3 | Pencarian nama siaran | `ILIKE '%q%'` pada nama siaran **dan** nama device |
 | 4 | Pencarian penerima | Nomor telepon, `ILIKE` dengan prefix index bila tersedia |
 | 5 | Filter status penerima | `pending`, `queued`, `sent`, `failed`, `skipped` |
 | 6 | `q` terlalu panjang | Ditolak `422 VALIDATION_ERROR` (maks 100 karakter), bukan dipotong |
 
 ## 4. Backend
 
-### 4.1 Daftar broadcast
+### 4.1 Daftar siaran
 
 File: `backend/internal/broadcast/model.go`, `repo.go`, `handler.go`.
 
 - Tambahkan `Q string` ke `ListFilter`.
-- `Count` dan `List` menambahkan `(COALESCE(NULLIF(b.name, ''), 'Broadcast') ILIKE '%' || $n || '%' OR d.name ILIKE '%' || $n || '%')` bila `Q` tidak kosong.
+- `Count` dan `List` menambahkan `(COALESCE(NULLIF(b.name, ''), 'Siaran') ILIKE '%' || $n || '%' OR d.name ILIKE '%' || $n || '%')` bila `Q` tidak kosong.
 - Handler membaca `q` dari query; trim; service menolak panjang >100 karakter dengan `422`.
 - Tidak perlu indeks baru untuk dataset kecil; catat bila nanti perlu `pg_trgm`.
 
@@ -67,7 +67,7 @@ type RecipientFilter struct {
 - Handler mengembalikan `meta: { page, per_page, total, total_pages }`.
 - Validasi status terhadap daftar yang diizinkan; nilai asing → `422 VALIDATION_ERROR`.
 - Urutkan `created_at ASC, id ASC` agar pagination stabil saat timestamp sama.
-- Pastikan query tetap menyertakan `tenant_id` dan verifikasi broadcast milik tenant.
+- Pastikan query tetap menyertakan `tenant_id` dan verifikasi siaran milik tenant.
 
 ### 4.3 Indeks
 
@@ -104,7 +104,7 @@ File yang diubah:
 Perilaku UI:
 
 - Wajib memakai shared `components/ui`; jangan membuat input/select/list/dialog manual.
-- Search/filter daftar broadcast di `PageHeader`; search/filter penerima di slot `header` `Dialog`, bukan di body list.
+- Search/filter daftar siaran di `PageHeader`; search/filter penerima di slot `header` `Dialog`, bukan di body list.
 - Pencarian mengirim request ke server, bukan memfilter array lokal.
 - Ganti halaman tidak mengosongkan dialog; tampilkan indikator loading ringan.
 - Tampilkan "Menampilkan 1–50 dari 431 penerima".
@@ -114,16 +114,16 @@ Perilaku UI:
 
 ## 7. Test dan Verifikasi
 
-- Integration: `q` pada broadcast mengembalikan subset yang benar dan total konsisten.
+- Integration: `q` pada siaran mengembalikan subset yang benar dan total konsisten.
 - Integration: filter status + pagination penerima menghasilkan total yang sama dengan hitungan manual.
-- Integration: broadcast tenant lain → `404`.
+- Integration: siaran tenant lain → `404`.
 - Unit: validasi status asing dan `q` terlalu panjang.
 - `go vet ./...`, `go test ./...`, `npm run build`.
-- Manual: broadcast 200+ penerima, uji pindah halaman, filter, dan pencarian.
+- Manual: siaran 200+ penerima, uji pindah halaman, filter, dan pencarian.
 
 ## 8. Urutan Pengerjaan
 
-1. Filter + count di repo broadcast.
+1. Filter + count di repo siaran.
 2. Perubahan service/handler dan meta.
 3. Service/hook frontend.
 4. UI pencarian dan pager.
@@ -137,15 +137,15 @@ Perilaku UI:
 
 ## 10. Definisi Selesai
 
-- [x] Daftar broadcast bisa dicari dari server.
+- [x] Daftar siaran bisa dicari dari server.
 - [x] Penerima bisa dipaginasi, difilter, dan dicari.
 - [x] Total dan rentang data ditampilkan.
 - [x] Isolasi tenant tetap terjaga.
 - [x] Test dan build lulus.
-- [ ] Verifikasi manual broadcast 200+ penerima di browser (butuh API/database berjalan).
+- [ ] Verifikasi manual siaran 200+ penerima di browser (butuh API/database berjalan).
 
 ## 11. Follow-up
 
 - Retry per penerima gagal.
-- Ekspor hasil broadcast.
-- Broadcast terjadwal.
+- Ekspor hasil siaran.
+- Siaran terjadwal.

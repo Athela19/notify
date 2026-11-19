@@ -31,7 +31,7 @@ Dengan keputusan saat ini: **Rp.500 per pesan outbound**.
 | Masuk | Di luar |
 |---|---|
 | Harga `price_per_message_idr = 500` di `system_settings` | Payment gateway dan invoice |
-| Endpoint ringkasan biaya bulan berjalan | Biaya inbound, media, broadcast tambahan |
+| Endpoint ringkasan biaya bulan berjalan | Biaya inbound, media, siaran tambahan |
 | Kartu Total Pengeluaran di Ringkasan | Kredit/promo/refund |
 | Breakdown jumlah pesan × harga | Pajak |
 | Dokumentasi Dashboard | Billing bulanan otomatis |
@@ -40,7 +40,7 @@ Dengan keputusan saat ini: **Rp.500 per pesan outbound**.
 
 | # | Keputusan | Usulan |
 |---|---|---|
-| 1 | Pesan yang dihitung | Hanya `direction = outbound` di `usage_counters` (termasuk broadcast). |
+| 1 | Pesan yang dihitung | Hanya `direction = outbound` di `usage_counters` (termasuk siaran). |
 | 2 | Periode | Bulan kalender berjalan mengikuti zona waktu tenant. |
 | 3 | Mata uang | IDR; format tampilan `Rp.500` per pesan, total dengan pemisah ribuan. |
 | 4 | Harga | Default Rp.500; tersimpan di `system_settings.price_per_message_idr` dan dapat diubah tanpa deploy (plan 16/17). |
@@ -83,7 +83,7 @@ WHERE tenant_id = $1::uuid
 - `date` di `usage_counters` sudah mengikuti zona waktu tenant (lihat `internal/messaging/store.go`).
 - Untuk respons lama, `OutboundLimit`/`OutboundRemaining` dihapus (kuota harian dibatalkan).
 
-### 5.3 Broadcast
+### 5.3 Siaran
 
 - Tidak ada perhitungan khusus; metering outbound tetap satu counter.
 

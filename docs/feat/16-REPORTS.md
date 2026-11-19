@@ -13,7 +13,7 @@ Memantau seluruh aktivitas pengiriman/penerimaan pesan: laporan sent, incoming, 
 
 ## Yang Sudah Ada di Kode Hari Ini
 
-- `messages` + `message_status_events` (sent/delivered/read/failed) — `backend/internal/messaging/store.go` (AppendStatus, progress broadcast).
+- `messages` + `message_status_events` (sent/delivered/read/failed) — `backend/internal/messaging/store.go` (AppendStatus, progress siaran).
 - Filter riwayat pesan (modul Messages) dan `GET /dashboard/stats` untuk agregat periode.
 - Tidak ada halaman reports terpisah, tidak ada ekspor CSV/Excel, tidak ada endpoint `/reports*`.
 

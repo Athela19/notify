@@ -218,16 +218,16 @@ export default function Devices() {
       kind === 'disconnect' ? disconnect : kind === 'logout' ? logout : deactivate
     const okTitle =
       kind === 'disconnect'
-        ? 'Device diputus'
+        ? 'Perangkat diputus'
         : kind === 'logout'
           ? 'Logout berhasil'
-          : 'Device dinonaktifkan'
+          : 'Perangkat dinonaktifkan'
     const okMessage =
       kind === 'disconnect'
         ? `Koneksi “${device.name}” diputus sementara.`
         : kind === 'logout'
-          ? `Device “${device.name}” sudah keluar dari WhatsApp.`
-          : `Device “${device.name}” dinonaktifkan.`
+          ? `Perangkat “${device.name}” sudah keluar dari WhatsApp.`
+          : `Perangkat “${device.name}” dinonaktifkan.`
     action.mutate(device, {
       onSuccess: () => {
         setConfirm(null)
@@ -269,7 +269,7 @@ export default function Devices() {
   const emptyContent = hasActiveFilter ? (
     <EmptyState
       icon={Smartphone}
-      title="Tidak ada device yang cocok"
+      title="Tidak ada perangkat yang cocok"
       description="Ubah kata kunci atau status, lalu coba lagi."
       action={
         <Button size="sm" variant="outline" onClick={clearFilters}>
@@ -281,12 +281,12 @@ export default function Devices() {
   ) : (
     <EmptyState
       icon={Smartphone}
-      title="Belum ada device"
-      description="Tambahkan device dan hubungkan dengan memindai QR WhatsApp."
+      title="Belum ada perangkat"
+      description="Tambahkan perangkat dan hubungkan dengan memindai QR WhatsApp."
       action={
         <Button onClick={onAdd}>
           <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          Tambah Device
+          Tambah Perangkat
         </Button>
       }
       className="h-full"
@@ -299,7 +299,7 @@ export default function Devices() {
       page={page}
       loading={loading || devices.isFetching}
       onChange={setPage}
-      label="device"
+      label="perangkat"
       className="shrink-0"
     />
   )
@@ -307,12 +307,12 @@ export default function Devices() {
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
-        title="Devices"
+        title="Perangkat"
         toolbar={
           <SearchFilterBar
             search={
               <SearchInput
-                label="Cari device"
+                label="Cari perangkat"
                 value={queryInput}
                 onChange={(event) => setQueryInput(event.target.value)}
                 placeholder="Cari nama atau nomor…"
@@ -342,7 +342,7 @@ export default function Devices() {
         actions={
           <Button onClick={onAdd} className="h-10 shrink-0 self-center">
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            Tambah Device
+            Tambah Perangkat
           </Button>
         }
       />
@@ -363,7 +363,7 @@ export default function Devices() {
         footer={pagination}
         busy={loading || devices.isFetching}
         role="rowgroup"
-        ariaLabel="Daftar device"
+        ariaLabel="Daftar perangkat"
       >
         {loading && <ListRowsSkeleton gridCols={gridCols} columns={skeletonColumns} />}
         {showEmpty && emptyContent}
@@ -443,7 +443,7 @@ export default function Devices() {
         onDeleted={(name) =>
           toast.push({
             title: 'Berhasil',
-            message: `Device “${name}” berhasil dihapus.`,
+            message: `Perangkat “${name}” berhasil dihapus.`,
             tone: 'success',
           })
         }
@@ -454,15 +454,15 @@ export default function Devices() {
           confirm?.kind === 'disconnect'
             ? 'Putus koneksi?'
             : confirm?.kind === 'logout'
-              ? 'Logout device?'
-              : 'Nonaktifkan device?'
+              ? 'Logout perangkat?'
+              : 'Nonaktifkan perangkat?'
         }
         description={
           confirm?.kind === 'disconnect'
             ? `Koneksi “${confirm.device.name}” akan diputus sementara. Session tetap disimpan.`
             : confirm?.kind === 'logout'
-              ? `Device “${confirm.device.name}” akan keluar dari WhatsApp dan session dihapus.`
-              : `Device “${confirm?.device.name ?? ''}” akan dinonaktifkan. Session tetap disimpan.`
+              ? `Perangkat “${confirm.device.name}” akan keluar dari WhatsApp dan session dihapus.`
+              : `Perangkat “${confirm?.device.name ?? ''}” akan dinonaktifkan. Session tetap disimpan.`
         }
         confirmLabel={
           confirm?.kind === 'disconnect'
@@ -484,7 +484,7 @@ export default function Devices() {
         onConnected={() =>
           toast.push({
             title: 'Berhasil',
-            message: 'Device berhasil terhubung.',
+            message: 'Perangkat berhasil terhubung.',
             tone: 'success',
           })
         }

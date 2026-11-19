@@ -193,7 +193,7 @@ export default function ApiKeys() {
     <section className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="API Keys"
-        description="Akses programatik ke endpoint pesan dan device."
+        description="Akses programatik ke endpoint pesan dan perangkat."
         toolbar={
           <SearchFilterBar
             search={

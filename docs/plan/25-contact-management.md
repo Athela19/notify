@@ -30,7 +30,7 @@ Mengubah tabel `contacts` (yang saat ini hanya diisi otomatis dari pesan masuk) 
 | Export CSV | Scoring lead |
 | Deteksi duplikat (normalisasi nomor) | Merge kontak otomatis |
 | Segmentasi: filter kombinasi tag/grup/custom field | |
-| UI `/contacts` + pilih kontak di broadcast (opsional, tautan) | |
+| UI `/contacts` + pilih kontak di siaran (opsional, tautan) | |
 
 ## 4. Keputusan yang Perlu Dikonfirmasi
 
@@ -117,7 +117,7 @@ CREATE TABLE contact_custom_values (
 - Import dialog: upload, progress, laporan baris gagal (unduh CSV).
 - Group/tag manager: CRUD inline di panel kanan atau halaman `/contacts/groups`.
 - Custom fields: pengaturan di `/settings` (tab Kontak) atau section terpisah.
-- Pilihan kontak untuk composer broadcast: integrasi di plan 27.
+- Pilihan kontak untuk composer siaran: integrasi di plan 27.
 
 ## 8. Verifikasi
 

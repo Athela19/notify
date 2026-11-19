@@ -456,7 +456,7 @@ Repo saat ini **belum memiliki** `.github/workflows`. Karena itu:
 - [ ] Seluruh route aktual terdokumentasi; tidak ada route fiktif (dicakup test `openapi_coverage_test.go`, hijau di `go test ./...`).
 - [ ] Envelope success/error, status, error code, dan pagination sesuai implementasi.
 - [ ] Session cookie, CSRF, API key, dan scope terdokumentasi benar.
-- [ ] Request body multipart terdokumentasi untuk endpoint kirim/penerusan pesan dan broadcast.
+- [ ] Request body multipart terdokumentasi untuk endpoint kirim/penerusan pesan dan siaran.
 - [ ] WebSocket, media, health, dan endpoint internal ditangani sebagai pengecualian yang jelas.
 - [ ] Swagger UI same-origin dapat dipakai dan Try It Out mutation berfungsi dengan CSRF.
 - [ ] `SWAGGER_ENABLED=false` → `/swagger/` dan spec `404`; production default nonaktif.

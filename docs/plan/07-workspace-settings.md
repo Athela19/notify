@@ -134,7 +134,7 @@ Perilaku UI:
 - Setelah simpan, tampilkan alert sukses dan perbarui cache `useMe`.
 - Kartu sesi menampilkan perangkat (dari `user_agent`), IP, terakhir dipakai, dan badge "Sesi ini".
 - Cabut sesi memakai dialog konfirmasi; bila sesi aktif dicabut, arahkan ke `/login`.
-- Format waktu di Overview, Devices, Messages, dan Broadcast memakai timezone tenant, bukan asumsi lokal.
+- Format waktu di Overview, Devices, Messages, dan Siaran memakai timezone tenant, bukan asumsi lokal.
 
 ## 7. Test dan Verifikasi
 

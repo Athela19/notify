@@ -1,5 +1,6 @@
 import { Megaphone, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import BroadcastActionsMenu from '../components/broadcast/BroadcastActionsMenu.tsx'
 import BroadcastDetailDialog from '../components/broadcast/BroadcastDetailDialog.tsx'
 import CreateBroadcastDialog from '../components/broadcast/CreateBroadcastDialog.tsx'
 import Badge from '../components/ui/Badge.tsx'
@@ -22,18 +23,18 @@ import {
 import { useDevices } from '../hooks/useDevices.ts'
 import { useFormatDateTime } from '../hooks/useMe.ts'
 import { errorMessage } from '../lib/errors.ts'
-import type { BroadcastStatus } from '../types/broadcast.ts'
+import type { Broadcast, BroadcastStatus } from '../types/broadcast.ts'
 
 const gridCols =
-  'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_5rem] gap-3'
+  'grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,0.95fr)_minmax(0,0.95fr)_minmax(0,3.5rem)] gap-3'
 
 const skeletonColumns = [
-  'h-4 w-36',
-  'h-4 w-16',
+  'h-4 w-32',
+  'h-4 w-28',
+  'h-4 w-28',
   'h-5 w-20 rounded-full',
   'h-4 w-24',
   'h-4 w-24',
-  'ml-auto h-8 w-16',
 ]
 
 const statusLabel: Record<BroadcastStatus, string> = {
@@ -122,11 +123,29 @@ export default function BroadcastPage() {
     setPage(1)
   }
 
+  function handleCancel(id: string) {
+    cancel.mutate(id, {
+      onSuccess: () =>
+        toast.push({
+          title: 'Siaran dibatalkan',
+          message: 'Sisa antrean dihentikan.',
+          tone: 'success',
+        }),
+      onError: (err) =>
+        toast.push({ title: 'Gagal membatalkan', message: errorMessage(err), tone: 'error' }),
+    })
+  }
+
+  const menuProps = {
+    onDetail: (broadcast: Broadcast) => setSelectedId(broadcast.id),
+    onCancel: (broadcast: Broadcast) => handleCancel(broadcast.id),
+  }
+
   const emptyContent = hasActiveFilter ? (
     <EmptyState
       icon={Megaphone}
-      title="Tidak ada broadcast yang cocok"
-      description="Ubah kata kunci, device, atau status, lalu coba lagi."
+      title="Tidak ada siaran yang cocok"
+      description="Ubah kata kunci, perangkat, atau status, lalu coba lagi."
       action={
         <Button size="sm" variant="outline" onClick={clearFilters}>
           Reset filter
@@ -137,12 +156,12 @@ export default function BroadcastPage() {
   ) : (
     <EmptyState
       icon={Megaphone}
-      title="Belum ada broadcast"
+      title="Belum ada siaran"
       description="Kirim satu pesan ke banyak nomor sekaligus, lalu pantau progress-nya di sini."
       action={
         <Button onClick={() => setOpenCreate(true)}>
           <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          Tambah Broadcast
+          Tambah Siaran
         </Button>
       }
       className="h-full"
@@ -155,7 +174,7 @@ export default function BroadcastPage() {
       page={page}
       loading={loading || list.isFetching}
       onChange={setPage}
-      label="broadcast"
+      label="siaran"
       className="shrink-0"
     />
   )
@@ -163,7 +182,7 @@ export default function BroadcastPage() {
   if (devices.isLoading && !devices.data) {
     return (
       <section className="flex min-h-0 flex-1 flex-col gap-4">
-        <PageHeader title="Broadcast" />
+        <PageHeader title="Siaran" />
         <DataListSkeleton gridCols={gridCols} columns={skeletonColumns} />
       </section>
     )
@@ -172,22 +191,22 @@ export default function BroadcastPage() {
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
-        title="Broadcast"
+        title="Siaran"
         toolbar={
           <SearchFilterBar
             search={
               <SearchInput
-                label="Cari broadcast"
+                label="Cari siaran"
                 value={queryInput}
                 onChange={(event) => setQueryInput(event.target.value)}
-                placeholder="Cari nama atau device…"
+                placeholder="Cari nama atau perangkat…"
                 maxLength={100}
               />
             }
             filters={
               <>
                 <FilterSelect
-                  label="Filter device"
+                  label="Filter perangkat"
                   className="w-full sm:w-44"
                   value={deviceId}
                   onValueChange={(next) => {
@@ -195,7 +214,7 @@ export default function BroadcastPage() {
                     setPage(1)
                   }}
                   options={[
-                    { value: '', label: 'Semua device' },
+                    { value: '', label: 'Semua perangkat' },
                     ...deviceOptions.map((device) => ({
                       value: device.id,
                       label: device.name,
@@ -225,7 +244,7 @@ export default function BroadcastPage() {
         actions={
           <Button onClick={() => setOpenCreate(true)} className="h-10 shrink-0 self-center">
             <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            Tambah Broadcast
+            Tambah Siaran
           </Button>
         }
       />
@@ -234,12 +253,13 @@ export default function BroadcastPage() {
         items={rows}
         itemKey={(broadcast) => broadcast.id}
         columns={[
-          { label: 'Nama / device' },
+          { label: 'Nama' },
+          { label: 'Perangkat' },
           { label: 'Progress' },
           { label: 'Status' },
-          { label: 'Dibuat' },
-          { label: 'Selesai' },
-          { label: 'Aksi', className: 'text-right' },
+          { label: 'Waktu Dibuat' },
+          { label: 'Waktu Pengiriman' },
+          { label: <span className="sr-only">Aksi</span>, className: 'text-right' },
         ]}
         gridCols={gridCols}
         skeletonColumns={skeletonColumns}
@@ -247,20 +267,17 @@ export default function BroadcastPage() {
         busy={loading}
         empty={showEmpty ? emptyContent : null}
         footer={pagination}
-        ariaLabel="Daftar broadcast"
+        ariaLabel="Daftar siaran"
         renderRow={(broadcast) => (
           <>
-            <div className="min-w-0" role="cell">
-              <p className="truncate font-medium text-neutral-900">
-                {broadcast.name || 'Broadcast'}
-              </p>
-              <p className="truncate text-[12px] text-neutral-400">
-                {broadcast.device_name ?? broadcast.device_id}
-              </p>
-            </div>
+            <span className="truncate font-medium text-neutral-900" role="cell">
+              {broadcast.name || 'Siaran'}
+            </span>
             <span className="truncate text-neutral-700" role="cell">
-              {broadcast.sent}/{broadcast.total}
-              {broadcast.failed > 0 ? ` · ${broadcast.failed} gagal` : ''}
+              {broadcast.device_name ?? broadcast.device_id}
+            </span>
+            <span className="truncate text-neutral-700" role="cell">
+              {broadcast.sent} dari {broadcast.total} terkirim
             </span>
             <span role="cell">
               <Badge tone={tone(broadcast.status)}>{statusLabel[broadcast.status]}</Badge>
@@ -272,9 +289,7 @@ export default function BroadcastPage() {
               {formatDateTime(broadcast.finished_at)}
             </span>
             <span className="flex justify-end" role="cell">
-              <Button size="sm" variant="outline" onClick={() => setSelectedId(broadcast.id)}>
-                Detail
-              </Button>
+              <BroadcastActionsMenu broadcast={broadcast} {...menuProps} />
             </span>
           </>
         )}
@@ -283,30 +298,33 @@ export default function BroadcastPage() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold text-neutral-900">
-                  {broadcast.name || 'Broadcast'}
+                  {broadcast.name || 'Siaran'}
                 </p>
                 <p className="mt-0.5 text-[13px] text-neutral-500">
                   {broadcast.device_name ?? broadcast.device_id}
                 </p>
               </div>
-              <Badge tone={tone(broadcast.status)}>{statusLabel[broadcast.status]}</Badge>
+              <div className="flex shrink-0 items-center gap-2">
+                <Badge tone={tone(broadcast.status)}>{statusLabel[broadcast.status]}</Badge>
+                <BroadcastActionsMenu broadcast={broadcast} {...menuProps} />
+              </div>
             </div>
             <dl className="grid grid-cols-2 gap-2 text-[13px] text-neutral-500">
               <div>
                 <dt>Progress</dt>
                 <dd className="text-neutral-700">
-                  {broadcast.sent}/{broadcast.total}
-                  {broadcast.failed > 0 ? ` · ${broadcast.failed} gagal` : ''}
+                  {broadcast.sent} dari {broadcast.total} terkirim
                 </dd>
               </div>
               <div>
-                <dt>Dibuat</dt>
+                <dt>Waktu Dibuat</dt>
                 <dd className="text-neutral-700">{formatDateTime(broadcast.created_at)}</dd>
               </div>
+              <div>
+                <dt>Waktu Pengiriman</dt>
+                <dd className="text-neutral-700">{formatDateTime(broadcast.finished_at)}</dd>
+              </div>
             </dl>
-            <Button size="sm" variant="outline" onClick={() => setSelectedId(broadcast.id)}>
-              Detail
-            </Button>
           </>
         )}
       />
@@ -322,14 +340,14 @@ export default function BroadcastPage() {
               setOpenCreate(false)
               setSelectedId(res.broadcast.id)
               toast.push({
-                title: 'Broadcast dibuat',
+                title: 'Siaran dibuat',
                 message: 'Pesan masuk antrean pengiriman.',
                 tone: 'success',
               })
             },
             onError: (err) =>
               toast.push({
-                title: 'Gagal membuat broadcast',
+                title: 'Gagal membuat siaran',
                 message: errorMessage(err),
                 tone: 'error',
               }),
@@ -343,19 +361,9 @@ export default function BroadcastPage() {
         loadingCancel={cancel.isPending}
         onClose={() => setSelectedId(null)}
         onCancel={() => {
-          if (!selectedId) {
-            return
+          if (selectedId) {
+            handleCancel(selectedId)
           }
-          cancel.mutate(selectedId, {
-            onSuccess: () =>
-              toast.push({
-                title: 'Broadcast dibatalkan',
-                message: 'Sisa antrean dihentikan.',
-                tone: 'success',
-              }),
-            onError: (err) =>
-              toast.push({ title: 'Gagal membatalkan', message: errorMessage(err), tone: 'error' }),
-          })
         }}
       />
     </section>

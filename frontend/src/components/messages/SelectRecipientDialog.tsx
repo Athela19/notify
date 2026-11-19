@@ -130,17 +130,17 @@ export default function SelectRecipientDialog({
       header={
         <div className="space-y-3">
           <Select
-            label="Device"
+            label="Perangkat"
             value={deviceId}
             onValueChange={setDeviceId}
-            placeholder="Pilih device"
+            placeholder="Pilih perangkat"
             hint={
               deviceId && !deviceReady
-                ? 'Device ini belum terhubung. Chat yang sudah ada tetap bisa dibuka.'
+                ? 'Perangkat ini belum terhubung. Chat yang sudah ada tetap bisa dibuka.'
                 : undefined
             }
             options={[
-              { value: '', label: 'Semua device' },
+              { value: '', label: 'Semua perangkat' },
               ...devices.map((device) => ({
                 value: device.id,
                 label: `${device.name}${device.phone_number ? ` · ${device.phone_number}` : ''}`,
@@ -227,9 +227,9 @@ export default function SelectRecipientDialog({
                 <span className="block truncate text-sm font-medium text-neutral-900">{trimmed}</span>
                 <span className="block truncate text-[13px] text-neutral-500">
                   {!deviceId
-                    ? 'Pilih satu device terlebih dahulu'
+                    ? 'Pilih satu perangkat terlebih dahulu'
                     : !deviceReady
-                      ? 'Device belum terhubung'
+                      ? 'Perangkat belum terhubung'
                       : phone !== rawDigits
                         ? `Lanjut tulis pesan · dikirim sebagai ${phone}`
                         : 'Lanjut tulis pesan'}

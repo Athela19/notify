@@ -14,7 +14,7 @@ type Props = {
 export default function VerifyEmailAlert({
   open,
   email,
-  message = 'Verifikasi email dulu ya sebelum menambah device.',
+  message = 'Verifikasi email dulu ya sebelum menambah perangkat.',
   onClose,
 }: Props) {
   const navigate = useNavigate()

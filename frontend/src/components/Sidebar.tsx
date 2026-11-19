@@ -30,7 +30,7 @@ const sections: { label: string; items: NavItem[] }[] = [
       { to: '/devices', label: 'Perangkat', icon: Smartphone },
       { to: '/messages', label: 'Percakapan', icon: MessageSquare, end: true },
       { to: '/messages/history', label: 'Riwayat Pesan', icon: History },
-      { to: '/broadcast', label: 'Siaran', icon: Megaphone },
+      { to: '/siaran', label: 'Siaran', icon: Megaphone },
     ],
   },
   {

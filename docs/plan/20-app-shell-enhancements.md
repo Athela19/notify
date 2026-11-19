@@ -24,7 +24,7 @@ Melengkapi shell aplikasi yang masih kurang: pencarian global, sidebar desktop y
 
 | Masuk | Di luar |
 |---|---|
-| Pencarian global lintas device, percakapan, broadcast | Full-text search pesan dengan ranking lanjutan |
+| Pencarian global lintas device, percakapan, siaran | Full-text search pesan dengan ranking lanjutan |
 | Command palette / hasil pencarian dengan navigasi | Pencarian lintas tenant |
 | Sidebar desktop collapsed + tooltip + persistensi | Mengubah struktur navigasi utama |
 | Light/dark mode + preferensi tersimpan | Tema kustom per tenant |
@@ -35,7 +35,7 @@ Melengkapi shell aplikasi yang masih kurang: pencarian global, sidebar desktop y
 
 | # | Keputusan | Usulan |
 |---|---|---|
-| 1 | Cakupan search | Device (nama/nomor), percakapan (nama/nomor), broadcast (nama). Pesan terbaru fase berikut. |
+| 1 | Cakupan search | Device (nama/nomor), percakapan (nama/nomor), siaran (nama). Pesan terbaru fase berikut. |
 | 2 | Endpoint search | `GET /api/v1/search?q=&limit=` mengembalikan grup hasil + `href`. |
 | 3 | UI search | Command palette (`Ctrl/Cmd+K`) + input di header desktop; ikon search di mobile. |
 | 4 | Debounce | 250 ms, minimal 2 karakter. |
@@ -59,7 +59,7 @@ Tidak ada migrasi database.
   "data": {
     "devices": [{ "id": "...", "label": "Nomor Utama", "href": "/devices?q=..." }],
     "conversations": [{ "id": "...", "label": "Budi", "href": "/messages?..." }],
-    "broadcasts": [{ "id": "...", "label": "Promo", "href": "/broadcast?..." }]
+    "broadcasts": [{ "id": "...", "label": "Promo", "href": "/siaran?..." }]
   },
   "meta": null
 }
@@ -90,7 +90,7 @@ Tidak ada migrasi database.
 - Tambah toggle di `UserMenu` atau header.
 - Terapkan kelas `dark` sebelum render untuk menghindari flash (script kecil di `index.html`).
 - Pastikan token DESIGN tersedia untuk dark: background, card, border, text, input, sidebar.
-- Audit halaman utama (Ringkasan, Devices, Messages, Broadcast, Settings, Auth) untuk kontras.
+- Audit halaman utama (Ringkasan, Devices, Messages, Siaran, Settings, Auth) untuk kontras.
 
 ### 6.4 Navigasi dokumentasi API
 
@@ -101,7 +101,7 @@ Tidak ada migrasi database.
 
 - Unit test endpoint search (tenant isolation, limit, query pendek).
 - Manual:
-  - `Ctrl/Cmd+K`, cari device/percakapan/broadcast, navigasi hasil.
+  - `Ctrl/Cmd+K`, cari device/percakapan/siaran, navigasi hasil.
   - Mobile: ikon search, keyboard tidak menutupi hasil.
   - Collapse sidebar lalu refresh; state bertahan.
   - Toggle tema di semua halaman utama; tidak ada teks/komponen yang tidak terbaca.
@@ -109,7 +109,7 @@ Tidak ada migrasi database.
 
 ## 8. Acceptance Criteria
 
-- [ ] Pencarian global menemukan device/percakapan/broadcast milik tenant sendiri.
+- [ ] Pencarian global menemukan device/percakapan/siaran milik tenant sendiri.
 - [ ] Hasil pencarian dapat dinavigasi dengan keyboard dan mouse.
 - [ ] Sidebar desktop dapat diciutkan dan state-nya bertahan.
 - [ ] Light/dark mode berfungsi dan preferensi tersimpan.

@@ -106,7 +106,7 @@ func (r *Repo) Count(ctx context.Context, tenantID string, f ListFilter) (int, e
 	}
 	if f.Q != "" {
 		where = append(where, fmt.Sprintf(
-			"(COALESCE(NULLIF(b.name, ''), 'Broadcast') ILIKE '%%' || $%d || '%%' OR d.name ILIKE '%%' || $%d || '%%')",
+			"(COALESCE(NULLIF(b.name, ''), 'Siaran') ILIKE '%%' || $%d || '%%' OR d.name ILIKE '%%' || $%d || '%%')",
 			n, n,
 		))
 		args = append(args, f.Q)
@@ -143,7 +143,7 @@ func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Broad
 	}
 	if f.Q != "" {
 		where = append(where, fmt.Sprintf(
-			"(COALESCE(NULLIF(b.name, ''), 'Broadcast') ILIKE '%%' || $%d || '%%' OR d.name ILIKE '%%' || $%d || '%%')",
+			"(COALESCE(NULLIF(b.name, ''), 'Siaran') ILIKE '%%' || $%d || '%%' OR d.name ILIKE '%%' || $%d || '%%')",
 			n, n,
 		))
 		args = append(args, f.Q)
@@ -282,7 +282,7 @@ func (r *Repo) CancelOpen(ctx context.Context, tenantID, broadcastID string) (in
 		UPDATE broadcast_recipients
 		SET status = 'skipped',
 		    failure_code = 'CANCELLED',
-		    failure_reason = 'Broadcast dibatalkan.',
+		    failure_reason = 'Siaran dibatalkan.',
 		    updated_at = now()
 		WHERE tenant_id = $1::uuid AND broadcast_id = $2::uuid
 		  AND status IN ('pending', 'queued')`, tenantID, broadcastID)

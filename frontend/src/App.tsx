@@ -30,7 +30,7 @@ export default function App() {
           <Route path="devices" element={<Devices />} />
           <Route path="messages" element={<Messages />} />
           <Route path="messages/history" element={<MessageHistory />} />
-          <Route path="broadcast" element={<Broadcast />} />
+          <Route path="siaran" element={<Broadcast />} />
           <Route path="inbox" element={<Navigate to="/messages" replace />} />
           <Route path="api-keys" element={<ApiKeys />} />
           <Route path="webhooks" element={<Webhooks />} />

@@ -76,12 +76,12 @@ export default function ComposeMessageDialog({
         }}
       >
         <Select
-          label="Device"
+          label="Perangkat"
           value={deviceId}
           onValueChange={setDeviceId}
-          placeholder="Pilih device"
+          placeholder="Pilih perangkat"
           hint={
-            deviceId && !deviceReady ? 'Device harus terhubung sebelum mengirim.' : undefined
+            deviceId && !deviceReady ? 'Perangkat harus terhubung sebelum mengirim.' : undefined
           }
           options={devices
             .filter((device) => device.status === 'connected' || device.id === deviceId)

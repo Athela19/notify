@@ -15,6 +15,7 @@ func NewHTTP(svc *Service, guard *auth.Guard, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /api/v1/messages/page", guard.SessionOrKey(guard.Scope("messages:read", h.listPage)))
 	mux.HandleFunc("GET /api/v1/messages/{id}", guard.SessionOrKey(guard.Scope("messages:read", h.get)))
 	mux.HandleFunc("GET /api/v1/messages/{id}/media", guard.SessionOrKey(guard.Scope("messages:read", h.media)))
+	mux.HandleFunc("DELETE /api/v1/messages/{id}", guard.Session(guard.CSRF(h.hide)))
 	mux.HandleFunc("POST /api/v1/messages/{id}/resend", guard.Session(guard.CSRF(h.resend)))
 	mux.HandleFunc("GET /api/v1/conversations", guard.SessionOrKey(guard.Scope("messages:read", h.listConversations)))
 	mux.HandleFunc("GET /api/v1/conversations/page", guard.SessionOrKey(guard.Scope("messages:read", h.listConversationsPage)))

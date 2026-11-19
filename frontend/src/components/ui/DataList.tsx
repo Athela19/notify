@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { cn } from '../../lib/cn.ts'
 import Card from './Card.tsx'
 
@@ -75,19 +75,35 @@ export function DataListRow({
   gridCols,
   children,
   className,
+  onClick,
 }: {
   gridCols: string
   children: ReactNode
   className?: string
+  onClick?: () => void
 }) {
+  const interactive = onClick
+    ? {
+        tabIndex: 0,
+        onClick,
+        onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            onClick()
+          }
+        },
+      }
+    : {}
   return (
     <div
       className={cn(
         gridCols,
         'h-12 items-center border-b border-neutral-200 px-5 text-sm last:border-b-0',
+        onClick && 'cursor-pointer transition-colors hover:bg-neutral-50',
         className,
       )}
       role="row"
+      {...interactive}
     >
       {children}
     </div>

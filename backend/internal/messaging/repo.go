@@ -24,15 +24,19 @@ func NewRepo(pool *pgxpool.Pool) *Repo {
 func (r *Repo) GetMessage(ctx context.Context, tenantID, id string) (Message, error) {
 	var m Message
 	err := r.pool.QueryRow(ctx, `
-		SELECT id::text, tenant_id::text, device_id::text, conversation_id::text,
-			direction, type, content, status, provider_message_id, client_reference, source,
-			failure_code, failure_reason, created_at, sent_at, delivered_at, read_at
-		FROM messages
-		WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, id,
+		SELECT m.id::text, m.tenant_id::text, m.device_id::text, m.conversation_id::text,
+			m.direction, m.type, m.content, m.status, m.provider_message_id, m.client_reference, m.source,
+			m.failure_code, m.failure_reason, m.created_at, m.sent_at, m.delivered_at, m.read_at,
+			ct.phone_number, d.name, d.phone_number
+		FROM messages m
+		JOIN conversations c ON c.id = m.conversation_id AND c.tenant_id = m.tenant_id
+		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = m.tenant_id
+		JOIN devices d ON d.id = m.device_id AND d.tenant_id = m.tenant_id
+		WHERE m.tenant_id = $1::uuid AND m.id = $2::uuid`, tenantID, id,
 	).Scan(
 		&m.ID, &m.TenantID, &m.DeviceID, &m.ConversationID, &m.Direction, &m.Type, &m.Content, &m.Status,
 		&m.ProviderMessageID, &m.ClientReference, &m.Source, &m.FailureCode, &m.FailureReason,
-		&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt,
+		&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt, &m.To, &m.DeviceName, &m.DevicePhone,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Message{}, ErrNotFound
@@ -67,7 +71,7 @@ func (r *Repo) ListMessages(ctx context.Context, tenantID string, f ListFilter) 
 		limit = 50
 	}
 	args := []any{tenantID}
-	where := []string{"m.tenant_id = $1::uuid"}
+	where := []string{"m.tenant_id = $1::uuid", "m.hidden_at IS NULL"}
 	n := 2
 	if f.DeviceID != "" {
 		where = append(where, fmt.Sprintf("m.device_id = $%d::uuid", n))
@@ -170,7 +174,7 @@ func (r *Repo) ListMessagesPage(ctx context.Context, tenantID string, f ListFilt
 		perPage = 50
 	}
 	args := []any{tenantID}
-	where := []string{"m.tenant_id = $1::uuid"}
+	where := []string{"m.tenant_id = $1::uuid", "m.hidden_at IS NULL"}
 	n := 2
 	if f.DeviceID != "" {
 		where = append(where, fmt.Sprintf("m.device_id = $%d::uuid", n))
@@ -270,6 +274,19 @@ func (r *Repo) ListMessagesPage(ctx context.Context, tenantID string, f ListFilt
 		return nil, PageMeta{}, err
 	}
 	return out, PageMeta{Page: page, PerPage: perPage, Total: total, TotalPages: totalPages}, nil
+}
+
+func (r *Repo) HideMessage(ctx context.Context, tenantID, id string) error {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE messages SET hidden_at = COALESCE(hidden_at, now())
+		WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q string, limit int, cursor string) ([]Conversation, *string, error) {

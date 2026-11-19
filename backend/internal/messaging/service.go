@@ -291,6 +291,16 @@ func (s *Service) Resend(ctx context.Context, user auth.User, tenant auth.Tenant
 	})
 }
 
+func (s *Service) Hide(ctx context.Context, user auth.User, tenantID, id string) error {
+	if err := requireVerified(user); err != nil {
+		return err
+	}
+	if !validUUID(id) {
+		return ErrNotFound
+	}
+	return s.repo.HideMessage(ctx, tenantID, id)
+}
+
 func validateReply(in ReplyInput) error {
 	if strings.TrimSpace(in.Text) == "" && strings.TrimSpace(in.MediaPath) == "" {
 		return invalid("text", "Pesan tidak boleh kosong.")

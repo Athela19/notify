@@ -306,6 +306,16 @@ export function useResendMessage() {
   })
 }
 
+export function useHideMessage() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: messagesApi.hide,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['messages'] })
+    },
+  })
+}
+
 export function useConversations(params: ConversationListParams, enabled = true) {
   const refetchInterval = useRealtimePollInterval(4000)
   return useQuery({

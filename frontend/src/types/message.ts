@@ -36,6 +36,7 @@ export type Message = {
   read_at?: string | null
   to?: string | null
   device_name?: string | null
+  device_phone?: string | null
 }
 
 export type StatusEvent = {

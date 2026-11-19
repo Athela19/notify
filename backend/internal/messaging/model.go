@@ -57,6 +57,7 @@ type Message struct {
 	ReadAt            *time.Time      `json:"read_at,omitempty"`
 	To                *string         `json:"to,omitempty"`
 	DeviceName        *string         `json:"device_name,omitempty"`
+	DevicePhone       *string         `json:"device_phone,omitempty"`
 }
 
 type StatusEvent struct {

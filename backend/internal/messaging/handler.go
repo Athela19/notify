@@ -186,6 +186,19 @@ func (h *Handler) resend(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"message": msg}, nil)
 }
 
+func (h *Handler) hide(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.Hide(r.Context(), user, tenant.ID, r.PathValue("id")); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	audit.BestEffort(r.Context(), h.svc.log, h.svc.pool, auditmeta.Entry(r, tenant.ID, "message.hide", "message", r.PathValue("id")))
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) listConversations(w http.ResponseWriter, r *http.Request) {
 	user, tenant, ok := h.actor(w, r)
 	if !ok {

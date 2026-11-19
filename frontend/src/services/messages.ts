@@ -84,6 +84,7 @@ export const messagesApi = {
     apiRequest<{ message: Message; status_events: StatusEvent[] }>(`/messages/${id}`),
   resend: (id: string) =>
     apiRequest<{ message: Message }>(`/messages/${id}/resend`, { method: 'POST' }),
+  hide: (id: string) => apiRequest<void>(`/messages/${id}`, { method: 'DELETE' }),
 }
 
 export const conversationsApi = {

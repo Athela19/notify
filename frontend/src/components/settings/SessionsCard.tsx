@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Monitor } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Alert from '../ui/Alert.tsx'
 import Badge from '../ui/Badge.tsx'
 import Button from '../ui/Button.tsx'
 import DataList, { DataListHeader, DataListRow } from '../ui/DataList.tsx'
@@ -50,6 +49,16 @@ export default function SessionsCard() {
 
   const rows = sessions.data ?? []
 
+  useEffect(() => {
+    if (sessions.isError) {
+      toast.push({
+        title: 'Gagal memuat sesi',
+        message: errorMessage(sessions.error),
+        tone: 'error',
+      })
+    }
+  }, [sessions.isError, sessions.error, toast])
+
   return (
     <>
       <DataList
@@ -80,8 +89,13 @@ export default function SessionsCard() {
             <Skeleton className="h-10 w-full" />
           </div>
         ) : sessions.isError ? (
-          <div className="p-5">
-            <Alert tone="error">{errorMessage(sessions.error)}</Alert>
+          <div className="flex flex-col items-center gap-3 p-8 text-center">
+            <p className="text-sm leading-6 text-neutral-600">
+              Sesi gagal dimuat. Periksa koneksi Anda, lalu coba lagi.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => sessions.refetch()}>
+              Coba lagi
+            </Button>
           </div>
         ) : rows.length === 0 ? (
           <EmptyState

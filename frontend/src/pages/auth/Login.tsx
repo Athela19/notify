@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import AuthLayout from '../../components/AuthLayout.tsx'
 import GoogleSignInButton from '../../components/GoogleSignInButton.tsx'
-import Alert from '../../components/ui/Alert.tsx'
 import Button from '../../components/ui/Button.tsx'
 import Input from '../../components/ui/Input.tsx'
+import { useToast } from '../../components/ui/Toast.tsx'
 import { authKeys } from '../../hooks/useMe.ts'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
 import { authApi } from '../../services/auth.ts'
@@ -32,6 +32,16 @@ export default function Login() {
   const from = state?.from ?? '/'
   const notice = state?.notice
   const ssoError = ssoErrors[params.get('error') ?? '']
+  const toast = useToast()
+
+  useEffect(() => {
+    if (notice) {
+      toast.push({ title: notice, tone: 'success' })
+    }
+    if (ssoError) {
+      toast.push({ title: 'Gagal masuk', message: ssoError, tone: 'error' })
+    }
+  }, [notice, ssoError, toast])
 
   const login = useMutation({
     mutationFn: () => authApi.login(email, password),
@@ -51,6 +61,16 @@ export default function Login() {
   const fields = fieldErrors(login.error)
   const unverified = login.error instanceof ApiError && login.error.code === 'EMAIL_NOT_VERIFIED'
 
+  useEffect(() => {
+    if (!login.isError || unverified) {
+      return
+    }
+    if (Object.keys(fieldErrors(login.error)).length > 0) {
+      return
+    }
+    toast.push({ title: 'Gagal masuk', message: errorMessage(login.error), tone: 'error' })
+  }, [login.isError, login.error, unverified, toast])
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     login.mutate()
@@ -69,12 +89,6 @@ export default function Login() {
       }
     >
       <form onSubmit={submit} className="mb-4 space-y-4" noValidate>
-        {notice && <Alert tone="success">{notice}</Alert>}
-        {ssoError && <Alert tone="error">{ssoError}</Alert>}
-        {login.isError && !unverified && !Object.keys(fields).length && (
-          <Alert tone="error">{errorMessage(login.error)}</Alert>
-        )}
-
         <Input
           label="Email"
           type="email"

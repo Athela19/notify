@@ -165,3 +165,7 @@ Manual: api + engine → Connect/scan; Disconnect → Reconnect/Connect tanpa QR
 | `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing |
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | Dev/test only; ditolak di production |
 | `VITE_APP_NAME` | `notify` | Nama companion di perangkat tertaut WhatsApp |
+
+### Audit UI � response feedback (toast)
+
+- Panel pairing QR: error HTTP connect, event socket `error`, dan QR gagal render kini tampil sebagai toast; panel tetap menampilkan status generik + tombol "Coba lagi". State `message` di PairingPanel dihapus.

@@ -88,3 +88,7 @@ cd frontend && npm run build
 ```
 
 Manual: buat key → salin secret → `curl -H "Authorization: Bearer <key>" /api/v1/devices` → cabut key → request berikutnya `401`.
+
+### Audit UI � response feedback (toast)
+
+- Dialog "Buat kunci API": response server non-field ? toast; field error dari API (`fields.*`) diikat ke input Nama kunci/Kedaluwarsa lewat prop `fields` (dulu `error` string yang ditampilkan di Alert). Alert inline kini hanya untuk validasi klien + field error yang tidak terikat input.

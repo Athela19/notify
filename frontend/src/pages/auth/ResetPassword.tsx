@@ -1,12 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import AuthLayout from '../../components/AuthLayout.tsx'
-import Alert from '../../components/ui/Alert.tsx'
 import Button from '../../components/ui/Button.tsx'
 import ButtonLink from '../../components/ui/ButtonLink.tsx'
 import Input from '../../components/ui/Input.tsx'
+import { useToast } from '../../components/ui/Toast.tsx'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
 import { authApi } from '../../services/auth.ts'
 
@@ -17,12 +17,27 @@ export default function ResetPassword() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [mismatch, setMismatch] = useState('')
+  const toast = useToast()
 
   const reset = useMutation({
     mutationFn: () => authApi.resetPassword(email, code, password),
   })
 
   const fields = fieldErrors(reset.error)
+
+  useEffect(() => {
+    if (!reset.isError) {
+      return
+    }
+    if (Object.keys(fieldErrors(reset.error)).length > 0) {
+      return
+    }
+    toast.push({
+      title: 'Gagal mengatur password',
+      message: errorMessage(reset.error),
+      tone: 'error',
+    })
+  }, [reset.isError, reset.error, toast])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -62,10 +77,6 @@ export default function ResetPassword() {
       }
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
-        {reset.isError && !Object.keys(fields).length && (
-          <Alert tone="error">{errorMessage(reset.error)}</Alert>
-        )}
-
         <Input
           label="Email"
           type="email"

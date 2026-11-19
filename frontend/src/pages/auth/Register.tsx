@@ -1,12 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../../components/AuthLayout.tsx'
 import GoogleSignInButton from '../../components/GoogleSignInButton.tsx'
-import Alert from '../../components/ui/Alert.tsx'
 import Button from '../../components/ui/Button.tsx'
 import Input from '../../components/ui/Input.tsx'
+import { useToast } from '../../components/ui/Toast.tsx'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
 import { authApi } from '../../services/auth.ts'
 
@@ -15,6 +15,7 @@ export default function Register() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const navigate = useNavigate()
+  const toast = useToast()
 
   const register = useMutation({
     mutationFn: () => authApi.register(name, email, password),
@@ -24,6 +25,16 @@ export default function Register() {
   })
 
   const fields = fieldErrors(register.error)
+
+  useEffect(() => {
+    if (!register.isError) {
+      return
+    }
+    if (Object.keys(fieldErrors(register.error)).length > 0) {
+      return
+    }
+    toast.push({ title: 'Gagal membuat akun', message: errorMessage(register.error), tone: 'error' })
+  }, [register.isError, register.error, toast])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -43,10 +54,6 @@ export default function Register() {
       }
     >
       <form onSubmit={submit} className="mb-4 space-y-4" noValidate>
-        {register.isError && !Object.keys(fields).length && (
-          <Alert tone="error">{errorMessage(register.error)}</Alert>
-        )}
-
         <Input
           label="Nama"
           name="name"

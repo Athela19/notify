@@ -1,6 +1,5 @@
 import { ChevronDown, ScrollText } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import Alert from '../ui/Alert.tsx'
 import Badge from '../ui/Badge.tsx'
 import Button from '../ui/Button.tsx'
 import Card from '../ui/Card.tsx'
@@ -10,6 +9,7 @@ import EmptyState from '../ui/EmptyState.tsx'
 import Input from '../ui/Input.tsx'
 import SectionHeader from '../ui/SectionHeader.tsx'
 import Select from '../ui/Select.tsx'
+import { useToast } from '../ui/Toast.tsx'
 import { useAuditLogs } from '../../hooks/useAuditLogs.ts'
 import { useFormatDateTime } from '../../hooks/useMe.ts'
 import { errorMessage } from '../../lib/errors.ts'
@@ -60,6 +60,7 @@ function actorTone(actor: AuditActorType): 'info' | 'warning' | 'neutral' {
 
 export default function AuditCard() {
   const formatDateTime = useFormatDateTime()
+  const toast = useToast()
   const [action, setAction] = useState('')
   const [resourceType, setResourceType] = useState('')
   const [actorType, setActorType] = useState<'' | AuditActorType>('')
@@ -86,8 +87,13 @@ export default function AuditCard() {
   useEffect(() => {
     if (query.isError) {
       setSelected(null)
+      toast.push({
+        title: 'Gagal memuat audit log',
+        message: errorMessage(query.error),
+        tone: 'error',
+      })
     }
-  }, [query.isError])
+  }, [query.isError, query.error, toast])
 
   function reset() {
     setAction('')
@@ -148,14 +154,18 @@ export default function AuditCard() {
         </div>
       )}
 
-      {query.isError && (
-        <Alert tone="error" title="Gagal memuat audit log">
-          {errorMessage(query.error)}
-        </Alert>
-      )}
-
-      <div className="overflow-hidden rounded-lg border border-neutral-200">
-        <DataTable
+      {query.isError ? (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-neutral-200 p-8 text-center">
+          <p className="text-sm leading-6 text-neutral-600">
+            Audit log gagal dimuat. Periksa koneksi Anda, lalu coba lagi.
+          </p>
+          <Button size="sm" variant="outline" onClick={() => query.refetch()}>
+            Coba lagi
+          </Button>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-lg border border-neutral-200">
+          <DataTable
           rows={rows}
           rowKey={(row) => row.id}
           onRowClick={(row) => setSelected(row)}
@@ -234,25 +244,28 @@ export default function AuditCard() {
               ),
             },
           ]}
-        />
-      </div>
+          />
+        </div>
+      )}
 
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[12px] text-neutral-500">
-          {loaded > 0 ? `${loaded} log dimuat` : 'Tidak ada log'}
-        </p>
-        {query.hasNextPage && (
-          <Button
-            size="sm"
-            variant="outline"
-            loading={query.isFetchingNextPage}
-            onClick={() => query.fetchNextPage()}
-          >
-            <ChevronDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            Muat lebih banyak
-          </Button>
-        )}
-      </div>
+      {!query.isError && (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[12px] text-neutral-500">
+            {loaded > 0 ? `${loaded} log dimuat` : 'Tidak ada log'}
+          </p>
+          {query.hasNextPage && (
+            <Button
+              size="sm"
+              variant="outline"
+              loading={query.isFetchingNextPage}
+              onClick={() => query.fetchNextPage()}
+            >
+              <ChevronDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              Muat lebih banyak
+            </Button>
+          )}
+        </div>
+      )}
 
       <Dialog
         open={selected !== null}

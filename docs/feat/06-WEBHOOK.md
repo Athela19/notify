@@ -133,3 +133,7 @@ cd frontend && npm run build
 ```
 
 Manual: jalankan `api` + `dispatcher` dengan `WEBHOOK_SECRET_KEY`, buat endpoint HTTPS, kirim test, lalu cek signature dan riwayat delivery.
+
+### Audit UI — response feedback (toast)
+
+- Dialog form webhook: response server non-field ? toast; field error diikat ke input URL endpoint (`fields.url`) dan select Status (`fields.status`); field error yang tidak terikat (mis. `events`) tampil di Alert inline. Halaman: error simpan/update endpoint ? toast bila tidak ada field error.

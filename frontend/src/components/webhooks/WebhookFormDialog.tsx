@@ -12,7 +12,7 @@ type Props = {
   open: boolean
   endpoint: WebhookEndpoint | null
   loading?: boolean
-  error?: string | null
+  fields?: Record<string, string>
   onClose: () => void
   onSubmit: (input: WebhookInput) => void
 }
@@ -21,7 +21,7 @@ export default function WebhookFormDialog({
   open,
   endpoint,
   loading = false,
-  error,
+  fields,
   onClose,
   onSubmit,
 }: Props) {
@@ -39,6 +39,13 @@ export default function WebhookFormDialog({
     setStatus(endpoint?.status ?? 'active')
     setLocalError(null)
   }, [open, endpoint])
+
+  const unboundFieldError = fields
+    ? Object.entries(fields)
+        .filter(([key]) => key !== 'url' && key !== 'status')
+        .map(([, value]) => value)
+        .join(' ')
+    : ''
 
   function toggleEvent(value: string) {
     setEvents((current) =>
@@ -81,7 +88,9 @@ export default function WebhookFormDialog({
       className="max-w-xl"
     >
       <div className="space-y-4">
-        {(localError || error) && <Alert tone="error">{localError ?? error}</Alert>}
+        {(localError || unboundFieldError) && (
+          <Alert tone="error">{localError ?? unboundFieldError}</Alert>
+        )}
 
         <Input
           label="URL endpoint"
@@ -90,6 +99,7 @@ export default function WebhookFormDialog({
           placeholder="https://example.com/webhooks/notify"
           maxLength={2048}
           autoFocus
+          error={fields?.url}
           hint="Gunakan HTTPS di production. Endpoint harus dapat diakses publik."
         />
 
@@ -98,6 +108,7 @@ export default function WebhookFormDialog({
             label="Status"
             value={status}
             onValueChange={(value) => setStatus(value as WebhookStatus)}
+            error={fields?.status}
             options={[
               { value: 'active', label: webhookStatusLabels.active },
               { value: 'paused', label: webhookStatusLabels.paused },

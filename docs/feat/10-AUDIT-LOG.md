@@ -58,3 +58,7 @@ Aturan:
 - Endpoint baca `GET /api/v1/audit-logs` memakai cursor `(created_at,id)` menurun, default limit 50/maksimum 100, filter `action`, `resource_type`, `actor_type`, `from`, `to` (RFC3339). Handler berada di paket `internal/auditapi` untuk menghindari import cycle `auth` â†” `audit`.
 - UI: tab **Audit** di Settings (`components/settings/AuditCard.tsx`) memakai infinite query, filter aksi/resource/aktor/rentang tanggal, tabel klik-baris, dialog detail `request_id`/`reason`, dan tombol muat lebih banyak.
 - Retensi 12 bulan belum aktif; dikerjakan di plan 12.
+
+### Audit UI — response feedback (toast)
+
+- Error query audit log ? toast `Gagal memuat audit log`; inline `Alert` diganti panel fallback dengan tombol "Coba lagi" (`refetch()`); tabel disembunyikan saat error.

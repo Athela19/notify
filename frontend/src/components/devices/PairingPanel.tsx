@@ -10,6 +10,7 @@ import { devicesApi } from '../../services/devices.ts'
 import type { Device, DeviceStatus } from '../../types/device.ts'
 import Button from '../ui/Button.tsx'
 import { ModalMessage, ModalStage } from '../ui/ModalStage.tsx'
+import { useToast } from '../ui/Toast.tsx'
 
 export type PairingPhase = 'initializing' | 'waiting_qr' | 'qr' | 'connected' | 'expired' | 'failed'
 
@@ -36,17 +37,16 @@ export default function PairingPanel({
 }: Props) {
   const queryClient = useQueryClient()
   const connect = useConnectDevice()
+  const toast = useToast()
   const [phase, setPhase] = useState<PairingPhase>('initializing')
   const [qrData, setQrData] = useState<string | null>(null)
   const [qrImage, setQrImage] = useState<string | null>(null)
-  const [message, setMessage] = useState<string | null>(null)
   const doneRef = useRef(false)
 
   useEffect(() => {
     doneRef.current = false
     setQrData(null)
     setQrImage(null)
-    setMessage(null)
     if (device.status === 'connecting' || device.status === 'qr_pending') {
       setPhase('waiting_qr')
       return
@@ -62,7 +62,7 @@ export default function PairingPanel({
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setMessage(errorMessage(err))
+          toast.push({ title: 'Gagal menghubungkan', message: errorMessage(err), tone: 'error' })
           setPhase('failed')
         }
       })
@@ -91,7 +91,11 @@ export default function PairingPanel({
       })
       .catch(() => {
         if (!cancelled) {
-          setMessage('QR tidak bisa ditampilkan. Coba hubungkan lagi.')
+          toast.push({
+            title: 'Gagal menampilkan QR',
+            message: 'Kode QR tidak bisa ditampilkan. Coba hubungkan lagi.',
+            tone: 'error',
+          })
           setPhase('failed')
         }
       })
@@ -124,7 +128,6 @@ export default function PairingPanel({
   function onEvent(event: DeviceSocketEvent) {
     if (event.type === 'qr') {
       setQrData(event.payload)
-      setMessage(null)
       return
     }
     if (event.type === 'status') {
@@ -146,7 +149,7 @@ export default function PairingPanel({
       return
     }
     if (event.type === 'error') {
-      setMessage(event.message)
+      toast.push({ title: 'Gagal menghubungkan', message: event.message, tone: 'error' })
       const expired = event.code === 'PAIRING_TIMEOUT'
       setPhase(expired ? 'expired' : 'failed')
       syncStatus(expired ? 'pending' : 'error')
@@ -160,7 +163,6 @@ export default function PairingPanel({
   })
 
   function retry() {
-    setMessage(null)
     setQrData(null)
     setPhase('initializing')
     doneRef.current = false
@@ -168,7 +170,7 @@ export default function PairingPanel({
       .mutateAsync(device)
       .then(() => setPhase('waiting_qr'))
       .catch((err: unknown) => {
-        setMessage(errorMessage(err))
+        toast.push({ title: 'Gagal menghubungkan', message: errorMessage(err), tone: 'error' })
         setPhase('failed')
       })
   }
@@ -195,7 +197,7 @@ export default function PairingPanel({
 
       <ModalMessage
         title={isError ? statusCopy(phase) : undefined}
-        detail={isError ? message : statusCopy(phase)}
+        detail={isError ? undefined : statusCopy(phase)}
         tone={isError ? 'error' : 'neutral'}
       />
 

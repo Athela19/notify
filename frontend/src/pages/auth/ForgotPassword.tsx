@@ -1,23 +1,38 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../../components/AuthLayout.tsx'
-import Alert from '../../components/ui/Alert.tsx'
 import Button from '../../components/ui/Button.tsx'
 import Input from '../../components/ui/Input.tsx'
+import { useToast } from '../../components/ui/Toast.tsx'
 import { errorMessage, fieldErrors } from '../../lib/errors.ts'
 import { authApi } from '../../services/auth.ts'
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('')
   const navigate = useNavigate()
+  const toast = useToast()
 
   const forgot = useMutation({
     mutationFn: () => authApi.forgotPassword(email),
   })
 
   const fields = fieldErrors(forgot.error)
+
+  useEffect(() => {
+    if (!forgot.isError) {
+      return
+    }
+    if (Object.keys(fieldErrors(forgot.error)).length > 0) {
+      return
+    }
+    toast.push({
+      title: 'Gagal mengirim kode reset',
+      message: errorMessage(forgot.error),
+      tone: 'error',
+    })
+  }, [forgot.isError, forgot.error, toast])
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -58,10 +73,6 @@ export default function ForgotPassword() {
       }
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
-        {forgot.isError && !Object.keys(fields).length && (
-          <Alert tone="error">{errorMessage(forgot.error)}</Alert>
-        )}
-
         <Input
           label="Email"
           type="email"

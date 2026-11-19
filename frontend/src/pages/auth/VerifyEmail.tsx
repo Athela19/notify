@@ -57,6 +57,20 @@ export default function VerifyEmail() {
 
   const fields = fieldErrors(verify.error)
 
+  useEffect(() => {
+    if (!verify.isError) {
+      return
+    }
+    if (Object.keys(fieldErrors(verify.error)).length > 0) {
+      return
+    }
+    toast.push({
+      title: 'Verifikasi gagal',
+      message: errorMessage(verify.error),
+      tone: 'error',
+    })
+  }, [verify.isError, verify.error, toast])
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!hasEmail || code.length !== 6) {
@@ -88,10 +102,6 @@ export default function VerifyEmail() {
             Email verifikasi tidak ditemukan. Silakan masuk lalu minta kirim ulang kode.
           </Alert>
         )}
-        {verify.isError && !Object.keys(fields).length && (
-          <Alert tone="error">{errorMessage(verify.error)}</Alert>
-        )}
-
         <Input
           label="Kode OTP"
           name="code"

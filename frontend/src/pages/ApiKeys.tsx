@@ -17,7 +17,7 @@ import SearchInput from '../components/ui/SearchInput.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '../hooks/useApiKeys.ts'
 import { useFormatDateTime, useMe } from '../hooks/useMe.ts'
-import { errorMessage } from '../lib/errors.ts'
+import { errorMessage, fieldErrors } from '../lib/errors.ts'
 import type { ApiKey, ApiKeyCreateResult, ApiKeyStatus, CreateApiKeyInput } from '../types/apikey.ts'
 
 const PER_PAGE = 10
@@ -48,7 +48,7 @@ export default function ApiKeys() {
   const toast = useToast()
 
   const [createOpen, setCreateOpen] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
+  const [createFields, setCreateFields] = useState<Record<string, string> | undefined>(undefined)
   const [created, setCreated] = useState<ApiKeyCreateResult | null>(null)
   const [verifyOpen, setVerifyOpen] = useState(false)
   const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null)
@@ -99,18 +99,29 @@ export default function ApiKeys() {
       setVerifyOpen(true)
       return
     }
-    setCreateError(null)
+    setCreateFields(undefined)
     setCreateOpen(true)
   }
 
   function submitCreate(input: CreateApiKeyInput) {
-    setCreateError(null)
+    setCreateFields(undefined)
     create.mutate(input, {
       onSuccess: (result) => {
         setCreateOpen(false)
         setCreated(result)
       },
-      onError: (err) => setCreateError(errorMessage(err)),
+      onError: (err) => {
+        const fields = fieldErrors(err)
+        if (Object.keys(fields).length > 0) {
+          setCreateFields(fields)
+          return
+        }
+        toast.push({
+          title: 'Gagal membuat kunci API',
+          message: errorMessage(err),
+          tone: 'error',
+        })
+      },
     })
   }
 
@@ -284,11 +295,11 @@ export default function ApiKeys() {
       <CreateKeyDialog
         open={createOpen}
         loading={create.isPending}
-        error={createError}
+        fields={createFields}
         onClose={() => {
           if (!create.isPending) {
             setCreateOpen(false)
-            setCreateError(null)
+            setCreateFields(undefined)
           }
         }}
         onSubmit={submitCreate}

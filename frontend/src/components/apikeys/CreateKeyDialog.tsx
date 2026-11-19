@@ -9,7 +9,7 @@ import type { CreateApiKeyInput } from '../../types/apikey.ts'
 type Props = {
   open: boolean
   loading?: boolean
-  error?: string | null
+  fields?: Record<string, string>
   onClose: () => void
   onSubmit: (input: CreateApiKeyInput) => void
 }
@@ -17,13 +17,20 @@ type Props = {
 export default function CreateKeyDialog({
   open,
   loading = false,
-  error,
+  fields,
   onClose,
   onSubmit,
 }: Props) {
   const [name, setName] = useState('')
   const [expiresAt, setExpiresAt] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
+
+  const unboundFieldError = fields
+    ? Object.entries(fields)
+        .filter(([key]) => key !== 'name' && key !== 'expires_at')
+        .map(([, value]) => value)
+        .join(' ')
+    : ''
 
   useEffect(() => {
     if (open) {
@@ -59,7 +66,9 @@ export default function CreateKeyDialog({
       onClose={onClose}
     >
       <div className="space-y-4">
-        {(localError || error) && <Alert tone="error">{localError ?? error}</Alert>}
+        {(localError || unboundFieldError) && (
+          <Alert tone="error">{localError ?? unboundFieldError}</Alert>
+        )}
 
         <Input
           label="Nama kunci"
@@ -68,12 +77,14 @@ export default function CreateKeyDialog({
           placeholder="Masukkan nama"
           maxLength={64}
           autoFocus
+          error={fields?.name}
         />
         <Input
           label="Kedaluwarsa"
           type="datetime-local"
           value={expiresAt}
           onChange={(event) => setExpiresAt(event.target.value)}
+          error={fields?.expires_at}
         />
 
         <p className="flex items-start gap-2 text-xs leading-relaxed text-neutral-500">

@@ -155,3 +155,8 @@ npm run build
 ```
 
 Integrasi diuji end-to-end: register → OTP → verifikasi → login → rotasi refresh → deteksi reuse → ubah nama → ubah email → reset password → logout.
+
+### Audit UI � response feedback (toast)
+
+- Response aksi tidak lagi tampil di Alert inline: gagal login/daftar/lupa-password/reset-password/verifikasi email, serta `notice` (redirect pasca-reset) dan `ssoError` (gagal SSO Google) kini tampil sebagai toast.
+- Field error validasi tetap inline di input (bukan toast). Halaman `/settings` (Profil, Sesi, Workspace): error mutation ? toast; error query ? toast + fallback "Coba lagi" yang memanggil `refetch()`.

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import Alert from '../ui/Alert.tsx'
 import Button from '../ui/Button.tsx'
 import Card from '../ui/Card.tsx'
 import Input from '../ui/Input.tsx'
@@ -42,6 +41,16 @@ export default function WorkspaceForm() {
     ? timezoneOptions
     : [{ value: timezone, label: timezone }, ...timezoneOptions]
 
+  useEffect(() => {
+    if (tenant.isError) {
+      toast.push({
+        title: 'Gagal memuat data workspace',
+        message: errorMessage(tenant.error),
+        tone: 'error',
+      })
+    }
+  }, [tenant.isError, tenant.error, toast])
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     update.mutate(
@@ -81,7 +90,14 @@ export default function WorkspaceForm() {
           <Skeleton className="h-10 w-full" />
         </div>
       ) : tenant.isError ? (
-        <Alert tone="error">{errorMessage(tenant.error)}</Alert>
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm leading-6 text-neutral-600">
+            Data workspace gagal dimuat. Periksa koneksi Anda, lalu coba lagi.
+          </p>
+          <Button size="sm" variant="outline" onClick={() => tenant.refetch()}>
+            Coba lagi
+          </Button>
+        </div>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
           <Input

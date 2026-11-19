@@ -25,7 +25,7 @@ import {
   useUpdateWebhook,
   useWebhooks,
 } from '../hooks/useWebhooks.ts'
-import { errorMessage } from '../lib/errors.ts'
+import { errorMessage, fieldErrors } from '../lib/errors.ts'
 import {
   eventLabels,
   webhookStatusLabels,
@@ -59,7 +59,7 @@ export default function Webhooks() {
 
   const [formOpen, setFormOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<WebhookEndpoint | null>(null)
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formFields, setFormFields] = useState<Record<string, string> | undefined>(undefined)
   const [secret, setSecret] = useState<string | null>(null)
   const [secretTitle, setSecretTitle] = useState('Endpoint webhook dibuat')
   const [rotateTarget, setRotateTarget] = useState<WebhookEndpoint | null>(null)
@@ -118,7 +118,7 @@ export default function Webhooks() {
   function openCreate() {
     requireVerified(() => {
       setEditTarget(null)
-      setFormError(null)
+      setFormFields(undefined)
       setFormOpen(true)
     })
   }
@@ -126,13 +126,13 @@ export default function Webhooks() {
   function openEdit(endpoint: WebhookEndpoint) {
     requireVerified(() => {
       setEditTarget(endpoint)
-      setFormError(null)
+      setFormFields(undefined)
       setFormOpen(true)
     })
   }
 
   function submitForm(input: WebhookInput) {
-    setFormError(null)
+    setFormFields(undefined)
     if (editTarget) {
       update.mutate(
         { id: editTarget.id, input },
@@ -142,7 +142,7 @@ export default function Webhooks() {
             setEditTarget(null)
             toast.push({ title: 'Endpoint diperbarui', tone: 'success' })
           },
-          onError: (err) => setFormError(errorMessage(err)),
+          onError: (err) => handleFormError(err, 'Gagal memperbarui endpoint'),
         },
       )
       return
@@ -153,8 +153,17 @@ export default function Webhooks() {
         setSecretTitle('Endpoint webhook dibuat')
         setSecret(result.secret)
       },
-      onError: (err) => setFormError(errorMessage(err)),
+      onError: (err) => handleFormError(err, 'Gagal membuat endpoint'),
     })
+  }
+
+  function handleFormError(err: unknown, title: string) {
+    const fields = fieldErrors(err)
+    if (Object.keys(fields).length > 0) {
+      setFormFields(fields)
+      return
+    }
+    toast.push({ title, message: errorMessage(err), tone: 'error' })
   }
 
   function runRotate() {
@@ -494,12 +503,12 @@ export default function Webhooks() {
         open={formOpen}
         endpoint={editTarget}
         loading={create.isPending || update.isPending}
-        error={formError}
+        fields={formFields}
         onClose={() => {
           if (!create.isPending && !update.isPending) {
             setFormOpen(false)
             setEditTarget(null)
-            setFormError(null)
+            setFormFields(undefined)
           }
         }}
         onSubmit={submitForm}

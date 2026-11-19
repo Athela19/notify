@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react'
+import { Fragment } from 'react'
+import type { ReactNode } from 'react'
+import { File, FileAudio, FileImage, FileText, FileVideo } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import Badge from '../ui/Badge.tsx'
 import Button from '../ui/Button.tsx'
-import DataTable from '../ui/DataTable.tsx'
 import Dialog from '../ui/Dialog.tsx'
-import FilterSelect from '../ui/FilterSelect.tsx'
-import Pagination from '../ui/Pagination.tsx'
-import SearchInput from '../ui/SearchInput.tsx'
-import { useBroadcastRecipients } from '../../hooks/useBroadcasts.ts'
+import DetailRow from '../ui/DetailRow.tsx'
 import { useFormatDateTime } from '../../hooks/useMe.ts'
-import type { Broadcast, BroadcastStatus, RecipientStatus } from '../../types/broadcast.ts'
+import type { Broadcast, BroadcastStatus } from '../../types/broadcast.ts'
 
 const statusLabel: Record<BroadcastStatus, string> = {
   draft: 'Draft',
@@ -19,38 +18,47 @@ const statusLabel: Record<BroadcastStatus, string> = {
   failed: 'Gagal',
 }
 
-const recipientLabel: Record<RecipientStatus, string> = {
-  pending: 'Pending',
-  queued: 'Antrian',
-  sent: 'Terkirim',
-  failed: 'Gagal',
-  skipped: 'Dilewati',
+function attachmentName(content: Broadcast['content']): string | undefined {
+  const name = content?.media_name?.trim()
+  return name || undefined
 }
 
-const recipientOptions: Array<{ value: '' | RecipientStatus; label: string }> = [
-  { value: '', label: 'Semua status' },
-  { value: 'pending', label: recipientLabel.pending },
-  { value: 'queued', label: recipientLabel.queued },
-  { value: 'sent', label: recipientLabel.sent },
-  { value: 'failed', label: recipientLabel.failed },
-  { value: 'skipped', label: recipientLabel.skipped },
-]
+function attachmentIcon(mime?: string, name?: string): LucideIcon {
+  const m = (mime ?? '').toLowerCase()
+  const ext = name?.split('.').pop()?.toLowerCase() ?? ''
+  if (m.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext)) {
+    return FileImage
+  }
+  if (m.startsWith('video/') || ['mp4', 'mov', 'mkv', 'webm', 'avi'].includes(ext)) {
+    return FileVideo
+  }
+  if (m.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a', 'aac'].includes(ext)) {
+    return FileAudio
+  }
+  if (m.startsWith('text/') || ['pdf', 'txt', 'csv', 'doc', 'docx', 'xls', 'xlsx'].includes(ext)) {
+    return FileText
+  }
+  return File
+}
 
-const RECIPIENTS_PER_PAGE = 10
+function attachmentLabel(mime?: string, name?: string): string {
+  const ext = name?.split('.').pop()?.trim()
+  if (ext && ext !== name) {
+    return ext.toUpperCase()
+  }
+  return mime || 'File'
+}
 
-function tone(status: BroadcastStatus | RecipientStatus): 'neutral' | 'success' | 'warning' | 'error' | 'info' {
+function tone(status: BroadcastStatus): 'neutral' | 'success' | 'warning' | 'error' | 'info' {
   switch (status) {
     case 'completed':
-    case 'sent':
       return 'success'
     case 'failed':
       return 'error'
     case 'cancelled':
-    case 'skipped':
       return 'warning'
     case 'queued':
     case 'running':
-    case 'pending':
       return 'info'
     default:
       return 'neutral'
@@ -73,189 +81,123 @@ export default function BroadcastDetailDialog({
   onCancel,
 }: Props) {
   const formatDateTime = useFormatDateTime()
-  const [status, setStatus] = useState<'' | RecipientStatus>('')
-  const [queryInput, setQueryInput] = useState('')
-  const [query, setQuery] = useState('')
-  const [page, setPage] = useState(1)
-
-  const active = broadcast?.status === 'queued' || broadcast?.status === 'running'
-  const recipients = useBroadcastRecipients(broadcast?.id ?? null, active, {
-    page,
-    per_page: RECIPIENTS_PER_PAGE,
-    status: status || undefined,
-    q: query || undefined,
-  })
-
-  useEffect(() => {
-    setStatus('')
-    setQueryInput('')
-    setQuery('')
-    setPage(1)
-  }, [broadcast?.id])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setQuery(queryInput.trim())
-      setPage(1)
-    }, 300)
-    return () => window.clearTimeout(timer)
-  }, [queryInput])
 
   if (!broadcast) {
     return null
   }
 
-  const done = broadcast.sent + broadcast.failed + broadcast.skipped
-  const pct = broadcast.total > 0 ? Math.min(100, Math.round((done / broadcast.total) * 100)) : 0
   const canCancel = broadcast.status === 'queued' || broadcast.status === 'running'
+  const fileName = attachmentName(broadcast.content)
+  const hasFile = Boolean(fileName || broadcast.content?.media_path?.trim())
+  const AttachmentIcon = attachmentIcon(broadcast.content?.media_mime, fileName)
+  const fileLabel = attachmentLabel(broadcast.content?.media_mime, fileName)
 
-  const rows = recipients.data?.data.recipients ?? []
-  const meta = recipients.data?.meta
-  const total = meta?.total ?? 0
-  const perPage = meta?.per_page ?? RECIPIENTS_PER_PAGE
-  const currentPage = meta?.page ?? page
-  const from = total === 0 ? 0 : Math.min((currentPage - 1) * perPage + 1, total)
-  const to = total === 0 ? 0 : Math.min(currentPage * perPage, total)
-  const hasFilter = status !== '' || query !== ''
-
-  function resetFilters() {
-    setStatus('')
-    setQueryInput('')
-    setQuery('')
-    setPage(1)
+  const rows: ReactNode[] = [
+    <DetailRow key="status" label="Status">
+      <Badge tone={tone(broadcast.status)}>{statusLabel[broadcast.status]}</Badge>
+    </DetailRow>,
+    <DetailRow key="perangkat" label="Perangkat">
+      {broadcast.device_name ?? broadcast.device_id}
+    </DetailRow>,
+    <DetailRow key="jumlah" label="Jumlah nomor">
+      {broadcast.total} nomor
+    </DetailRow>,
+  ]
+  if (broadcast.sent > 0) {
+    rows.push(
+      <DetailRow key="terkirim" label="Terkirim">
+        {broadcast.sent} pesan
+      </DetailRow>,
+    )
   }
-
-  const empty = hasFilter ? (
-    <div className="space-y-1">
-      <p>Tidak ada penerima yang cocok dengan filter ini.</p>
-      <Button size="sm" variant="ghost" onClick={resetFilters}>
-        Reset filter
-      </Button>
-    </div>
-  ) : (
-    'Belum ada penerima'
+  if (broadcast.failed > 0) {
+    rows.push(
+      <DetailRow key="gagal" label="Gagal">
+        {broadcast.failed} pesan
+      </DetailRow>,
+    )
+  }
+  if (broadcast.skipped > 0) {
+    rows.push(
+      <DetailRow key="dilewati" label="Dilewati">
+        {broadcast.skipped} pesan
+      </DetailRow>,
+    )
+  }
+  if (broadcast.queued > 0) {
+    rows.push(
+      <DetailRow key="antre" label="Antre">
+        {broadcast.queued} pesan
+      </DetailRow>,
+    )
+  }
+  rows.push(
+    <DetailRow key="dibuat" label="Waktu dibuat">
+      {formatDateTime(broadcast.created_at)}
+    </DetailRow>,
+    <DetailRow key="pengiriman" label="Waktu pengiriman">
+      {formatDateTime(broadcast.finished_at)}
+    </DetailRow>,
   )
 
   return (
     <Dialog
       open={open}
-      title={broadcast.name || 'Detail siaran'}
-      description={`${broadcast.device_name ?? broadcast.device_id} · ${formatDateTime(broadcast.created_at)}`}
+      title={broadcast.name ? `Detail ${broadcast.name}` : 'Detail Siaran'}
       onClose={onClose}
-      className="max-w-3xl"
-      header={
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="min-w-0 flex-1">
-            <SearchInput
-              label="Cari penerima"
-              value={queryInput}
-              onChange={(event) => setQueryInput(event.target.value)}
-              placeholder="Cari nomor penerima…"
-              maxLength={100}
-            />
-          </div>
-          <FilterSelect
-            label="Filter status penerima"
-            className="w-full sm:w-44"
-            value={status}
-            onValueChange={(next) => {
-              setStatus(next as '' | RecipientStatus)
-              setPage(1)
-            }}
-            options={recipientOptions}
-          />
-        </div>
-      }
+      className="max-w-lg"
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={tone(broadcast.status)}>{statusLabel[broadcast.status]}</Badge>
-          <span className="text-[13px] text-neutral-500">
-            {broadcast.sent} terkirim · {broadcast.failed} gagal · {broadcast.skipped} dilewati · {broadcast.queued}{' '}
-            antre
-          </span>
-        </div>
-
-        <div>
-          <div className="mb-1 flex justify-between text-[12px] text-neutral-500">
-            <span>Progress</span>
-            <span>
-              {done}/{broadcast.total} ({pct}%)
-            </span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-neutral-100">
-            <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-
+      <dl className="space-y-4">
+        {rows.map((row, index) => (
+          <Fragment key={index}>
+            {index > 0 && <hr className="border-neutral-200" />}
+            {row}
+          </Fragment>
+        ))}
         {broadcast.content?.text && (
-          <p className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700 whitespace-pre-wrap">
-            {broadcast.content.text}
-          </p>
+          <>
+            <hr className="border-neutral-200" />
+            <div className="space-y-2">
+              <dt className="text-[12px] text-neutral-500">Pesan</dt>
+              <dd className="break-words text-[13px] text-neutral-800 whitespace-pre-wrap">
+                {broadcast.content.text}
+              </dd>
+            </div>
+          </>
         )}
-
-        <div className="overflow-hidden rounded-md border border-neutral-200">
-          <div className="max-h-64 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
-            <DataTable
-              rows={rows}
-              rowKey={(recipient) => recipient.id}
-              empty={empty}
-              columns={[
-                {
-                  key: 'phone',
-                  header: 'Nomor',
-                  cell: (recipient) => (
-                    <span className="font-mono text-[13px]">{recipient.phone_number}</span>
-                  ),
-                },
-                {
-                  key: 'status',
-                  header: 'Status',
-                  cell: (recipient) => (
-                    <Badge tone={tone(recipient.status)}>{recipientLabel[recipient.status]}</Badge>
-                  ),
-                },
-                {
-                  key: 'reason',
-                  header: 'Keterangan',
-                  className: 'max-w-[16rem] truncate text-[13px] text-neutral-500',
-                  cell: (recipient) => (
-                    <span title={recipient.failure_reason ?? undefined}>
-                      {recipient.failure_reason ?? '—'}
+        {hasFile && (
+          <>
+            <hr className="border-neutral-200" />
+            <div className="space-y-2">
+              <dt className="text-[12px] text-neutral-500">File</dt>
+              <dd>
+                <div className="flex items-center gap-3 rounded-lg border border-neutral-200 p-2">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-500">
+                    <AttachmentIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className="block truncate text-[13px] font-medium text-neutral-800"
+                      title={fileName}
+                    >
+                      {fileName ?? 'Lampiran'}
                     </span>
-                  ),
-                },
-              ]}
-            />
-          </div>
-          <div className="flex items-center justify-between gap-3 px-3 py-2 text-[12px] text-neutral-500">
-            <span>
-              Menampilkan {from}–{to} dari {total} penerima
-            </span>
-            {recipients.isFetching && <span>Memuat…</span>}
-          </div>
-        </div>
+                    <span className="block text-[11px] text-neutral-500">{fileLabel}</span>
+                  </span>
+                </div>
+              </dd>
+            </div>
+          </>
+        )}
+      </dl>
 
-        <Pagination
-          compact
-          meta={meta}
-          page={page}
-          loading={recipients.isFetching}
-          onChange={setPage}
-          label="penerima"
-        />
-
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Tutup
+      {canCancel && (
+        <div className="mt-4 flex justify-end">
+          <Button variant="outline" loading={loadingCancel} onClick={onCancel}>
+            Batalkan sisa
           </Button>
-          {canCancel && (
-            <Button variant="outline" loading={loadingCancel} onClick={onCancel}>
-              Batalkan sisa
-            </Button>
-          )}
         </div>
-      </div>
+      )}
     </Dialog>
   )
 }

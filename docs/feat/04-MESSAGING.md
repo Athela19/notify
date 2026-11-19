@@ -144,3 +144,14 @@ Seluruh teks tampilan yang menyebut fitur ini diganti dari **Broadcast** menjadi
 - Docs: terminologi prosa di PRD/TRD/ERD/README/feat/plan diganti mengikuti kebijakan yang sama.
 
 Identifier teknis **tidak berubah**: tabel `broadcasts`/`broadcast_recipients`, `broadcast_id`, kolom counter, API path `/api/v1/broadcasts`, audit action `broadcast.create`/`broadcast.cancel`/`broadcast.create_rejected`, event WS `broadcast.updated` (+ `broadcast.completed`/`broadcast.failed`/`broadcast.scheduled` pada plan), file `0004_broadcasts.sql`, modul `internal/broadcast`, `src/pages/Broadcast.tsx`, `src/hooks/useBroadcasts.ts`, `src/services/broadcasts.ts`, tipe `Broadcast`, query key `broadcasts`, dan nama file plan `18-broadcast-scheduler.md`. Nama OpenAPI tag `Broadcasts` pada plan 14 juga dipertahankan.
+
+## Modal Detail Siaran (2026-11-19)
+
+`BroadcastDetailDialog` diselaraskan dengan design dialog lain (dl + `DetailRow` seperti `MessageDetailDialog`/langkah Konfirmasi, tabel tidak lagi dipakai di sini). Ringkasan isi modal:
+
+- Baris: `Status`, `Perangkat` (`device_name` fallback `device_id`), `Jumlah nomor`, `Waktu dibuat` (`created_at`), `Waktu pengiriman` (`finished_at`, `—` bila belum selesai; konsisten dengan kolom "Waktu Pengiriman" di daftar), semuanya label kiri → value kanan.
+- Baris statistik `Terkirim` (`broadcast.sent`), `Gagal`, `Dilewati`, `Antre` hanya muncul bila nilainya **> 0**, dengan satuan `pesan` (mis. `500 pesan`).
+- Progress bar dan subtitle `{perangkat} · {tanggal}` dihapus; judul modal menjadi `Detail {nama siaran}` (fallback `Detail Siaran`).
+- Blok `Pesan` tetap dt/dd bertumpuk (isi multi-line); blok `File` tampil bila `content.media_name`/`media_path` terisi (kartu ikon per tipe mime + nama + label ekstensi, pola sama seperti langkah Konfirmasi). Belum ada tombol unduh — backend tidak mengekspos endpoint media per-broadcast.
+- Tabel & filter penerima serta footer "Menampilkan x–y dari n penerima" dihapus dari modal ini; `useBroadcastRecipients` tidak lagi dipakai (hook dibiarkan di `useBroadcasts.ts`).
+- Verifikasi: `npm run build` lolos (`tsc --noEmit` + `vite build`).

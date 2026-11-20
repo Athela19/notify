@@ -1,0 +1,496 @@
+register:
+  post:
+    tags: [Auth]
+    summary: Registrasi tenant dan user baru
+    description: |
+      Membuat tenant dan user baru, lalu mengirim kode verifikasi email. User
+      belum bisa memakai fitur sampai email diverifikasi. Endpoint publik, tetapi
+      request non-GET tetap wajib membawa Origin yang sah.
+    operationId: register
+    security: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name, email, password]
+            properties:
+              name:
+                type: string
+                minLength: 1
+                maxLength: 80
+              email:
+                type: string
+                format: email
+              password:
+                type: string
+                minLength: 10
+                maxLength: 128
+                description: Minimal 10 karakter, mengandung huruf dan angka, tidak boleh password umum.
+            additionalProperties: false
+          example:
+            name: Budi
+            email: budi@example.com
+            password: RahasiaKuat123
+    responses:
+      '201':
+        description: Akun dibuat. Verifikasi email diperlukan sebelum memakai fitur lain.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/RegisterSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+      '503':
+        $ref: '../components/responses.yaml#/ServiceUnavailable'
+verifyEmail:
+  post:
+    tags: [Auth]
+    summary: Verifikasi email dengan kode OTP
+    description: Memverifikasi kode, menandai email terverifikasi, lalu membuat sesi login dan cookie.
+    operationId: verifyEmail
+    security: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, code]
+            properties:
+              email:
+                type: string
+                format: email
+              code:
+                type: string
+                pattern: '^[0-9]{6}$'
+            additionalProperties: false
+    responses:
+      '200':
+        description: Email terverifikasi dan sesi dibuat. Set-Cookie berisi notify_at, notify_rt, notify_csrf.
+        headers:
+          Set-Cookie:
+            description: Cookie sesi dan CSRF.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/SessionSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+resendVerification:
+  post:
+    tags: [Auth]
+    summary: Kirim ulang kode verifikasi
+    description: Respons selalu generik agar tidak membocorkan status pendaftaran email.
+    operationId: resendVerification
+    security: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email]
+            properties:
+              email:
+                type: string
+                format: email
+            additionalProperties: false
+    responses:
+      '202':
+        description: Permintaan diterima.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AuthMessageSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+      '503':
+        $ref: '../components/responses.yaml#/ServiceUnavailable'
+login:
+  post:
+    tags: [Auth]
+    summary: Login dengan email dan password
+    description: Membuat sesi baru dan mengembalikan user, tenant, serta csrf_token.
+    operationId: login
+    security: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, password]
+            properties:
+              email:
+                type: string
+                format: email
+              password:
+                type: string
+            additionalProperties: false
+    responses:
+      '200':
+        description: Login berhasil. Set-Cookie berisi notify_at, notify_rt, notify_csrf.
+        headers:
+          Set-Cookie:
+            description: Cookie sesi dan CSRF.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/SessionSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+googleStart:
+  get:
+    tags: [Auth]
+    summary: Mulai login Google SSO
+    description: |
+      Mengarahkan browser ke Google. Bila SSO belum dikonfigurasi, server
+      mengarahkan kembali ke /login?error=sso_not_configured.
+    operationId: googleStart
+    security: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+    responses:
+      '302':
+        description: Redirect ke Google OAuth atau kembali ke aplikasi bila SSO tidak tersedia.
+        headers:
+          Location:
+            description: URL tujuan redirect.
+            schema:
+              type: string
+              format: uri
+          Set-Cookie:
+            description: Cookie state OAuth notify_oauth_state (10 menit).
+            schema:
+              type: string
+googleCallback:
+  get:
+    tags: [Auth]
+    summary: Callback Google SSO
+    description: |
+      Memvalidasi state, menukar code dengan Google, lalu membuat sesi. Semua
+      kegagalan diarahkan ke halaman login dengan query error=sso_failed,
+      sso_denied, atau sso_not_configured, bukan response JSON.
+    operationId: googleCallback
+    security: []
+    parameters:
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        schema:
+          type: string
+    responses:
+      '302':
+        description: Redirect kembali ke aplikasi. Set-Cookie sesi bila berhasil.
+        headers:
+          Location:
+            description: URL aplikasi.
+            schema:
+              type: string
+              format: uri
+          Set-Cookie:
+            description: Cookie sesi/CSRF saat berhasil atau penghapusan cookie OAuth state.
+            schema:
+              type: string
+refresh:
+  post:
+    tags: [Auth]
+    summary: Rotasi sesi memakai refresh cookie
+    description: |
+      Memakai cookie notify_rt untuk menerbitkan access token, refresh token,
+      dan CSRF token baru. Tidak memerlukan CSRF header, tetapi tetap wajib
+      Origin yang sah.
+    operationId: refreshSession
+    security:
+      - refreshCookie: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+    responses:
+      '200':
+        description: Token baru diterbitkan. Cookie lama diganti.
+        headers:
+          Set-Cookie:
+            description: Cookie sesi dan CSRF baru.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/SessionSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+logout:
+  post:
+    tags: [Auth]
+    summary: Logout dan cabut sesi
+    description: |
+      Mencabut sesi berdasarkan cookie access/refresh, menghapus cookie, lalu
+      mengembalikan 204. Kegagalan internal tetap menghasilkan 204 agar browser
+      bisa membersihkan cookie, tetapi dicatat di log.
+    operationId: logout
+    security:
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '204':
+        description: Cookie sesi dihapus.
+        headers:
+          Set-Cookie:
+            description: Cookie notify_at, notify_rt, dan notify_csrf dengan masa berlaku habis.
+            schema:
+              type: string
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+forgotPassword:
+  post:
+    tags: [Auth]
+    summary: Minta kode reset password
+    description: Respons selalu generik agar tidak membocorkan apakah email terdaftar.
+    operationId: forgotPassword
+    security: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email]
+            properties:
+              email:
+                type: string
+                format: email
+            additionalProperties: false
+    responses:
+      '202':
+        description: Permintaan diterima.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AuthMessageSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+      '503':
+        $ref: '../components/responses.yaml#/ServiceUnavailable'
+resetPassword:
+  post:
+    tags: [Auth]
+    summary: Reset password dengan kode OTP
+    description: Mengganti password dan mencabut seluruh sesi user.
+    operationId: resetPassword
+    security: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, code, new_password]
+            properties:
+              email:
+                type: string
+                format: email
+              code:
+                type: string
+                pattern: '^[0-9]{6}$'
+              new_password:
+                type: string
+                minLength: 10
+                maxLength: 128
+            additionalProperties: false
+    responses:
+      '200':
+        description: Password berhasil direset.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AuthMessageSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+me:
+  get:
+    tags: [Auth]
+    summary: Profil user dan tenant saat ini
+    operationId: getMe
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Data sesi aktif.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/MeSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+  patch:
+    tags: [Auth]
+    summary: Perbarui profil, password, atau email
+    description: |
+      Semua field opsional. Perubahan email memerlukan password saat ini dan
+      akan mengirim verifikasi ke email baru; email lama tetap aktif sampai
+      verifikasi selesai. Perubahan password mencabut sesi lain.
+    operationId: updateMe
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              name:
+                type: string
+                maxLength: 80
+              current_password:
+                type: string
+              new_password:
+                type: string
+                minLength: 10
+                maxLength: 128
+              new_email:
+                type: string
+                format: email
+            additionalProperties: false
+    responses:
+      '200':
+        description: Profil diperbarui.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/UpdateProfileSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+sessions:
+  get:
+    tags: [Auth]
+    summary: Daftar sesi aktif
+    description: Mengembalikan array SessionInfo; bukan envelope ber-meta pagination.
+    operationId: listSessions
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Sesi aktif milik user, termasuk penanda current.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/SessionsSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+deleteSession:
+  delete:
+    tags: [Auth]
+    summary: Cabut satu sesi
+    description: Menghapus sesi berdasarkan ID. Sesi saat ini juga dapat dicabut.
+    operationId: revokeSession
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '204':
+        $ref: '../components/responses.yaml#/NoContent'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

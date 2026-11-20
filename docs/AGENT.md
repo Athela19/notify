@@ -27,7 +27,8 @@ notif-wa/
 │   │   └── dispatcher/      # placeholder webhook dispatcher
 │   ├── internal/
 │   │   ├── auth/            # service, handler, sesi, OTP, mailer, rate limit
-│   │   └── platform/        # app, config, db, httpapi, logger
+│   │   └── platform/        # app, config, db, httpapi, httpdocs, logger
+│   ├── docs/openapi/         # OpenAPI 3.1 yang di-embed (components/, paths/)
 │   └── migrations/          # SQL di-embed lewat migrations/embed.go
 ├── frontend/
 │   └── src/                 # pages, components, hooks, services, types
@@ -113,6 +114,7 @@ docker compose down
 | `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing QR sebelum kembali `pending` |
 | `WEBHOOK_SECRET_KEY` | — | Wajib untuk API/dispatcher/worker/engine; AES-256-GCM 32 byte hex (64 karakter) |
 | `METRICS_TOKEN` | kosong | Bearer token `GET /internal/metrics`; kosong = hanya loopback saat production |
+| `SWAGGER_ENABLED` | `false` | Menyajikan Swagger UI + spec di `/swagger/`; jangan aktifkan di production tanpa proteksi tambahan |
 | `RETENTION_ENABLED` | `true` | Mematikan seluruh job retensi worker |
 | `RETENTION_DRY_RUN` | `false` | Hanya hitung kandidat, tidak menghapus |
 | `RETENTION_INTERVAL` | `6h` | Jarak antar siklus retensi |
@@ -152,6 +154,7 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
    - `go vet ./...` dan `go test ./...` untuk backend.
    - Test HTTP/integration lintas-package ada di `backend/tests/` dan memakai `TEST_DATABASE_URL` atau `DATABASE_URL` (fallback otomatis ke `.env` di root repo); tanpa keduanya test di-skip.
    - `npm run build` untuk frontend (sudah mencakup `tsc --noEmit`).
+   - Saat mengubah route/handler, jalankan `go test ./tests -run TestOpenAPICoversActualRoutes` dan perbarui `backend/docs/openapi/`; jangan biarkan spec menyimpang dari route aktual.
    - Test manual jalur utama bila menyentuh device, queue, atau webhook.
 6. Pastikan tidak ada regresi dan tidak ada kebocoran data lintas-tenant. Periksa juga bahwa kegagalan 5xx memakai pesan generik dan penyebab teknisnya tercatat di log.
 7. Catat hasil ke `docs/feat/<fitur>.md`: apa yang berubah, keputusan, endpoint, cara verifikasi.
@@ -179,7 +182,7 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 | 1 | Foundation | Register, verifikasi email OTP, login, refresh/logout, profil, reset password, dashboard shell | Sebagian selesai: auth + device CRUD; overview KPI/stats/usage dari DB |
 | 2 | WhatsApp Integration | Pairing, session persistence, reconnect, WebSocket, pulih setelah restart | Selesai: store + lease + pairing + lifecycle + auto-reclaim `disconnected` (bukan user-paused) |
 | 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, chat, siaran | Selesai MVP teks 1:1 + siaran |
-| 4 | Developer Integration | API Key, OpenAPI docs, Webhook + signature + retry, idempotency, rate limit | Belum |
+| 4 | Developer Integration | API Key, OpenAPI docs, Webhook + signature + retry, idempotency, rate limit | Sebagian selesai: API Key, webhook, rate limit, dan OpenAPI/Swagger UI (`docs/openapi`, `/swagger/`) |
 | 5 | Stabilization | Security review, tenant-isolation test, load test, backup/restore, monitoring | Belum |
 | 6 | Pilot Terbatas | Beta tertutup, metrik PRD §2.3 dipantau | Belum |
 | 7 | Future | Media, siaran, scheduler, kontak, analytics, multi-user tenant, billing | Belum |

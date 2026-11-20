@@ -30,3 +30,31 @@ func TestLoadAllowsSmokeDevicesOutsideProduction(t *testing.T) {
 		t.Fatalf("smoke devices=%v", cfg.EngineSmokeDevices)
 	}
 }
+
+func TestSwaggerDisabledByDefault(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://u:p@localhost:5432/db?sslmode=disable")
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("SWAGGER_ENABLED", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SwaggerEnabled {
+		t.Fatal("SWAGGER_ENABLED harus false secara default")
+	}
+}
+
+func TestSwaggerCanBeEnabled(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://u:p@localhost:5432/db?sslmode=disable")
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("SWAGGER_ENABLED", "true")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.SwaggerEnabled {
+		t.Fatal("SWAGGER_ENABLED=true tidak terbaca")
+	}
+}

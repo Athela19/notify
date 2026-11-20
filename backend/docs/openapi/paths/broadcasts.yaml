@@ -1,0 +1,209 @@
+broadcasts:
+  get:
+    tags: [Broadcasts]
+    summary: Daftar siaran
+    description: Mendukung filter device, status, dan pencarian nama. Sesi cookie saja.
+    operationId: listBroadcasts
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: device_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [draft, queued, running, completed, cancelled, failed]
+      - $ref: '../components/parameters.yaml#/SearchQueryParameter'
+      - $ref: '../components/parameters.yaml#/PageParameter'
+      - name: per_page
+        in: query
+        required: false
+        description: Jumlah item per halaman (1-50, default 10).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+    responses:
+      '200':
+        description: Daftar siaran dengan PageMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/BroadcastListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  post:
+    tags: [Broadcasts]
+    summary: Buat siaran
+    description: |
+      Menerima JSON atau multipart. `recipients` pada JSON berupa array maksimum
+      500 nomor. Pada multipart, recipients dapat berupa string (JSON array atau
+      nomor dipisah baris/koma/titik koma), file CSV maksimum 2 MiB, dan `file`
+      media maksimum 16 MiB. Total body multipart maksimum 20 MiB. Device harus
+      connected. Siaran langsung masuk antrean setelah dibuat.
+    operationId: createBroadcast
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/BroadcastCreateInput'
+          example:
+            device_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            name: Promo November
+            text: Halo, ada promo spesial minggu ini.
+            recipients: ['081234567890', '081298765432']
+        multipart/form-data:
+          schema:
+            $ref: '../components/schemas.yaml#/BroadcastCreateMultipart'
+    responses:
+      '202':
+        description: Siaran dibuat dan diantrekan.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/BroadcastSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '409':
+        description: Device belum terhubung.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ErrorResponse'
+      '413':
+        $ref: '../components/responses.yaml#/PayloadTooLarge'
+      '422':
+        description: Validasi gagal, tidak ada penerima, penerima terlalu banyak, atau media terlalu besar.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ErrorResponse'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+      '503':
+        $ref: '../components/responses.yaml#/ServiceUnavailable'
+broadcast:
+  get:
+    tags: [Broadcasts]
+    summary: Detail siaran
+    operationId: getBroadcast
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+    responses:
+      '200':
+        description: Detail siaran.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/BroadcastSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+broadcastRecipients:
+  get:
+    tags: [Broadcasts]
+    summary: Daftar penerima siaran
+    operationId: listBroadcastRecipients
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [pending, queued, sent, failed, skipped]
+      - $ref: '../components/parameters.yaml#/SearchQueryParameter'
+      - $ref: '../components/parameters.yaml#/PageParameter'
+      - name: per_page
+        in: query
+        required: false
+        description: Jumlah item per halaman (1-100, default 50).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+    responses:
+      '200':
+        description: Daftar penerima dengan PageMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/RecipientListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+broadcastCancel:
+  post:
+    tags: [Broadcasts]
+    summary: Batalkan siaran
+    description: Hanya siaran pada status yang diizinkan yang dapat dibatalkan.
+    operationId: cancelBroadcast
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '200':
+        description: Siaran dibatalkan.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/BroadcastSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

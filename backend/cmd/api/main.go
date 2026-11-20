@@ -21,6 +21,7 @@ import (
 	"notifwa/internal/platform/config"
 	"notifwa/internal/platform/db"
 	"notifwa/internal/platform/httpapi"
+	"notifwa/internal/platform/httpdocs"
 	"notifwa/internal/platform/metrics"
 	"notifwa/internal/platform/realtime"
 	"notifwa/internal/tenant"
@@ -149,6 +150,11 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		},
 	}
 
+	var docs http.Handler
+	if cfg.SwaggerEnabled {
+		docs = httpdocs.New()
+	}
+
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpapi.New(httpapi.Deps{
@@ -157,6 +163,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 			Dashboard: dashboardHTTP, APIKeys: apiKeyHandler, Webhooks: webhookHandler, AuditLogs: auditHandler,
 			Realtime: http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
 			Metrics:  metrics.Default, MetricsToken: cfg.MetricsToken, Env: cfg.Env,
+			Docs: docs,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0,

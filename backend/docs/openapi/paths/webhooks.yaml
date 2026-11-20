@@ -1,0 +1,282 @@
+webhooks:
+  get:
+    tags: [Webhooks]
+    summary: Daftar endpoint webhook
+    operationId: listWebhooks
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/SearchQueryParameter'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [active, paused, disabled]
+      - $ref: '../components/parameters.yaml#/PageParameter'
+      - name: per_page
+        in: query
+        required: false
+        description: Jumlah item per halaman (1–100, default 10).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+    responses:
+      '200':
+        description: Daftar endpoint dengan PageMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/WebhookEndpointListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  post:
+    tags: [Webhooks]
+    summary: Buat endpoint webhook
+    description: |
+      URL wajib HTTPS (HTTP hanya di non-production), tanpa kredensial, dan
+      tidak boleh mengarah ke IP/host privat (SSRF protection). Endpoint dibuat
+      aktif dengan secret HMAC baru yang hanya dikembalikan sekali.
+    operationId: createWebhook
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/WebhookEndpointInput'
+          example:
+            url: https://example.com/webhooks/notify
+            events: [message.sent, message.failed, device.connected]
+    responses:
+      '201':
+        description: Endpoint dan secret dibuat. Simpan secret sekarang.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/WebhookCreateSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+webhook:
+  put:
+    tags: [Webhooks]
+    summary: Perbarui endpoint webhook
+    description: Mengganti URL, events, dan status endpoint. Secret tidak berubah.
+    operationId: updateWebhook
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/WebhookEndpointInput'
+          example:
+            url: https://example.com/webhooks/notify
+            events: [message.sent, message.delivered]
+            status: active
+    responses:
+      '200':
+        description: Endpoint diperbarui.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/WebhookEndpointSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  delete:
+    tags: [Webhooks]
+    summary: Hapus endpoint webhook
+    operationId: deleteWebhook
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '204':
+        $ref: '../components/responses.yaml#/NoContent'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+rotateSecret:
+  post:
+    tags: [Webhooks]
+    summary: Rotasi secret webhook
+    description: Secret lama langsung tidak berlaku. Secret baru hanya dikembalikan sekali.
+    operationId: rotateWebhookSecret
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '200':
+        description: Secret baru.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/WebhookRotateSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+testWebhook:
+  post:
+    tags: [Webhooks]
+    summary: Kirim event test
+    description: Hanya endpoint aktif yang dapat diuji. Event test memakai tipe webhook.test.
+    operationId: testWebhook
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '200':
+        description: Event dan delivery test dibuat.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/WebhookTestSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+deliveries:
+  get:
+    tags: [Webhooks]
+    summary: Riwayat delivery webhook
+    operationId: listWebhookDeliveries
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [pending, success, failed, exhausted]
+      - name: event_type
+        in: query
+        required: false
+        description: Tipe event termasuk webhook.test.
+        schema:
+          type: string
+      - $ref: '../components/parameters.yaml#/PageParameter'
+      - name: per_page
+        in: query
+        required: false
+        description: Jumlah item per halaman (1–100, default 10).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+    responses:
+      '200':
+        description: Daftar delivery dengan PageMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/WebhookDeliveryListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+redeliver:
+  post:
+    tags: [Webhooks]
+    summary: Kirim ulang delivery webhook
+    description: |
+      Membuat delivery baru untuk event yang sama. Delivery yang masih pending
+      tidak dapat dikirim ulang.
+    operationId: redeliverWebhook
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '200':
+        description: Delivery baru dibuat.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/WebhookDeliverySuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

@@ -64,6 +64,7 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 | Realtime WebSocket | Selesai | Device pairing/status dan event tenant (device, siaran, chat). |
 | API key / Bearer auth | Selesai | Bearer auth + manajemen key (`sk_live_*`), scope, revoke; lihat [feat/05-API-KEY](docs/feat/05-API-KEY.md). |
 | Webhook | Selesai | Outbox + dispatcher + HMAC signature + retry terbatas; lihat [feat/06-WEBHOOK](docs/feat/06-WEBHOOK.md). |
+| Dokumentasi API | Selesai | OpenAPI 3.1 + Swagger UI opsional di `/swagger/`; lihat [feat/20-API-DOCS](docs/feat/20-API-DOCS.md). |
 | Siaran terjadwal | Belum | Siaran langsung dikirim; scheduler belum ada. |
 | Admin / super admin | Belum | Role `super_admin` ada di skema, tetapi belum ada endpoint, guard, atau UI. |
 | Retensi & pembersihan media | Belum | Belum ada job retensi; file media tidak otomatis dihapus. |
@@ -304,8 +305,10 @@ notify/
 │   │       ├── config/          # environment
 │   │       ├── db/              # pgx pool
 │   │       ├── httpapi/         # router, envelope, middleware, CORS
+│   │       ├── httpdocs/        # Swagger UI + aset vendored
 │   │       ├── logger/          # JSON slog
 │   │       └── realtime/        # bus event, hub, WebSocket
+│   ├── docs/openapi/            # sumber OpenAPI 3.1 yang di-embed
 │   ├── migrations/              # migrasi SQL yang di-embed
 │   ├── tests/                   # integration test lintas package
 │   ├── Dockerfile
@@ -491,6 +494,7 @@ Tabel berikut merangkum variabel yang dibaca backend/frontend. Default mengikuti
 | `TRUSTED_PROXIES` | kosong | tidak | CIDR/IP proxy yang boleh meneruskan `X-Forwarded-For`. Kosong = abaikan XFF (aman untuk API langsung). Compose default mengisi private ranges. |
 | `LOG_LEVEL` | `info` | tidak | `debug`, `info`, `warn`, atau `error`. Log JSON ke stdout. |
 | `SHUTDOWN_TIMEOUT` | `10s` | tidak | Batas waktu graceful shutdown. |
+| `SWAGGER_ENABLED` | `false` | tidak | Menyajikan Swagger UI dan spec OpenAPI di `/swagger/`. Aktifkan hanya di dev/staging. |
 
 ### Database dan WhatsApp Engine
 
@@ -647,10 +651,11 @@ Akses:
 - Web: `http://localhost:3000`
 - API: `http://localhost:8080` (hanya di-bind ke `127.0.0.1` oleh Compose)
 - Health via web: `http://localhost:3000/health/ready`
+- Swagger UI (bila `SWAGGER_ENABLED=true`): `http://localhost:3000/swagger/`
 
 Perilaku Compose:
 
-- Web Nginx mem-proxy `/api`, `/health`, dan WebSocket ke API.
+- Web Nginx mem-proxy `/api`, `/health`, `/swagger/`, dan WebSocket ke API.
 - Port API tidak terbuka ke jaringan luar secara default; akses dari mesin lain melalui web/Nginx atau ubah binding dengan sadar.
 - `MEDIA_DIR` default `/app/data/media` dan volume `media_data` dibagi ke api/worker/engine.
 - `DATABASE_URL` dan `OTP_PEPPER` wajib diisi.
@@ -687,6 +692,7 @@ Checklist minimum:
 - Backup PostgreSQL dan volume media secara terjadwal.
 - Pantau health check API, log worker/engine, dan kapasitas disk media.
 - Batasi akses langsung ke database dan port internal.
+- Biarkan `SWAGGER_ENABLED=false` di production, atau lindungi `/swagger/` dengan lapisan akses tambahan bila benar-benar diperlukan.
 - Pastikan engine memiliki koneksi keluar stabil ke WhatsApp.
 
 MVP ini belum memiliki HA, metrik, retensi, atau webhook production. Baca [Batasan & Roadmap](#batasan-dan-roadmap).
@@ -700,9 +706,29 @@ MVP ini belum memiliki HA, metrik, retensi, atau webhook production. Baca [Batas
 - Melalui Vite: `http://localhost:5173/api/v1`
 - Versi mayor ada di path (`/v1`). Penambahan field non-breaking; breaking change memerlukan versi baru.
 
+### Dokumentasi OpenAPI dan Swagger UI
+
+Kontrak lengkap seluruh endpoint ada di [`backend/docs/openapi/openapi.yaml`](./backend/docs/openapi/openapi.yaml). Spec ini di-embed oleh backend dan menjadi satu-satunya sumber dokumentasi; tidak ada salinan terpisah di frontend.
+
+Untuk mengaktifkan UI interaktif:
+
+```bash
+# Shell tempat API dijalankan
+SWAGGER_ENABLED=true
+```
+
+Lalu buka `http://localhost:8080/swagger/` (API langsung) atau `http://localhost:3000/swagger/` (melalui Compose/Nginx). Saat `SWAGGER_ENABLED=false` (default), route tersebut tidak dipasang dan menghasilkan `404`.
+
+Catatan Try It Out:
+
+- Swagger UI memakai cookie sesi same-origin. Login dulu ke dashboard pada origin yang sama.
+- Mutation POST/PUT/PATCH/DELETE otomatis mengirim `X-CSRF-Token` dari cookie `notify_csrf`.
+- Spec mentah tersedia di `/swagger/openapi/openapi.yaml` dengan `Cache-Control: no-store`.
+- Coverage test memastikan spec tidak tertinggal dari route aktual dan tidak memuat route fiktif.
+
 ### Autentikasi
 
-Saat ini hanya ada autentikasi **cookie sesi dashboard**:
+Dashboard memakai **cookie sesi**, sedangkan integrasi mesin dapat memakai **API key Bearer**. Cookie sesi yang dipakai:
 
 | Cookie | Path | HttpOnly | SameSite | Umur default | Fungsi |
 |---|---|---|---|---|---|
@@ -763,10 +789,16 @@ Error envelope:
 |---|---|---|---|
 | `GET /devices` | page/per_page | 10 | 50 |
 | `GET /messages` | cursor (`cursor`, `limit`) | 50 | 100 |
+| `GET /messages/page` | page/per_page | 50 | 100 |
 | `GET /conversations` | cursor | 50 | 100 |
+| `GET /conversations/page` | page/per_page | 50 | 100 |
 | `GET /conversations/{id}/messages` | cursor | 50 | 100 |
 | `GET /broadcasts` | page/per_page | 10 | 50 |
 | `GET /broadcasts/{id}/recipients` | page/per_page | 50 | 100 |
+| `GET /api-keys` | page/per_page | 10 | 100 |
+| `GET /webhooks` | page/per_page | 10 | 100 |
+| `GET /webhooks/{id}/deliveries` | page/per_page | 10 | 100 |
+| `GET /audit-logs` | cursor (`cursor`, `limit`) | 50 | 100 |
 | `GET /dashboard/activities` | `limit` + `offset` | 20 | 50 |
 
 > UI mengirim `per_page=10` untuk semua daftar page-based (standar desain); default API tetap sebagaimana tercantum pada tabel di atas.
@@ -816,16 +848,18 @@ Prefix: `/api/v1`.
 | POST | `/auth/reset-password` | publik + Origin | Reset password dengan OTP; `200`. |
 | GET | `/auth/me` | sesi | User + tenant. |
 | PATCH | `/auth/me` | sesi + CSRF + Origin | Update nama/password/email; `200`. |
+| GET | `/auth/sessions` | sesi | Daftar sesi aktif; menandai sesi saat ini. |
+| DELETE | `/auth/sessions/{id}` | sesi + CSRF + Origin | Cabut satu sesi; `204`. |
 
 Field `PATCH /auth/me`: `name`, `current_password`, `new_password`, `new_email`. Isi hanya field yang ingin diubah.
 
 ### Endpoint Devices
 
-Prefix: `/api/v1`. Semua memakai sesi dashboard dan `Cache-Control: no-store`. Mutasi wajib CSRF dan Origin.
+Prefix: `/api/v1`. Semua memakai sesi dashboard dan `Cache-Control: no-store`. Daftar device juga dapat memakai API key Bearer tanpa scope khusus. Mutasi wajib CSRF dan Origin.
 
 | Method | Endpoint | Akses | Keterangan |
 |---|---|---|---|
-| GET | `/devices` | sesi | Filter `q`, `status`; pagination `page`, `per_page`. |
+| GET | `/devices` | sesi/API key | Filter `q`, `status`; pagination `page`, `per_page`. |
 | POST | `/devices` | sesi + CSRF | Body `{"name":"..."}`; `201`. |
 | GET | `/devices/{id}` | sesi | Detail device. |
 | POST | `/devices/{id}/connect` | sesi + CSRF | Mulai pairing/koneksi; `202`. |
@@ -849,18 +883,21 @@ any ──unrecoverable──► error
 
 ### Endpoint Messaging
 
-Prefix: `/api/v1`. Semua memakai sesi dashboard; mutasi wajib CSRF dan Origin.
+Prefix: `/api/v1`. Endpoint baca dapat memakai sesi dashboard atau API key Bearer dengan scope `messages:read`; pengiriman memerlukan `messages:send`. Mutasi memakai sesi juga wajib CSRF dan Origin.
 
 | Method | Endpoint | Akses | Keterangan |
 |---|---|---|---|
-| POST | `/messages` | sesi + CSRF | Kirim teks (JSON) atau media (multipart `file`); `202`. |
-| GET | `/messages` | sesi | Riwayat global: `device_id`, `contact_id`, `direction`, `status`, `from`, `to`, `limit`, `cursor`. |
-| GET | `/messages/{id}` | sesi | Detail pesan + `status_events`. |
-| GET | `/messages/{id}/media` | sesi | Stream media tenant-scoped. |
+| POST | `/messages` | sesi/API key + CSRF untuk sesi | Kirim teks (JSON) atau media (multipart `file`); `202`. |
+| GET | `/messages` | sesi/API key | Riwayat global cursor: `device_id`, `contact_id`, `direction`, `status`, `from`, `to`, `limit`, `cursor`. |
+| GET | `/messages/page` | sesi/API key | Riwayat global page-based: `page`, `per_page` (maksimum 100). |
+| GET | `/messages/{id}` | sesi/API key | Detail pesan + `status_events`. |
+| GET | `/messages/{id}/media` | sesi/API key | Stream media tenant-scoped (respons biner). |
+| DELETE | `/messages/{id}` | sesi + CSRF | Sembunyikan pesan dari riwayat; `204`. |
 | POST | `/messages/{id}/resend` | sesi + CSRF | Kirim ulang pesan `failed`; `202`. |
-| GET | `/conversations` | sesi | Daftar percakapan: `device_id`, `q`, `cursor`, `limit`. |
-| GET | `/conversations/{id}/messages` | sesi | Pesan percakapan: `cursor`, `limit`. |
-| POST | `/conversations/{id}/messages` | sesi + CSRF | Balas teks JSON atau multipart `text` + `file`; `202`. |
+| GET | `/conversations` | sesi/API key | Daftar percakapan cursor: `device_id`, `q`, `cursor`, `limit`. |
+| GET | `/conversations/page` | sesi/API key | Daftar percakapan page-based: `page`, `per_page`. |
+| GET | `/conversations/{id}/messages` | sesi/API key | Pesan percakapan: `cursor`, `limit`. |
+| POST | `/conversations/{id}/messages` | sesi/API key + CSRF untuk sesi | Balas teks JSON atau multipart `text` + `file`; `202`. |
 | POST | `/conversations/{id}/read` | sesi + CSRF | Tandai percakapan dibaca; `204`. |
 
 Field kirim pesan JSON:
@@ -921,6 +958,39 @@ Multipart (teks dan/atau media/CSV):
 | GET | `/dashboard/stats?period=today` | sesi | `today`, `7d`, atau `30d`; mengikuti timezone tenant. |
 | GET | `/dashboard/activities?limit=20` | sesi | Aktivitas terbaru; maksimum 50. |
 | GET | `/usage` | sesi | Counter harian masuk/keluar dan sisa kuota informasi 500. |
+
+### Endpoint API Key
+
+Prefix: `/api/v1`. Semua memakai sesi dashboard; mutasi wajib CSRF dan Origin. Scope API key saat ini tetap `messages:send` dan `messages:read`.
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/api-keys` | sesi | Daftar key (hanya prefix); filter `q`, `status`, pagination `page`, `per_page`. |
+| POST | `/api-keys` | sesi + CSRF | Buat key; secret lengkap hanya dikembalikan sekali; `201`. |
+| DELETE | `/api-keys/{id}` | sesi + CSRF | Revoke key; `204`. |
+
+### Endpoint Webhook
+
+Prefix: `/api/v1`. Ini adalah API pengelolaan endpoint webhook keluar; pengiriman dilakukan worker `cmd/dispatcher`, bukan HTTP API terpisah. Secret endpoint dienkripsi dengan `WEBHOOK_SECRET_KEY`.
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/webhooks` | sesi | Daftar endpoint; filter `q`, `status`, pagination. |
+| POST | `/webhooks` | sesi + CSRF | Buat endpoint + secret awal; `201`. |
+| PUT | `/webhooks/{id}` | sesi + CSRF | Ganti URL/events/status endpoint; secret tidak berubah. |
+| DELETE | `/webhooks/{id}` | sesi + CSRF | Hapus endpoint; `204`. |
+| POST | `/webhooks/{id}/rotate-secret` | sesi + CSRF | Rotasi secret; secret baru dikembalikan sekali. |
+| POST | `/webhooks/{id}/test` | sesi + CSRF | Buat event test `webhook.test`. |
+| GET | `/webhooks/{id}/deliveries` | sesi | Riwayat delivery; filter `status`, `event_type`, pagination. |
+| POST | `/webhooks/deliveries/{id}/redeliver` | sesi + CSRF | Buat delivery baru untuk event yang sama. |
+
+URL wajib HTTPS di production, tanpa kredensial, dan tidak boleh mengarah ke host/IP privat (proteksi SSRF). Event endpoint: `device.connected`, `device.disconnected`, `device.logged_out`, `message.received`, `message.sent`, `message.delivered`, `message.read`, dan `message.failed` (lihat schema `WebhookEventType` di spec).
+
+### Endpoint Audit Log
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/audit-logs` | sesi + email terverifikasi | Filter `action`, `resource_type`, `actor_type`, `from`, `to`; cursor pagination dengan `AuditCursorMeta` (`next_cursor` saja). |
 
 ### Endpoint Realtime
 
@@ -1332,6 +1402,7 @@ Test yang tersedia:
 - `TestDeviceHTTPIntegration` — CRUD device, isolasi tenant, CSRF/Origin, connect, soft delete, audit.
 - `TestDeviceWSIsolation` — penolakan origin asing dan akses WS lintas tenant.
 - `TestMessagingMediaHTTPIntegration` — media multipart, path relatif/absolut, isolasi tenant, path traversal, file hilang, filter riwayat, detail, resend, balasan dengan lampiran.
+- `TestOpenAPICoversActualRoutes` — memastikan spec OpenAPI memuat seluruh route aktual, tanpa route fiktif dan tanpa `/internal/metrics`.
 
 Unit test tetap berada di samping kode package. Lihat [`backend/tests/README.md`](./backend/tests/README.md).
 
@@ -1353,6 +1424,9 @@ go test ./... -count=1
 
 cd ../frontend
 npm run build
+
+cd ..
+npx --yes @redocly/cli lint backend/docs/openapi/openapi.yaml
 ```
 
 Repo belum memiliki konfigurasi CI; jalankan pemeriksaan di atas secara lokal atau tambahkan pipeline.

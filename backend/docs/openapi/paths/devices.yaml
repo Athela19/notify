@@ -1,0 +1,335 @@
+devices:
+  get:
+    tags: [Devices]
+    summary: Daftar device
+    description: |
+      Mendukung sesi cookie atau API key Bearer tanpa scope khusus. Query tidak
+      valid diabaikan dan diganti nilai default; status yang tidak dikenal
+      dianggap tanpa filter.
+    operationId: listDevices
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/SearchQueryParameter'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [pending, connecting, qr_pending, connected, disconnected, logged_out, error, suspended]
+      - $ref: '../components/parameters.yaml#/PageParameter'
+      - name: per_page
+        in: query
+        required: false
+        description: Jumlah item per halaman (1–50, default 10).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+    responses:
+      '200':
+        description: Daftar device dengan PageMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/DeviceListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  post:
+    tags: [Devices]
+    summary: Buat device baru
+    description: Device dibuat dengan status awal pending dan belum terhubung.
+    operationId: createDevice
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/DeviceCreateInput'
+    responses:
+      '201':
+        description: Device dibuat.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/DeviceSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+device:
+  get:
+    tags: [Devices]
+    summary: Detail device
+    operationId: getDevice
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+    responses:
+      '200':
+        description: Detail device.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/DeviceSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  delete:
+    tags: [Devices]
+    summary: Hapus device
+    description: Menghapus device beserta relasinya sesuai aturan service.
+    operationId: deleteDevice
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '204':
+        $ref: '../components/responses.yaml#/NoContent'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+connect:
+  post:
+    tags: [Devices]
+    summary: Mulai pairing device
+    description: |
+      Memindahkan device ke status connecting. Engine akan menyediakan QR
+      melalui WebSocket device. Device yang sudah connected menghasilkan 422
+      DEVICE_ALREADY_CONNECTED; status suspended/state lain yang tidak valid
+      menghasilkan DEVICE_INVALID_STATE.
+    operationId: connectDevice
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '202':
+        description: Pairing dimulai.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/DeviceSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+disconnect:
+  post:
+    tags: [Devices]
+    summary: Putuskan koneksi device
+    description: Device harus berstatus connected. Aksi ini tidak logout dari WhatsApp.
+    operationId: disconnectDevice
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '200':
+        description: Device terputus.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/DeviceSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+logout:
+  post:
+    tags: [Devices]
+    summary: Logout sesi WhatsApp device
+    description: Menghapus sesi WhatsApp pada engine. Device harus connected atau disconnected.
+    operationId: logoutDevice
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '200':
+        description: Device logged out.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/DeviceSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+reconnect:
+  post:
+    tags: [Devices]
+    summary: Hubungkan ulang device
+    description: Device harus disconnected.
+    operationId: reconnectDevice
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '202':
+        description: Reconnect dimulai.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/DeviceSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+deactivate:
+  post:
+    tags: [Devices]
+    summary: Nonaktifkan device
+    description: Menangguhkan device (status suspended). Idempoten bila sudah suspended.
+    operationId: deactivateDevice
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '200':
+        description: Device nonaktif.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/DeviceSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+activate:
+  post:
+    tags: [Devices]
+    summary: Aktifkan kembali device
+    description: Device harus suspended. Status menjadi connecting untuk pairing ulang.
+    operationId: activateDevice
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '202':
+        description: Device diaktifkan dan pairing dimulai.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/DeviceSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+ws:
+  get:
+    tags: [Devices]
+    summary: WebSocket status/pairing device
+    description: |
+      Upgrade ke WebSocket untuk menerima event device secara realtime,
+      termasuk QR pairing. Autentikasi memakai cookie sesi dan Origin harus
+      terdaftar. Sebelum upgrade, kegagalan dikembalikan sebagai envelope JSON.
+      Setelah 101, pesan berupa frame WebSocket JSON.
+    operationId: deviceWebSocket
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+    responses:
+      '101':
+        $ref: '../components/responses.yaml#/WebSocketSwitchingProtocols'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+      '503':
+        $ref: '../components/responses.yaml#/ServiceUnavailable'

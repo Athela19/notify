@@ -1,0 +1,430 @@
+openapi: 3.1.0
+info:
+  title: Notify API
+  version: 1.0.0
+  description: |
+    API WhatsApp Notification & Messaging Gateway multi-tenant.
+
+    Kontrak response mengikuti envelope berikut:
+
+    - Sukses: `{ "success": true, "data": ..., "meta": ... }`
+    - Error: `{ "success": false, "error": { "code", "message", "details" }, "request_id": "req_..." }`
+
+    Setiap response menyertakan header `X-Request-Id`. Request mutasi berbasis
+    cookie sesi wajib mengirim `X-CSRF-Token` yang nilainya sama dengan cookie
+    `notify_csrf` dan `Origin` yang terdaftar. API key Bearer tidak memerlukan
+    CSRF. Endpoint yang ditandai `SessionOrKey` menerima salah satu dari kedua
+    mekanisme autentikasi tersebut.
+
+    Pagination berbentuk cursor (`next_cursor` + `limit`) atau page
+    (`page`, `per_page`, `total`, `total_pages`) sesuai endpoint. WebSocket,
+    health, dan media adalah pengecualian yang didokumentasikan pada operasi
+    masing-masing.
+  contact:
+    name: Notify
+  license:
+    name: Proprietary
+servers:
+  - url: /
+    description: Same-origin melalui reverse proxy aplikasi.
+  - url: http://localhost:8080
+    description: API langsung untuk development.
+tags:
+  - name: Auth
+    description: Registrasi, login, sesi, verifikasi email, reset password, dan Google SSO.
+  - name: Tenant
+    description: Profil tenant dan preferensi timezone/kode negara.
+  - name: Devices
+    description: Device WhatsApp, lifecycle, QR/pairing, dan WebSocket per device.
+  - name: Messages
+    description: Pengiriman, riwayat, detail, media, resend, dan hide pesan.
+  - name: Conversations
+    description: Daftar percakapan, pesan dalam percakapan, reply, dan tanda dibaca.
+  - name: Broadcasts
+    description: Siaran ke banyak penerima, status, daftar penerima, dan pembatalan.
+  - name: Dashboard
+    description: Ringkasan, statistik, aktivitas, dan pemakaian kuota.
+  - name: API Keys
+    description: Pengelolaan API key tenant.
+  - name: Webhooks
+    description: Endpoint webhook keluar, secret, test, delivery, dan redeliver.
+  - name: Audit
+    description: Log audit tenant.
+  - name: Health
+    description: Liveness/readiness dan WebSocket realtime dashboard.
+security: []
+paths:
+  /api/v1/auth/register:
+    $ref: './paths/auth.yaml#/register'
+  /api/v1/auth/verify-email:
+    $ref: './paths/auth.yaml#/verifyEmail'
+  /api/v1/auth/resend-verification:
+    $ref: './paths/auth.yaml#/resendVerification'
+  /api/v1/auth/login:
+    $ref: './paths/auth.yaml#/login'
+  /api/v1/auth/google:
+    $ref: './paths/auth.yaml#/googleStart'
+  /api/v1/auth/google/callback:
+    $ref: './paths/auth.yaml#/googleCallback'
+  /api/v1/auth/refresh:
+    $ref: './paths/auth.yaml#/refresh'
+  /api/v1/auth/logout:
+    $ref: './paths/auth.yaml#/logout'
+  /api/v1/auth/forgot-password:
+    $ref: './paths/auth.yaml#/forgotPassword'
+  /api/v1/auth/reset-password:
+    $ref: './paths/auth.yaml#/resetPassword'
+  /api/v1/auth/me:
+    $ref: './paths/auth.yaml#/me'
+  /api/v1/auth/sessions:
+    $ref: './paths/auth.yaml#/sessions'
+  /api/v1/auth/sessions/{id}:
+    $ref: './paths/auth.yaml#/deleteSession'
+
+  /api/v1/tenant:
+    $ref: './paths/tenant.yaml#/tenant'
+
+  /api/v1/devices:
+    $ref: './paths/devices.yaml#/devices'
+  /api/v1/devices/{id}:
+    $ref: './paths/devices.yaml#/device'
+  /api/v1/devices/{id}/connect:
+    $ref: './paths/devices.yaml#/connect'
+  /api/v1/devices/{id}/disconnect:
+    $ref: './paths/devices.yaml#/disconnect'
+  /api/v1/devices/{id}/logout:
+    $ref: './paths/devices.yaml#/logout'
+  /api/v1/devices/{id}/reconnect:
+    $ref: './paths/devices.yaml#/reconnect'
+  /api/v1/devices/{id}/deactivate:
+    $ref: './paths/devices.yaml#/deactivate'
+  /api/v1/devices/{id}/activate:
+    $ref: './paths/devices.yaml#/activate'
+  /api/v1/devices/{id}/ws:
+    $ref: './paths/devices.yaml#/ws'
+
+  /api/v1/messages:
+    $ref: './paths/messaging.yaml#/messages'
+  /api/v1/messages/page:
+    $ref: './paths/messaging.yaml#/messagesPage'
+  /api/v1/messages/{id}:
+    $ref: './paths/messaging.yaml#/message'
+  /api/v1/messages/{id}/media:
+    $ref: './paths/messaging.yaml#/messageMedia'
+  /api/v1/messages/{id}/resend:
+    $ref: './paths/messaging.yaml#/messageResend'
+  /api/v1/conversations:
+    $ref: './paths/messaging.yaml#/conversations'
+  /api/v1/conversations/page:
+    $ref: './paths/messaging.yaml#/conversationsPage'
+  /api/v1/conversations/{id}/messages:
+    $ref: './paths/messaging.yaml#/conversationMessages'
+  /api/v1/conversations/{id}/read:
+    $ref: './paths/messaging.yaml#/conversationRead'
+
+  /api/v1/broadcasts:
+    $ref: './paths/broadcasts.yaml#/broadcasts'
+  /api/v1/broadcasts/{id}:
+    $ref: './paths/broadcasts.yaml#/broadcast'
+  /api/v1/broadcasts/{id}/recipients:
+    $ref: './paths/broadcasts.yaml#/broadcastRecipients'
+  /api/v1/broadcasts/{id}/cancel:
+    $ref: './paths/broadcasts.yaml#/broadcastCancel'
+
+  /api/v1/dashboard/overview:
+    $ref: './paths/dashboard.yaml#/overview'
+  /api/v1/dashboard/stats:
+    $ref: './paths/dashboard.yaml#/stats'
+  /api/v1/dashboard/activities:
+    $ref: './paths/dashboard.yaml#/activities'
+  /api/v1/usage:
+    $ref: './paths/dashboard.yaml#/usage'
+
+  /api/v1/api-keys:
+    $ref: './paths/api-keys.yaml#/apiKeys'
+  /api/v1/api-keys/{id}:
+    $ref: './paths/api-keys.yaml#/apiKey'
+
+  /api/v1/webhooks:
+    $ref: './paths/webhooks.yaml#/webhooks'
+  /api/v1/webhooks/{id}:
+    $ref: './paths/webhooks.yaml#/webhook'
+  /api/v1/webhooks/{id}/rotate-secret:
+    $ref: './paths/webhooks.yaml#/rotateSecret'
+  /api/v1/webhooks/{id}/test:
+    $ref: './paths/webhooks.yaml#/testWebhook'
+  /api/v1/webhooks/{id}/deliveries:
+    $ref: './paths/webhooks.yaml#/deliveries'
+  /api/v1/webhooks/deliveries/{id}/redeliver:
+    $ref: './paths/webhooks.yaml#/redeliver'
+
+  /api/v1/audit-logs:
+    $ref: './paths/audit.yaml#/auditLogs'
+
+  /health/live:
+    $ref: './paths/health.yaml#/live'
+  /health/ready:
+    $ref: './paths/health.yaml#/ready'
+  /api/v1/health/live:
+    $ref: './paths/health.yaml#/apiLive'
+  /api/v1/health/ready:
+    $ref: './paths/health.yaml#/apiReady'
+  /api/v1/realtime/ws:
+    $ref: './paths/health.yaml#/realtimeWs'
+components:
+  securitySchemes:
+    sessionCookie:
+      $ref: './components/security.yaml#/sessionCookie'
+    refreshCookie:
+      $ref: './components/security.yaml#/refreshCookie'
+    csrfToken:
+      $ref: './components/security.yaml#/csrfToken'
+    apiKeyAuth:
+      $ref: './components/security.yaml#/apiKeyAuth'
+  headers:
+    XRequestID:
+      description: ID request yang digunakan server. Nilai yang dikirim klien diteruskan bila valid; jika tidak, server membuat req_<24 hex>.
+      schema:
+        type: string
+        example: req_0123456789abcdef01234567
+  schemas:
+    SuccessResponse:
+      $ref: './components/schemas.yaml#/SuccessResponse'
+    ErrorResponse:
+      $ref: './components/schemas.yaml#/ErrorResponse'
+    ErrorBody:
+      $ref: './components/schemas.yaml#/ErrorBody'
+    FieldError:
+      $ref: './components/schemas.yaml#/FieldError'
+    PageMeta:
+      $ref: './components/schemas.yaml#/PageMeta'
+    CursorMeta:
+      $ref: './components/schemas.yaml#/CursorMeta'
+    AuditCursorMeta:
+      $ref: './components/schemas.yaml#/AuditCursorMeta'
+    User:
+      $ref: './components/schemas.yaml#/User'
+    TenantSummary:
+      $ref: './components/schemas.yaml#/TenantSummary'
+    Tenant:
+      $ref: './components/schemas.yaml#/Tenant'
+    TenantUpdateInput:
+      $ref: './components/schemas.yaml#/TenantUpdateInput'
+    SessionInfo:
+      $ref: './components/schemas.yaml#/SessionInfo'
+    SessionData:
+      $ref: './components/schemas.yaml#/SessionData'
+    Device:
+      $ref: './components/schemas.yaml#/Device'
+    DeviceCreateInput:
+      $ref: './components/schemas.yaml#/DeviceCreateInput'
+    DeviceData:
+      $ref: './components/schemas.yaml#/DeviceData'
+    DeviceListData:
+      $ref: './components/schemas.yaml#/DeviceListData'
+    MessageContent:
+      $ref: './components/schemas.yaml#/MessageContent'
+    Message:
+      $ref: './components/schemas.yaml#/Message'
+    StatusEvent:
+      $ref: './components/schemas.yaml#/StatusEvent'
+    SendMessageInput:
+      $ref: './components/schemas.yaml#/SendMessageInput'
+    SendMessageMultipart:
+      $ref: './components/schemas.yaml#/SendMessageMultipart'
+    ReplyInput:
+      $ref: './components/schemas.yaml#/ReplyInput'
+    ReplyMultipart:
+      $ref: './components/schemas.yaml#/ReplyMultipart'
+    MessageData:
+      $ref: './components/schemas.yaml#/MessageData'
+    MessageDetailData:
+      $ref: './components/schemas.yaml#/MessageDetailData'
+    MessageListData:
+      $ref: './components/schemas.yaml#/MessageListData'
+    Conversation:
+      $ref: './components/schemas.yaml#/Conversation'
+    ConversationListData:
+      $ref: './components/schemas.yaml#/ConversationListData'
+    Broadcast:
+      $ref: './components/schemas.yaml#/Broadcast'
+    Recipient:
+      $ref: './components/schemas.yaml#/Recipient'
+    BroadcastCreateInput:
+      $ref: './components/schemas.yaml#/BroadcastCreateInput'
+    BroadcastCreateMultipart:
+      $ref: './components/schemas.yaml#/BroadcastCreateMultipart'
+    BroadcastData:
+      $ref: './components/schemas.yaml#/BroadcastData'
+    BroadcastListData:
+      $ref: './components/schemas.yaml#/BroadcastListData'
+    RecipientListData:
+      $ref: './components/schemas.yaml#/RecipientListData'
+    ApiKey:
+      $ref: './components/schemas.yaml#/ApiKey'
+    ApiKeyCreateInput:
+      $ref: './components/schemas.yaml#/ApiKeyCreateInput'
+    ApiKeyCreateResult:
+      $ref: './components/schemas.yaml#/ApiKeyCreateResult'
+    ApiKeyListData:
+      $ref: './components/schemas.yaml#/ApiKeyListData'
+    WebhookEndpoint:
+      $ref: './components/schemas.yaml#/WebhookEndpoint'
+    WebhookEventType:
+      $ref: './components/schemas.yaml#/WebhookEventType'
+    WebhookEndpointInput:
+      $ref: './components/schemas.yaml#/WebhookEndpointInput'
+    WebhookCreateResult:
+      $ref: './components/schemas.yaml#/WebhookCreateResult'
+    WebhookRotateResult:
+      $ref: './components/schemas.yaml#/WebhookRotateResult'
+    WebhookTestResult:
+      $ref: './components/schemas.yaml#/WebhookTestResult'
+    WebhookDelivery:
+      $ref: './components/schemas.yaml#/WebhookDelivery'
+    WebhookEndpointData:
+      $ref: './components/schemas.yaml#/WebhookEndpointData'
+    WebhookEndpointListData:
+      $ref: './components/schemas.yaml#/WebhookEndpointListData'
+    WebhookDeliveryData:
+      $ref: './components/schemas.yaml#/WebhookDeliveryData'
+    WebhookDeliveryListData:
+      $ref: './components/schemas.yaml#/WebhookDeliveryListData'
+    DashboardOverview:
+      $ref: './components/schemas.yaml#/DashboardOverview'
+    DashboardDayStat:
+      $ref: './components/schemas.yaml#/DashboardDayStat'
+    DashboardStats:
+      $ref: './components/schemas.yaml#/DashboardStats'
+    DashboardActivity:
+      $ref: './components/schemas.yaml#/DashboardActivity'
+    DashboardUsage:
+      $ref: './components/schemas.yaml#/DashboardUsage'
+    AuditLog:
+      $ref: './components/schemas.yaml#/AuditLog'
+    AuthMessage:
+      $ref: './components/schemas.yaml#/AuthMessage'
+    RegisterData:
+      $ref: './components/schemas.yaml#/RegisterData'
+    MeData:
+      $ref: './components/schemas.yaml#/MeData'
+    UpdateProfileData:
+      $ref: './components/schemas.yaml#/UpdateProfileData'
+    StatusData:
+      $ref: './components/schemas.yaml#/StatusData'
+    SessionSuccess:
+      $ref: './components/schemas.yaml#/SessionSuccess'
+    DeviceListSuccess:
+      $ref: './components/schemas.yaml#/DeviceListSuccess'
+    DeviceSuccess:
+      $ref: './components/schemas.yaml#/DeviceSuccess'
+    MessageSuccess:
+      $ref: './components/schemas.yaml#/MessageSuccess'
+    MessageDetailSuccess:
+      $ref: './components/schemas.yaml#/MessageDetailSuccess'
+    MessageListSuccess:
+      $ref: './components/schemas.yaml#/MessageListSuccess'
+    MessagePageSuccess:
+      $ref: './components/schemas.yaml#/MessagePageSuccess'
+    ConversationListSuccess:
+      $ref: './components/schemas.yaml#/ConversationListSuccess'
+    ConversationPageSuccess:
+      $ref: './components/schemas.yaml#/ConversationPageSuccess'
+    BroadcastSuccess:
+      $ref: './components/schemas.yaml#/BroadcastSuccess'
+    BroadcastListSuccess:
+      $ref: './components/schemas.yaml#/BroadcastListSuccess'
+    RecipientListSuccess:
+      $ref: './components/schemas.yaml#/RecipientListSuccess'
+    ApiKeyListSuccess:
+      $ref: './components/schemas.yaml#/ApiKeyListSuccess'
+    ApiKeyCreateSuccess:
+      $ref: './components/schemas.yaml#/ApiKeyCreateSuccess'
+    WebhookEndpointListSuccess:
+      $ref: './components/schemas.yaml#/WebhookEndpointListSuccess'
+    WebhookEndpointSuccess:
+      $ref: './components/schemas.yaml#/WebhookEndpointSuccess'
+    WebhookCreateSuccess:
+      $ref: './components/schemas.yaml#/WebhookCreateSuccess'
+    WebhookRotateSuccess:
+      $ref: './components/schemas.yaml#/WebhookRotateSuccess'
+    WebhookTestSuccess:
+      $ref: './components/schemas.yaml#/WebhookTestSuccess'
+    WebhookDeliveryListSuccess:
+      $ref: './components/schemas.yaml#/WebhookDeliveryListSuccess'
+    WebhookDeliverySuccess:
+      $ref: './components/schemas.yaml#/WebhookDeliverySuccess'
+    DashboardOverviewSuccess:
+      $ref: './components/schemas.yaml#/DashboardOverviewSuccess'
+    DashboardStatsSuccess:
+      $ref: './components/schemas.yaml#/DashboardStatsSuccess'
+    DashboardActivitiesSuccess:
+      $ref: './components/schemas.yaml#/DashboardActivitiesSuccess'
+    DashboardUsageSuccess:
+      $ref: './components/schemas.yaml#/DashboardUsageSuccess'
+    AuditListSuccess:
+      $ref: './components/schemas.yaml#/AuditListSuccess'
+    TenantSuccess:
+      $ref: './components/schemas.yaml#/TenantSuccess'
+    RegisterSuccess:
+      $ref: './components/schemas.yaml#/RegisterSuccess'
+    MeSuccess:
+      $ref: './components/schemas.yaml#/MeSuccess'
+    UpdateProfileSuccess:
+      $ref: './components/schemas.yaml#/UpdateProfileSuccess'
+    SessionsSuccess:
+      $ref: './components/schemas.yaml#/SessionsSuccess'
+    AuthMessageSuccess:
+      $ref: './components/schemas.yaml#/AuthMessageSuccess'
+    HealthSuccess:
+      $ref: './components/schemas.yaml#/HealthSuccess'
+  parameters:
+    OriginHeader:
+      $ref: './components/parameters.yaml#/OriginHeader'
+    CSRFTokenHeader:
+      $ref: './components/parameters.yaml#/CSRFTokenHeader'
+    RequestIDHeader:
+      $ref: './components/parameters.yaml#/RequestIDHeader'
+    IdempotencyKeyHeader:
+      $ref: './components/parameters.yaml#/IdempotencyKeyHeader'
+    CursorParameter:
+      $ref: './components/parameters.yaml#/CursorParameter'
+    LimitParameter:
+      $ref: './components/parameters.yaml#/LimitParameter'
+    PageParameter:
+      $ref: './components/parameters.yaml#/PageParameter'
+    PerPageParameter:
+      $ref: './components/parameters.yaml#/PerPageParameter'
+    SearchQueryParameter:
+      $ref: './components/parameters.yaml#/SearchQueryParameter'
+    ResourceID:
+      $ref: './components/parameters.yaml#/ResourceID'
+  responses:
+    BadRequest:
+      $ref: './components/responses.yaml#/BadRequest'
+    Unauthorized:
+      $ref: './components/responses.yaml#/Unauthorized'
+    Forbidden:
+      $ref: './components/responses.yaml#/Forbidden'
+    NotFound:
+      $ref: './components/responses.yaml#/NotFound'
+    Conflict:
+      $ref: './components/responses.yaml#/Conflict'
+    UnprocessableEntity:
+      $ref: './components/responses.yaml#/UnprocessableEntity'
+    TooManyRequests:
+      $ref: './components/responses.yaml#/TooManyRequests'
+    InternalServerError:
+      $ref: './components/responses.yaml#/InternalServerError'
+    ServiceUnavailable:
+      $ref: './components/responses.yaml#/ServiceUnavailable'
+    PayloadTooLarge:
+      $ref: './components/responses.yaml#/PayloadTooLarge'
+    NoContent:
+      $ref: './components/responses.yaml#/NoContent'
+    WebSocketSwitchingProtocols:
+      $ref: './components/responses.yaml#/WebSocketSwitchingProtocols'
+    MediaBinary:
+      $ref: './components/responses.yaml#/MediaBinary'
+    OAuthRedirect:
+      $ref: './components/responses.yaml#/OAuthRedirect'

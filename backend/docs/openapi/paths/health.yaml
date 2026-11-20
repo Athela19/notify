@@ -1,0 +1,88 @@
+live:
+  get:
+    tags: [Health]
+    summary: Liveness
+    operationId: healthLive
+    security: []
+    responses:
+      '200':
+        description: Proses API hidup.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/HealthSuccess'
+ready:
+  get:
+    tags: [Health]
+    summary: Readiness
+    description: Melakukan ping database dengan timeout 2 detik.
+    operationId: healthReady
+    security: []
+    responses:
+      '200':
+        description: Database siap.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/HealthSuccess'
+      '503':
+        description: Database belum siap; error code NOT_READY.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ErrorResponse'
+apiLive:
+  get:
+    tags: [Health]
+    summary: Liveness (prefix API)
+    operationId: apiHealthLive
+    security: []
+    responses:
+      '200':
+        description: Proses API hidup.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/HealthSuccess'
+apiReady:
+  get:
+    tags: [Health]
+    summary: Readiness (prefix API)
+    operationId: apiHealthReady
+    security: []
+    responses:
+      '200':
+        description: Database siap.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/HealthSuccess'
+      '503':
+        description: Database belum siap; error code NOT_READY.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ErrorResponse'
+realtimeWs:
+  get:
+    tags: [Health]
+    summary: WebSocket realtime dashboard
+    description: |
+      Upgrade ke WebSocket untuk event tenant. Autentikasi memakai cookie sesi
+      dan Origin harus terdaftar. Sebelum upgrade, kegagalan berupa envelope
+      JSON. Setelah 101, pesan berupa frame WebSocket JSON dengan tipe event
+      seperti message.created dan message.status.
+    operationId: realtimeWebSocket
+    security:
+      - sessionCookie: []
+    responses:
+      '101':
+        $ref: '../components/responses.yaml#/WebSocketSwitchingProtocols'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+      '503':
+        $ref: '../components/responses.yaml#/ServiceUnavailable'

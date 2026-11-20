@@ -1,0 +1,59 @@
+auditLogs:
+  get:
+    tags: [Audit]
+    summary: Daftar audit log tenant
+    description: |
+      Hanya sesi cookie (bukan API key). Email harus terverifikasi. Pagination
+      memakai AuditCursorMeta yang hanya berisi next_cursor. Filter tanggal
+      harus RFC3339 dan from tidak boleh setelah to.
+    operationId: listAuditLogs
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      - name: resource_type
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      - name: actor_type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [user, api_key, admin, system]
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - $ref: '../components/parameters.yaml#/CursorParameter'
+      - $ref: '../components/parameters.yaml#/LimitParameter'
+    responses:
+      '200':
+        description: Daftar audit log dengan AuditCursorMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AuditListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

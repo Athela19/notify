@@ -1,0 +1,232 @@
+BadRequest:
+  description: Body permintaan tidak valid atau tidak dapat diparse.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+      example:
+        success: false
+        error:
+          code: INVALID_BODY
+          message: Data yang dikirim belum bisa diproses. Coba periksa kembali.
+          details: []
+        request_id: req_0123456789abcdef01234567
+Unauthorized:
+  description: Sesi atau API key tidak valid.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+      example:
+        success: false
+        error:
+          code: UNAUTHORIZED
+          message: Sesi Anda sudah berakhir. Silakan masuk lagi.
+          details: []
+        request_id: req_0123456789abcdef01234567
+Forbidden:
+  description: |
+    Origin/CSRF tidak valid, scope API key tidak mencukupi, email belum
+    diverifikasi, atau akun/tenant tidak aktif.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+      examples:
+        csrf:
+          value:
+            success: false
+            error:
+              code: FORBIDDEN
+              message: Permintaan tidak valid.
+              details: []
+            request_id: req_0123456789abcdef01234567
+        scope:
+          value:
+            success: false
+            error:
+              code: FORBIDDEN
+              message: API key tidak memiliki izin untuk aksi ini.
+              details: []
+            request_id: req_0123456789abcdef01234567
+NotFound:
+  description: Resource tidak ditemukan pada tenant ini.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+      example:
+        success: false
+        error:
+          code: NOT_FOUND
+          message: Data yang dicari tidak ditemukan.
+          details: []
+        request_id: req_0123456789abcdef01234567
+Conflict:
+  description: Resource berada pada state yang bertentangan dengan aksi.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+UnprocessableEntity:
+  description: Validasi gagal atau aksi tidak valid untuk state saat ini.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+      example:
+        success: false
+        error:
+          code: VALIDATION_ERROR
+          message: Periksa kembali data Anda.
+          details:
+            - field: name
+              message: Nama device harus 1–64 karakter.
+        request_id: req_0123456789abcdef01234567
+TooManyRequests:
+  description: Rate limit atau batas antrean terlampaui.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+    Retry-After:
+      description: Detik sampai permintaan boleh dicoba lagi.
+      schema:
+        type: integer
+    X-RateLimit-Limit:
+      description: Batas permintaan pada jendela waktu saat ini.
+      schema:
+        type: integer
+    X-RateLimit-Remaining:
+      description: Sisa permintaan pada jendela waktu saat ini.
+      schema:
+        type: integer
+    X-RateLimit-Reset:
+      description: Unix timestamp saat jendela rate limit direset.
+      schema:
+        type: integer
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+      example:
+        success: false
+        error:
+          code: RATE_LIMITED
+          message: Terlalu banyak percobaan. Coba lagi nanti.
+          details: []
+        request_id: req_0123456789abcdef01234567
+InternalServerError:
+  description: Kesalahan internal. Pesan selalu generik.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+      example:
+        success: false
+        error:
+          code: INTERNAL_ERROR
+          message: Ada gangguan server, silakan hubungi admin.
+          details: []
+        request_id: req_0123456789abcdef01234567
+ServiceUnavailable:
+  description: Layanan pendukung belum siap atau sedang bermasalah.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+      example:
+        success: false
+        error:
+          code: SERVICE_UNAVAILABLE
+          message: Layanan belum siap. Coba lagi sebentar ya.
+          details: []
+        request_id: req_0123456789abcdef01234567
+PayloadTooLarge:
+  description: Body melebihi batas reverse proxy (nginx 20 MB) atau server.
+  headers:
+    X-Request-Id:
+      $ref: '../openapi.yaml#/components/headers/XRequestID'
+  content:
+    application/json:
+      schema:
+        $ref: './schemas.yaml#/ErrorResponse'
+NoContent:
+  description: Berhasil tanpa body.
+WebSocketSwitchingProtocols:
+  description: |
+    Handshake WebSocket berhasil (HTTP 101 Switching Protocols). Setelah ini
+    koneksi memakai frame WebSocket, bukan envelope JSON biasa.
+  headers:
+    Upgrade:
+      schema:
+        type: string
+        example: websocket
+    Connection:
+      schema:
+        type: string
+        example: Upgrade
+MediaBinary:
+  description: |
+    Isi file media. Content-Type mengikuti MIME file yang tersimpan dan
+    Content-Disposition inline untuk tipe aman atau attachment untuk tipe lain.
+  headers:
+    Content-Disposition:
+      schema:
+        type: string
+    Cache-Control:
+      schema:
+        type: string
+        example: private, max-age=300
+    X-Content-Type-Options:
+      schema:
+        type: string
+        example: nosniff
+  content:
+    application/octet-stream:
+      schema:
+        type: string
+        format: binary
+    image/*:
+      schema:
+        type: string
+        format: binary
+    application/pdf:
+      schema:
+        type: string
+        format: binary
+OAuthRedirect:
+  description: Redirect 302 ke Google atau kembali ke aplikasi.
+  headers:
+    Location:
+      description: URL tujuan redirect.
+      schema:
+        type: string
+        format: uri
+    Set-Cookie:
+      description: Cookie OAuth state atau cookie sesi setelah login berhasil.
+      schema:
+        type: string

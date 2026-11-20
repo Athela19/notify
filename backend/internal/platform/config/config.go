@@ -40,6 +40,7 @@ type Config struct {
 
 	WebhookSecretKey string
 	MetricsToken     string
+	SwaggerEnabled   bool
 
 	Retention RetentionConfig
 }
@@ -118,6 +119,7 @@ func Load() (Config, error) {
 		PairingTimeout:     duration("PAIRING_TIMEOUT", "5m"),
 		WebhookSecretKey:   env("WEBHOOK_SECRET_KEY", ""),
 		MetricsToken:       env("METRICS_TOKEN", ""),
+		SwaggerEnabled:     boolean("SWAGGER_ENABLED", false),
 		Retention: RetentionConfig{
 			Enabled:        boolean("RETENTION_ENABLED", true),
 			DryRun:         boolean("RETENTION_DRY_RUN", false),

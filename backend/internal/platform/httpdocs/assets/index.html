@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notify API Docs</title>
+  <link rel="stylesheet" href="./swagger-ui.css">
+  <link rel="icon" type="image/png" href="./favicon-32x32.png">
+  <style>
+    html { box-sizing: border-box; overflow-y: scroll; }
+    *, *::before, *::after { box-sizing: inherit; }
+    body { margin: 0; background: #fafafa; }
+    .swagger-ui .topbar { display: none; }
+    .docs-note {
+      max-width: 1460px;
+      margin: 16px auto 0;
+      padding: 12px 16px;
+      border: 1px solid #d8dee4;
+      border-radius: 8px;
+      background: #fff;
+      color: #24292f;
+      font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    .docs-note code { background: #f6f8fa; padding: 1px 4px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="docs-note">
+    Try It Out memakai cookie sesi yang sedang aktif dan otomatis mengirim
+    <code>X-CSRF-Token</code> dari cookie <code>notify_csrf</code> untuk request
+    POST/PUT/PATCH/DELETE. Swagger UI ini hanya aktif bila
+    <code>SWAGGER_ENABLED=true</code>.
+  </div>
+  <div id="swagger-ui"></div>
+  <script src="./swagger-ui-bundle.js"></script>
+  <script src="./swagger-ui-standalone-preset.js"></script>
+  <script src="./csrf-interceptor.js"></script>
+  <script>
+    window.onload = function () {
+      window.ui = SwaggerUIBundle({
+        url: './openapi/openapi.yaml',
+        dom_id: '#swagger-ui',
+        deepLinking: true,
+        displayRequestDuration: true,
+        tryItOutEnabled: true,
+        persistAuthorization: true,
+        withCredentials: true,
+        validatorUrl: null,
+        presets: [
+          SwaggerUIBundle.presets.apis,
+          SwaggerUIStandalonePreset
+        ],
+        plugins: [
+          SwaggerUIBundle.plugins.DownloadUrl
+        ],
+        layout: 'StandaloneLayout',
+        requestInterceptor: window.notifyCsrfInterceptor
+      });
+    };
+  </script>
+</body>
+</html>

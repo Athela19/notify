@@ -1,0 +1,31 @@
+sessionCookie:
+  type: apiKey
+  in: cookie
+  name: notify_at
+  description: |
+    Access token sesi dashboard yang disimpan sebagai cookie HttpOnly.
+    Token bersifat opaque, bukan JWT. Cookie memakai SameSite=Lax dan Secure
+    mengikuti konfigurasi environment.
+refreshCookie:
+  type: apiKey
+  in: cookie
+  name: notify_rt
+  description: |
+    Refresh token dashboard. Cookie dibatasi pada Path /api/v1/auth dan
+    dipakai oleh POST /api/v1/auth/refresh untuk rotasi token.
+csrfToken:
+  type: apiKey
+  in: header
+  name: X-CSRF-Token
+  description: |
+    Wajib untuk request mutasi yang memakai cookie sesi. Nilainya harus sama
+    dengan cookie notify_csrf (double-submit). API key Bearer tidak memerlukan
+    header ini.
+apiKeyAuth:
+  type: http
+  scheme: bearer
+  bearerFormat: sk_live_<prefix>_<secret>
+  description: |
+    API key tenant untuk integrasi server-ke-server. Format:
+    sk_live_<8 karakter prefix>_<secret>. Hanya endpoint yang memakai
+    SessionOrKey yang menerima Bearer API key.

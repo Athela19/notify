@@ -1,0 +1,1404 @@
+# Komponen schema berdasarkan model Go dan envelope response aktual.
+SuccessResponse:
+  type: object
+  required: [success, data, meta]
+  properties:
+    success:
+      const: true
+    data: {}
+    meta: {}
+
+ErrorBody:
+  type: object
+  required: [code, message, details]
+  properties:
+    code:
+      type: string
+      description: Kode error stabil untuk ditangani klien.
+      example: VALIDATION_ERROR
+    message:
+      type: string
+      description: Pesan ramah pengguna dalam Bahasa Indonesia.
+      example: Periksa kembali data Anda.
+    details:
+      type: array
+      description: Selalu array. Berisi field error atau detail terstruktur lain bila ada.
+      items: {}
+
+ErrorResponse:
+  type: object
+  required: [success, error, request_id]
+  properties:
+    success:
+      const: false
+    error:
+      $ref: '#/ErrorBody'
+    request_id:
+      type: string
+      description: Sama dengan header X-Request-Id.
+      example: req_0123456789abcdef01234567
+  additionalProperties: false
+
+FieldError:
+  type: object
+  required: [field, message]
+  properties:
+    field:
+      type: string
+      example: email
+    message:
+      type: string
+      example: Format email tidak valid.
+
+NoContent:
+  type: object
+  description: Response 204 tidak memiliki body.
+
+PageMeta:
+  type: object
+  required: [page, per_page, total, total_pages]
+  properties:
+    page:
+      type: integer
+      example: 1
+    per_page:
+      type: integer
+      example: 10
+    total:
+      type: integer
+      example: 42
+    total_pages:
+      type: integer
+      example: 5
+
+CursorMeta:
+  type: object
+  required: [next_cursor, limit]
+  properties:
+    next_cursor:
+      type: [string, 'null']
+      description: Null bila tidak ada halaman berikutnya.
+    limit:
+      type: integer
+      example: 50
+
+AuditCursorMeta:
+  type: object
+  required: [next_cursor]
+  properties:
+    next_cursor:
+      type: [string, 'null']
+      description: Null bila tidak ada halaman berikutnya. Audit tidak mengembalikan limit.
+
+User:
+  type: object
+  required: [id, tenant_id, name, email, role, status, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    email:
+      type: string
+      format: email
+    pending_email:
+      type: string
+      format: email
+      description: Ada bila perubahan email sedang menunggu verifikasi.
+    role:
+      type: string
+      description: Role user saat ini.
+      example: user
+    status:
+      type: string
+      example: active
+    email_verified_at:
+      type: [string, 'null']
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+
+TenantSummary:
+  type: object
+  required: [id, name, status, timezone]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    status:
+      type: string
+      example: active
+    timezone:
+      type: string
+      example: Asia/Jakarta
+
+Tenant:
+  type: object
+  required: [id, name, status, timezone, default_country_code, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    status:
+      type: string
+      example: active
+    timezone:
+      type: string
+      example: Asia/Jakarta
+    default_country_code:
+      type: string
+      example: '62'
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+
+TenantUpdateInput:
+  type: object
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    timezone:
+      type: string
+      description: Nama timezone IANA.
+      example: Asia/Jakarta
+    default_country_code:
+      type: string
+      pattern: '^[0-9]{1,4}$'
+      example: '62'
+  additionalProperties: false
+
+SessionInfo:
+  type: object
+  required: [id, ip, user_agent, created_at, current]
+  properties:
+    id:
+      type: string
+      format: uuid
+    ip:
+      type: string
+    user_agent:
+      type: string
+    created_at:
+      type: string
+      format: date-time
+    last_used_at:
+      type: [string, 'null']
+      format: date-time
+    current:
+      type: boolean
+
+SessionData:
+  type: object
+  required: [user, tenant, csrf_token]
+  properties:
+    user:
+      $ref: '#/User'
+    tenant:
+      $ref: '#/TenantSummary'
+    csrf_token:
+      type: string
+      description: Token yang juga diset sebagai cookie notify_csrf.
+
+Device:
+  type: object
+  required: [id, name, phone_number, status, last_connected_at, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    phone_number:
+      type: [string, 'null']
+    status:
+      type: string
+      enum: [pending, connecting, qr_pending, connected, disconnected, logged_out, error, suspended]
+    last_connected_at:
+      type: [string, 'null']
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+
+DeviceCreateInput:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 64
+      example: Nomor Utama
+  additionalProperties: false
+
+DeviceData:
+  type: object
+  required: [device]
+  properties:
+    device:
+      $ref: '#/Device'
+
+DeviceListData:
+  type: object
+  required: [devices]
+  properties:
+    devices:
+      type: array
+      items:
+        $ref: '#/Device'
+
+MessageContent:
+  type: object
+  description: |
+    Konten pesan berbentuk objek JSON. Pesan teks memuat text; pesan media
+    memuat text (caption), media_path, media_mime, dan media_name.
+  additionalProperties: true
+  properties:
+    text:
+      type: string
+    media_path:
+      type: string
+    media_mime:
+      type: string
+    media_name:
+      type: string
+
+Message:
+  type: object
+  required: [id, tenant_id, device_id, conversation_id, direction, type, content, status, source, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    device_id:
+      type: string
+      format: uuid
+    conversation_id:
+      type: string
+      format: uuid
+    direction:
+      type: string
+      enum: [inbound, outbound]
+    type:
+      type: string
+      enum: [text, image, document, video, audio, location]
+    content:
+      $ref: '#/MessageContent'
+    status:
+      type: string
+      enum: [queued, processing, sent, delivered, read, failed, cancelled, received]
+    provider_message_id:
+      type: string
+    client_reference:
+      type: string
+    source:
+      type: string
+      example: platform
+    failure_code:
+      type: string
+    failure_reason:
+      type: string
+    created_at:
+      type: string
+      format: date-time
+    sent_at:
+      type: [string, 'null']
+      format: date-time
+    delivered_at:
+      type: [string, 'null']
+      format: date-time
+    read_at:
+      type: [string, 'null']
+      format: date-time
+    to:
+      type: string
+    device_name:
+      type: string
+    device_phone:
+      type: string
+
+StatusEvent:
+  type: object
+  required: [id, message_id, status, occurred_at, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    message_id:
+      type: string
+      format: uuid
+    status:
+      type: string
+    occurred_at:
+      type: string
+      format: date-time
+    raw_ref: {}
+    created_at:
+      type: string
+      format: date-time
+
+SendMessageInput:
+  type: object
+  required: [device_id, to]
+  properties:
+    device_id:
+      type: string
+      format: uuid
+    to:
+      type: string
+      description: Nomor tujuan. Dinormalisasi ke E.164 tanpa tanda plus.
+      example: '081234567890'
+    text:
+      type: string
+      maxLength: 4096
+      description: Wajib untuk pesan teks tanpa file. Boleh caption bila mengirim file.
+    client_reference:
+      type: string
+      maxLength: 200
+    idempotency_key:
+      type: string
+      maxLength: 200
+      description: Alternatif header Idempotency-Key.
+  additionalProperties: false
+
+SendMessageMultipart:
+  type: object
+  required: [device_id, to]
+  properties:
+    device_id:
+      type: string
+      format: uuid
+    to:
+      type: string
+    text:
+      type: string
+      maxLength: 4096
+    client_reference:
+      type: string
+    idempotency_key:
+      type: string
+    file:
+      type: string
+      format: binary
+      description: Lampiran maksimum 16 MiB. Total body multipart maksimum 17 MiB.
+
+ReplyInput:
+  type: object
+  properties:
+    text:
+      type: string
+      maxLength: 4096
+      description: Wajib bila tidak ada file.
+  additionalProperties: false
+
+ReplyMultipart:
+  type: object
+  properties:
+    text:
+      type: string
+      maxLength: 4096
+    file:
+      type: string
+      format: binary
+      description: Lampiran maksimum 16 MiB. Total body multipart maksimum 17 MiB.
+
+MessageData:
+  type: object
+  required: [message]
+  properties:
+    message:
+      $ref: '#/Message'
+
+MessageDetailData:
+  type: object
+  required: [message, status_events]
+  properties:
+    message:
+      $ref: '#/Message'
+    status_events:
+      type: array
+      items:
+        $ref: '#/StatusEvent'
+
+MessageListData:
+  type: object
+  required: [messages]
+  properties:
+    messages:
+      type: array
+      items:
+        $ref: '#/Message'
+
+Conversation:
+  type: object
+  required: [id, tenant_id, device_id, contact_id, unread_count, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    device_id:
+      type: string
+      format: uuid
+    contact_id:
+      type: string
+      format: uuid
+    last_message_id:
+      type: string
+      format: uuid
+    last_message_at:
+      type: [string, 'null']
+      format: date-time
+    unread_count:
+      type: integer
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    contact_phone:
+      type: string
+    contact_name:
+      type: string
+    contact_jid:
+      type: string
+    preview:
+      type: string
+    device_name:
+      type: string
+    device_status:
+      type: string
+    avatar_url:
+      type: string
+      format: uri
+
+ConversationListData:
+  type: object
+  required: [conversations]
+  properties:
+    conversations:
+      type: array
+      items:
+        $ref: '#/Conversation'
+
+Broadcast:
+  type: object
+  required: [id, tenant_id, device_id, name, type, content, status, total, queued, sent, failed, skipped, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    device_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    type:
+      type: string
+      enum: [text, image, document, video, audio]
+    content:
+      $ref: '#/MessageContent'
+    status:
+      type: string
+      enum: [draft, queued, running, completed, cancelled, failed]
+    total:
+      type: integer
+    queued:
+      type: integer
+    sent:
+      type: integer
+    failed:
+      type: integer
+    skipped:
+      type: integer
+    created_at:
+      type: string
+      format: date-time
+    started_at:
+      type: [string, 'null']
+      format: date-time
+    finished_at:
+      type: [string, 'null']
+      format: date-time
+    device_name:
+      type: string
+
+Recipient:
+  type: object
+  required: [id, broadcast_id, phone_number, status, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    broadcast_id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    phone_number:
+      type: string
+    message_id:
+      type: string
+      format: uuid
+    status:
+      type: string
+      enum: [pending, queued, sent, failed, skipped]
+    failure_code:
+      type: string
+    failure_reason:
+      type: string
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+
+BroadcastCreateInput:
+  type: object
+  required: [device_id, recipients]
+  properties:
+    device_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      maxLength: 100
+    text:
+      type: string
+      maxLength: 4096
+    recipients:
+      type: array
+      minItems: 1
+      maxItems: 500
+      items:
+        type: string
+  additionalProperties: false
+
+BroadcastCreateMultipart:
+  type: object
+  required: [device_id]
+  properties:
+    device_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    text:
+      type: string
+    recipients:
+      type: string
+      description: JSON array atau daftar nomor dipisah baris/koma/titik koma.
+    csv:
+      type: string
+      format: binary
+      description: File CSV maksimum 2 MiB; kolom pertama dipakai sebagai nomor.
+    file:
+      type: string
+      format: binary
+      description: Lampiran media maksimum 16 MiB.
+
+BroadcastData:
+  type: object
+  required: [broadcast]
+  properties:
+    broadcast:
+      $ref: '#/Broadcast'
+
+BroadcastListData:
+  type: object
+  required: [broadcasts]
+  properties:
+    broadcasts:
+      type: array
+      items:
+        $ref: '#/Broadcast'
+
+RecipientListData:
+  type: object
+  required: [recipients]
+  properties:
+    recipients:
+      type: array
+      items:
+        $ref: '#/Recipient'
+
+ApiKey:
+  type: object
+  required: [id, tenant_id, name, key_prefix, scopes, status, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    key_prefix:
+      type: string
+      example: abcd2345
+    scopes:
+      type: array
+      items:
+        type: string
+        enum: [messages:send, messages:read]
+    status:
+      type: string
+      enum: [active, revoked]
+    last_used_at:
+      type: [string, 'null']
+      format: date-time
+    expires_at:
+      type: [string, 'null']
+      format: date-time
+    revoked_at:
+      type: [string, 'null']
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+
+ApiKeyCreateInput:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 64
+    expires_at:
+      type: [string, 'null']
+      format: date-time
+      description: Harus di masa depan bila diisi.
+  additionalProperties: false
+
+ApiKeyCreateResult:
+  type: object
+  required: [api_key, key]
+  properties:
+    api_key:
+      $ref: '#/ApiKey'
+    key:
+      type: string
+      description: Secret lengkap sk_live_<prefix>_<secret>. Hanya dikembalikan sekali.
+
+ApiKeyListData:
+  type: object
+  required: [api_keys]
+  properties:
+    api_keys:
+      type: array
+      items:
+        $ref: '#/ApiKey'
+
+WebhookEndpoint:
+  type: object
+  required: [id, tenant_id, url, events, status, consecutive_failures, created_at, updated_at, success_rate, has_secret]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    url:
+      type: string
+      format: uri
+    events:
+      type: array
+      items:
+        $ref: '#/WebhookEventType'
+    status:
+      type: string
+      enum: [active, paused, disabled]
+    consecutive_failures:
+      type: integer
+    secret_rotated_at:
+      type: [string, 'null']
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    last_delivery_at:
+      type: [string, 'null']
+      format: date-time
+    success_rate:
+      type: number
+      format: double
+    has_secret:
+      type: boolean
+
+WebhookEventType:
+  type: string
+  enum:
+    - device.connected
+    - device.disconnected
+    - device.logged_out
+    - message.received
+    - message.sent
+    - message.delivered
+    - message.read
+    - message.failed
+
+WebhookEndpointInput:
+  type: object
+  required: [url, events]
+  properties:
+    url:
+      type: string
+      format: uri
+      maxLength: 2048
+      description: HTTPS (HTTP hanya bila APP_ENV bukan production), tanpa kredensial, dan tidak boleh mengarah ke host/IP privat.
+    events:
+      type: array
+      minItems: 1
+      items:
+        $ref: '#/WebhookEventType'
+    status:
+      type: string
+      enum: [active, paused, disabled]
+      description: |
+        Hanya dipakai pada PUT. Pada POST, endpoint selalu dibuat dengan status active.
+  additionalProperties: false
+
+WebhookCreateResult:
+  type: object
+  required: [endpoint, secret]
+  properties:
+    endpoint:
+      $ref: '#/WebhookEndpoint'
+    secret:
+      type: string
+      description: Secret HMAC baru. Hanya dikembalikan saat create/rotate.
+
+WebhookRotateResult:
+  type: object
+  required: [secret]
+  properties:
+    secret:
+      type: string
+
+WebhookTestResult:
+  type: object
+  required: [event_id, delivery_id]
+  properties:
+    event_id:
+      type: string
+      format: uuid
+    delivery_id:
+      type: string
+      format: uuid
+
+WebhookDelivery:
+  type: object
+  required: [id, tenant_id, endpoint_id, event_id, event_type, attempt, response_snippet, status, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    endpoint_id:
+      type: string
+      format: uuid
+    event_id:
+      type: string
+      format: uuid
+    event_type:
+      type: string
+      example: message.sent
+    attempt:
+      type: integer
+    http_status:
+      type: [integer, 'null']
+    response_ms:
+      type: [integer, 'null']
+    response_snippet:
+      type: string
+    status:
+      type: string
+      enum: [pending, success, failed, exhausted]
+    next_attempt_at:
+      type: [string, 'null']
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+
+WebhookEndpointData:
+  type: object
+  required: [endpoint]
+  properties:
+    endpoint:
+      $ref: '#/WebhookEndpoint'
+
+WebhookEndpointListData:
+  type: object
+  required: [endpoints]
+  properties:
+    endpoints:
+      type: array
+      items:
+        $ref: '#/WebhookEndpoint'
+
+WebhookDeliveryData:
+  type: object
+  required: [delivery]
+  properties:
+    delivery:
+      $ref: '#/WebhookDelivery'
+
+WebhookDeliveryListData:
+  type: object
+  required: [deliveries]
+  properties:
+    deliveries:
+      type: array
+      items:
+        $ref: '#/WebhookDelivery'
+
+DashboardOverview:
+  type: object
+  required: [total_devices, connected_devices, disconnected_devices, total_messages, sent_messages, failed_messages, received_messages]
+  properties:
+    total_devices:
+      type: integer
+      format: int64
+    connected_devices:
+      type: integer
+      format: int64
+    disconnected_devices:
+      type: integer
+      format: int64
+    total_messages:
+      type: integer
+      format: int64
+    sent_messages:
+      type: integer
+      format: int64
+    failed_messages:
+      type: integer
+      format: int64
+    received_messages:
+      type: integer
+      format: int64
+
+DashboardDayStat:
+  type: object
+  required: [date, sent, failed, received]
+  properties:
+    date:
+      type: string
+      format: date
+    sent:
+      type: integer
+      format: int64
+    failed:
+      type: integer
+      format: int64
+    received:
+      type: integer
+      format: int64
+
+DashboardStats:
+  type: object
+  required: [period, timezone, from, to, series, sent, failed, received]
+  properties:
+    period:
+      type: string
+      enum: [today, 7d, 30d]
+    timezone:
+      type: string
+    from:
+      type: string
+      format: date-time
+    to:
+      type: string
+      format: date-time
+    series:
+      type: array
+      items:
+        $ref: '#/DashboardDayStat'
+    sent:
+      type: integer
+      format: int64
+    failed:
+      type: integer
+      format: int64
+    received:
+      type: integer
+      format: int64
+
+DashboardActivity:
+  type: object
+  required: [id, type, title, occurred_at]
+  properties:
+    id:
+      type: string
+    type:
+      type: string
+      example: message.sent
+    title:
+      type: string
+    description:
+      type: string
+    resource_id:
+      type: string
+    occurred_at:
+      type: string
+      format: date-time
+
+DashboardUsage:
+  type: object
+  required: [date, timezone, outbound_count, inbound_count, outbound_limit, outbound_remaining]
+  properties:
+    date:
+      type: string
+      format: date
+    timezone:
+      type: string
+    outbound_count:
+      type: integer
+      format: int64
+    inbound_count:
+      type: integer
+      format: int64
+    outbound_limit:
+      type: integer
+      format: int64
+      description: Kuota harian informasi saat ini 500 pesan.
+    outbound_remaining:
+      type: integer
+      format: int64
+
+AuditLog:
+  type: object
+  required: [id, actor_type, action, resource_type, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    actor_type:
+      type: string
+      enum: [user, api_key, admin, system]
+    actor_id:
+      type: string
+      format: uuid
+    action:
+      type: string
+      example: message.send
+    resource_type:
+      type: string
+      example: message
+    resource_id:
+      type: string
+      format: uuid
+    ip:
+      type: string
+      format: ip
+    request_id:
+      type: string
+    reason:
+      type: string
+    created_at:
+      type: string
+      format: date-time
+
+AuthMessage:
+  type: object
+  required: [message]
+  properties:
+    message:
+      type: string
+
+RegisterData:
+  type: object
+  required: [user]
+  properties:
+    user:
+      $ref: '#/User'
+
+MeData:
+  type: object
+  required: [user, tenant]
+  properties:
+    user:
+      $ref: '#/User'
+    tenant:
+      $ref: '#/TenantSummary'
+
+UpdateProfileData:
+  type: object
+  required: [user, email_change_pending, message]
+  properties:
+    user:
+      $ref: '#/User'
+    email_change_pending:
+      type: boolean
+    message:
+      type: string
+
+StatusData:
+  type: object
+  required: [status]
+  properties:
+    status:
+      type: string
+      example: ok
+
+# Response success yang mengikat data dan meta ke schema domain.
+SessionSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/SessionData'
+        meta:
+          type: 'null'
+DeviceListSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/DeviceListData'
+        meta:
+          $ref: '#/PageMeta'
+DeviceSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/DeviceData'
+        meta:
+          type: 'null'
+MessageSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/MessageData'
+        meta:
+          type: 'null'
+MessageDetailSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/MessageDetailData'
+        meta:
+          type: 'null'
+MessageListSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/MessageListData'
+        meta:
+          $ref: '#/CursorMeta'
+MessagePageSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/MessageListData'
+        meta:
+          $ref: '#/PageMeta'
+ConversationListSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/ConversationListData'
+        meta:
+          $ref: '#/CursorMeta'
+ConversationPageSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/ConversationListData'
+        meta:
+          $ref: '#/PageMeta'
+BroadcastSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/BroadcastData'
+        meta:
+          type: 'null'
+BroadcastListSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/BroadcastListData'
+        meta:
+          $ref: '#/PageMeta'
+RecipientListSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/RecipientListData'
+        meta:
+          $ref: '#/PageMeta'
+ApiKeyListSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/ApiKeyListData'
+        meta:
+          $ref: '#/PageMeta'
+ApiKeyCreateSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/ApiKeyCreateResult'
+        meta:
+          type: 'null'
+WebhookEndpointListSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/WebhookEndpointListData'
+        meta:
+          $ref: '#/PageMeta'
+WebhookEndpointSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/WebhookEndpointData'
+        meta:
+          type: 'null'
+WebhookCreateSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/WebhookCreateResult'
+        meta:
+          type: 'null'
+WebhookRotateSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/WebhookRotateResult'
+        meta:
+          type: 'null'
+WebhookTestSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/WebhookTestResult'
+        meta:
+          type: 'null'
+WebhookDeliveryListSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/WebhookDeliveryListData'
+        meta:
+          $ref: '#/PageMeta'
+WebhookDeliverySuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/WebhookDeliveryData'
+        meta:
+          type: 'null'
+DashboardOverviewSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [overview]
+          properties:
+            overview:
+              $ref: '#/DashboardOverview'
+        meta:
+          type: 'null'
+DashboardStatsSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [stats]
+          properties:
+            stats:
+              $ref: '#/DashboardStats'
+        meta:
+          type: 'null'
+DashboardActivitiesSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [activities]
+          properties:
+            activities:
+              type: array
+              items:
+                $ref: '#/DashboardActivity'
+        meta:
+          type: 'null'
+DashboardUsageSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [usage]
+          properties:
+            usage:
+              $ref: '#/DashboardUsage'
+        meta:
+          type: 'null'
+AuditListSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [logs]
+          properties:
+            logs:
+              type: array
+              items:
+                $ref: '#/AuditLog'
+        meta:
+          $ref: '#/AuditCursorMeta'
+TenantSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/Tenant'
+        meta:
+          type: 'null'
+RegisterSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/RegisterData'
+        meta:
+          type: 'null'
+MeSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/MeData'
+        meta:
+          type: 'null'
+UpdateProfileSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/UpdateProfileData'
+        meta:
+          type: 'null'
+SessionsSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/SessionInfo'
+        meta:
+          type: 'null'
+AuthMessageSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/AuthMessage'
+        meta:
+          type: 'null'
+HealthSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/StatusData'
+        meta:
+          type: 'null'

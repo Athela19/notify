@@ -1,0 +1,65 @@
+tenant:
+  get:
+    tags: [Tenant]
+    summary: Ambil profil tenant
+    operationId: getTenant
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Profil tenant aktif.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/TenantSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  patch:
+    tags: [Tenant]
+    summary: Perbarui profil tenant
+    description: |
+      Hanya field yang dikirim yang diubah. Name 1–80 karakter, timezone harus
+      nama IANA yang valid, dan default_country_code 1–4 digit. Perubahan
+      dicatat ke audit log.
+    operationId: updateTenant
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/TenantUpdateInput'
+          example:
+            name: Bisnis Saya
+            timezone: Asia/Jakarta
+            default_country_code: '62'
+    responses:
+      '200':
+        description: Profil tenant setelah diperbarui.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/TenantSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

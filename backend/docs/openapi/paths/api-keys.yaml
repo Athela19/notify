@@ -1,0 +1,104 @@
+apiKeys:
+  get:
+    tags: [API Keys]
+    summary: Daftar API key
+    description: Secret tidak pernah dikembalikan di daftar; hanya prefix.
+    operationId: listAPIKeys
+    security:
+      - sessionCookie: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/SearchQueryParameter'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [active, revoked]
+      - $ref: '../components/parameters.yaml#/PageParameter'
+      - name: per_page
+        in: query
+        required: false
+        description: Jumlah item per halaman (1–100, default 10).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+    responses:
+      '200':
+        description: Daftar API key dengan PageMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ApiKeyListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  post:
+    tags: [API Keys]
+    summary: Buat API key
+    description: |
+      Membuat key dengan scope tetap messages:send dan messages:read. Secret
+      lengkap hanya dikembalikan sekali pada response ini.
+    operationId: createAPIKey
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ApiKeyCreateInput'
+          example:
+            name: Integrasi CRM
+            expires_at: '2026-12-31T23:59:59Z'
+    responses:
+      '201':
+        description: API key dibuat. Simpan field key sekarang.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ApiKeyCreateSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+apiKey:
+  delete:
+    tags: [API Keys]
+    summary: Cabut API key
+    description: Menandai key revoked. Key yang sudah revoked atau tidak ditemukan menghasilkan 404.
+    operationId: revokeAPIKey
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '204':
+        $ref: '../components/responses.yaml#/NoContent'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

@@ -29,6 +29,7 @@ type Deps struct {
 	APIKeys       http.Handler
 	Webhooks      http.Handler
 	AuditLogs     http.Handler
+	Docs          http.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -74,28 +75,32 @@ func New(d Deps) http.Handler {
 	if d.Realtime != nil {
 		mux.Handle("/api/v1/realtime/ws", d.Realtime)
 	}
+	if d.Docs != nil {
+		mux.Handle("/swagger/", d.Docs)
+	}
 
 	metricsHTTP := &metricsEndpoint{deps: d}
 	mux.Handle("GET /internal/metrics", metricsHTTP)
 
-	for _, path := range []string{"/health/live", "/api/v1/health/live"} {
-		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
-			WriteData(w, http.StatusOK, map[string]string{"status": "ok"}, nil)
-		})
-	}
+	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
+		WriteData(w, http.StatusOK, map[string]string{"status": "ok"}, nil)
+	})
+	mux.HandleFunc("GET /api/v1/health/live", func(w http.ResponseWriter, r *http.Request) {
+		WriteData(w, http.StatusOK, map[string]string{"status": "ok"}, nil)
+	})
 
-	for _, path := range []string{"/health/ready", "/api/v1/health/ready"} {
-		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
-			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-			defer cancel()
-			if err := d.DB.Ping(ctx); err != nil {
-				d.Log.Error("readiness failed", "request_id", RequestIDFrom(r.Context()), "method", r.Method, "path", r.URL.Path, "ip", ClientIP(r), "error", err)
-				WriteError(w, r, http.StatusServiceUnavailable, "NOT_READY", "Layanan belum siap. Coba lagi nanti.")
-				return
-			}
-			WriteData(w, http.StatusOK, map[string]string{"status": "ready"}, nil)
-		})
+	ready := func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := d.DB.Ping(ctx); err != nil {
+			d.Log.Error("readiness failed", "request_id", RequestIDFrom(r.Context()), "method", r.Method, "path", r.URL.Path, "ip", ClientIP(r), "error", err)
+			WriteError(w, r, http.StatusServiceUnavailable, "NOT_READY", "Layanan belum siap. Coba lagi nanti.")
+			return
+		}
+		WriteData(w, http.StatusOK, map[string]string{"status": "ready"}, nil)
 	}
+	mux.HandleFunc("GET /health/ready", ready)
+	mux.HandleFunc("GET /api/v1/health/ready", ready)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, r, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan.")

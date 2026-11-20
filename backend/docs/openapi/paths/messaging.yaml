@@ -1,0 +1,491 @@
+messages:
+  post:
+    tags: [Messages]
+    summary: Kirim pesan WhatsApp
+    description: |
+      Menerima JSON atau multipart/form-data. Untuk multipart, field `file`
+      opsional dan dibatasi 16 MiB (total body 17 MiB); JSON dibatasi 1 MiB.
+      Device harus berstatus connected. Mendukung header Idempotency-Key
+      (berlaku 24 jam). API key memerlukan scope messages:send.
+    operationId: sendMessage
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+      - $ref: '../components/parameters.yaml#/IdempotencyKeyHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/SendMessageInput'
+          example:
+            device_id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+            to: '081234567890'
+            text: Halo dari Notify
+            client_reference: order-123
+        multipart/form-data:
+          schema:
+            $ref: '../components/schemas.yaml#/SendMessageMultipart'
+    responses:
+      '202':
+        description: Pesan masuk antrean.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/MessageSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '409':
+        description: Device belum terhubung atau permintaan idempoten masih diproses.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ErrorResponse'
+      '413':
+        $ref: '../components/responses.yaml#/PayloadTooLarge'
+      '422':
+        description: Validasi gagal, media terlalu besar, pesan terlalu panjang, atau idempotency key dipakai ulang.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ErrorResponse'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+      '503':
+        $ref: '../components/responses.yaml#/ServiceUnavailable'
+  get:
+    tags: [Messages]
+    summary: Riwayat pesan (cursor)
+    description: |
+      Daftar pesan terbaru dengan cursor opaque. Pesan yang di-hide tidak
+      ditampilkan. API key memerlukan scope messages:read.
+    operationId: listMessages
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - name: device_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: contact_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [inbound, outbound]
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '../components/parameters.yaml#/SearchQueryParameter'
+      - name: from
+        in: query
+        required: false
+        description: Batas awal waktu (RFC3339). Nilai tidak valid diabaikan.
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        description: Batas akhir waktu (RFC3339). Nilai tidak valid diabaikan.
+        schema:
+          type: string
+          format: date-time
+      - $ref: '../components/parameters.yaml#/CursorParameter'
+      - $ref: '../components/parameters.yaml#/LimitParameter'
+    responses:
+      '200':
+        description: Daftar pesan dengan CursorMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/MessageListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+messagesPage:
+  get:
+    tags: [Messages]
+    summary: Riwayat pesan (page)
+    description: Alternatif pagination berbasis page/per_page; per_page maksimum 100.
+    operationId: listMessagesPage
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - name: device_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: contact_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [inbound, outbound]
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '../components/parameters.yaml#/SearchQueryParameter'
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - $ref: '../components/parameters.yaml#/PageParameter'
+      - name: per_page
+        in: query
+        required: false
+        description: Jumlah item per halaman (1–100, default 50).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+    responses:
+      '200':
+        description: Daftar pesan dengan PageMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/MessagePageSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+message:
+  get:
+    tags: [Messages]
+    summary: Detail pesan dan riwayat status
+    operationId: getMessage
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+    responses:
+      '200':
+        description: Pesan beserta status event.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/MessageDetailSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  delete:
+    tags: [Messages]
+    summary: Sembunyikan pesan dari riwayat
+    description: |
+      Menandai pesan hidden pada tenant. Endpoint hanya menerima sesi cookie
+      (bukan API key) dan memerlukan CSRF.
+    operationId: hideMessage
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '204':
+        $ref: '../components/responses.yaml#/NoContent'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+messageMedia:
+  get:
+    tags: [Messages]
+    summary: Unduh media pesan
+    description: |
+      Mengembalikan isi file biner, bukan envelope JSON. Content-Type mengikuti
+      MIME tersimpan. Content-Disposition inline untuk tipe aman dan attachment
+      untuk tipe lain. API key memerlukan scope messages:read.
+    operationId: getMessageMedia
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+    responses:
+      '200':
+        $ref: '../components/responses.yaml#/MediaBinary'
+      '304':
+        description: File tidak berubah sejak If-Modified-Since.
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+      '503':
+        $ref: '../components/responses.yaml#/ServiceUnavailable'
+messageResend:
+  post:
+    tags: [Messages]
+    summary: Kirim ulang pesan gagal
+    description: Hanya pesan outbound berstatus failed yang dapat dikirim ulang.
+    operationId: resendMessage
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '202':
+        description: Pesan baru masuk antrean.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/MessageSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+conversations:
+  get:
+    tags: [Conversations]
+    summary: Daftar percakapan (cursor)
+    operationId: listConversations
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - name: device_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - $ref: '../components/parameters.yaml#/SearchQueryParameter'
+      - $ref: '../components/parameters.yaml#/CursorParameter'
+      - $ref: '../components/parameters.yaml#/LimitParameter'
+    responses:
+      '200':
+        description: Daftar percakapan dengan CursorMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ConversationListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+conversationsPage:
+  get:
+    tags: [Conversations]
+    summary: Daftar percakapan (page)
+    operationId: listConversationsPage
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - name: device_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - $ref: '../components/parameters.yaml#/SearchQueryParameter'
+      - $ref: '../components/parameters.yaml#/PageParameter'
+      - name: per_page
+        in: query
+        required: false
+        description: Jumlah item per halaman (1–100, default 50).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+    responses:
+      '200':
+        description: Daftar percakapan dengan PageMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ConversationPageSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+conversationMessages:
+  get:
+    tags: [Conversations]
+    summary: Pesan dalam percakapan
+    operationId: listConversationMessages
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/CursorParameter'
+      - $ref: '../components/parameters.yaml#/LimitParameter'
+    responses:
+      '200':
+        description: Daftar pesan percakapan dengan CursorMeta.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/MessageListSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  post:
+    tags: [Conversations]
+    summary: Balas percakapan
+    description: |
+      Menerima JSON atau multipart. API key memerlukan scope messages:send.
+      Device dari percakapan harus terhubung.
+    operationId: replyConversation
+    security:
+      - sessionCookie: []
+      - apiKeyAuth: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/ReplyInput'
+          example:
+            text: Baik, kami proses ya.
+        multipart/form-data:
+          schema:
+            $ref: '../components/schemas.yaml#/ReplyMultipart'
+    responses:
+      '202':
+        description: Balasan masuk antrean.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/MessageSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '409':
+        description: Device belum terhubung.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/ErrorResponse'
+      '413':
+        $ref: '../components/responses.yaml#/PayloadTooLarge'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '429':
+        $ref: '../components/responses.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+      '503':
+        $ref: '../components/responses.yaml#/ServiceUnavailable'
+conversationRead:
+  post:
+    tags: [Conversations]
+    summary: Tandai percakapan sudah dibaca
+    description: Mereset unread_count percakapan. Hanya menerima sesi cookie dan CSRF.
+    operationId: markConversationRead
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '204':
+        $ref: '../components/responses.yaml#/NoContent'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

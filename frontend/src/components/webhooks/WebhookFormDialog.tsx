@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Alert from '../ui/Alert.tsx'
 import Button from '../ui/Button.tsx'
@@ -83,9 +84,8 @@ export default function WebhookFormDialog({
     <Dialog
       open={open}
       title={endpoint ? 'Edit endpoint' : 'Tambah endpoint'}
-      description="Event dikirim dengan signature HMAC dan dicoba ulang otomatis bila gagal."
       onClose={onClose}
-      className="max-w-xl"
+      className="max-w-lg"
     >
       <div className="space-y-4">
         {(localError || unboundFieldError) && (
@@ -148,6 +148,15 @@ export default function WebhookFormDialog({
             })}
           </div>
         </fieldset>
+
+        <p className="flex items-start gap-2 text-xs leading-relaxed text-neutral-500">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>
+            {endpoint
+              ? 'Perubahan event berlaku untuk pengiriman berikutnya. Secret endpoint tidak berubah.'
+              : 'Secret dibuat otomatis dan hanya ditampilkan sekali setelah endpoint disimpan.'}
+          </span>
+        </p>
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={loading}>

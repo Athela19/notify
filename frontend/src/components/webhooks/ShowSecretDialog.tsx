@@ -8,14 +8,12 @@ import Input from '../ui/Input.tsx'
 type Props = {
   secret: string | null
   title?: string
-  description?: string
   onClose: () => void
 }
 
 export default function ShowSecretDialog({
   secret,
   title = 'Secret endpoint',
-  description = 'Simpan secret ini untuk memverifikasi signature webhook.',
   onClose,
 }: Props) {
   const [copied, setCopied] = useState(false)
@@ -40,13 +38,8 @@ export default function ShowSecretDialog({
   }
 
   return (
-    <Dialog open title={title} description={description} onClose={onClose} className="max-w-lg">
+    <Dialog open title={title} onClose={onClose} className="max-w-lg">
       <div className="space-y-4">
-        <Alert tone="warning" title="Secret hanya tampil sekali">
-          Salin dan simpan sekarang. Secret tidak dapat ditampilkan lagi. Bila hilang, lakukan
-          rotasi dan perbarui verifikasi di server Anda.
-        </Alert>
-
         <Input
           label="Webhook secret"
           value={secret}
@@ -54,6 +47,11 @@ export default function ShowSecretDialog({
           className="font-mono text-[13px]"
           onFocus={(event) => event.currentTarget.select()}
         />
+
+        <Alert tone="warning" title="Secret tidak dapat ditampilkan lagi">
+          Salin dan simpan secret ini sekarang. Setelah dialog ditutup, secret tidak bisa
+          ditampilkan lagi.
+        </Alert>
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={copy}>

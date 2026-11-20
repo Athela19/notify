@@ -87,7 +87,7 @@ function verify(rawBody: string, timestamp: string, signatures: string[], secret
 ## Kebutuhan UI
 
 - Wajib memakai shared `components/ui`: `PageHeader`, `DataList`/`ResponsiveDataList`, `DataTable`, `Button`, `Input`, `Dialog`, `Badge`, `EmptyState`, `Pagination`. Search/filter daftar endpoint di `PageHeader`; riwayat delivery di dialog memakai `Dialog` header untuk filter/search, bukan body list.
-- Daftar endpoint: URL, event berlangganan, status, last delivery, success rate.
+- Daftar endpoint: URL, status, dan success rate.
 - Aksi: buat, ubah, hapus, test, rotasi secret, lihat delivery history, redeliver.
 
 ## Kontrak API
@@ -134,6 +134,6 @@ cd frontend && npm run build
 
 Manual: jalankan `api` + `dispatcher` dengan `WEBHOOK_SECRET_KEY`, buat endpoint HTTPS, kirim test, lalu cek signature dan riwayat delivery.
 
-### Audit UI — response feedback (toast)
+### Audit UI ï¿½ response feedback (toast)
 
 - Dialog form webhook: response server non-field ? toast; field error diikat ke input URL endpoint (`fields.url`) dan select Status (`fields.status`); field error yang tidak terikat (mis. `events`) tampil di Alert inline. Halaman: error simpan/update endpoint ? toast bila tidak ada field error.

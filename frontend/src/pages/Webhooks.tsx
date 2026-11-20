@@ -17,7 +17,7 @@ import SearchInput from '../components/ui/SearchInput.tsx'
 import StatusBadge from '../components/ui/StatusBadge.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
 import { useListState, useMobileRows } from '../hooks/useListState.ts'
-import { useFormatDateTime, useMe } from '../hooks/useMe.ts'
+import { useMe } from '../hooks/useMe.ts'
 import {
   useCreateWebhook,
   useDeleteWebhook,
@@ -27,30 +27,23 @@ import {
   useWebhooks,
 } from '../hooks/useWebhooks.ts'
 import { errorMessage, fieldErrors } from '../lib/errors.ts'
-import {
-  eventLabels,
-  webhookStatusLabels,
-  webhookStatusTone,
-} from '../lib/webhooks.ts'
+import { webhookStatusLabels, webhookStatusTone } from '../lib/webhooks.ts'
 import type { WebhookEndpoint, WebhookInput, WebhookStatus } from '../types/webhook.ts'
 
 const PER_PAGE = 10
 
 const gridCols =
-  'grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_3rem] gap-3'
+  'grid grid-cols-[minmax(0,1.8fr)_minmax(0,0.8fr)_minmax(0,0.7fr)_3rem] gap-3'
 
 const skeletonColumns = [
-  'h-4 w-56',
-  'h-5 w-36 rounded-full',
-  'h-5 w-20 rounded-full',
-  'h-4 w-28',
-  'h-4 w-14',
+  'h-4 w-64',
+  'h-5 w-24 rounded-full',
+  'h-4 w-12',
   'ml-auto h-8 w-8',
 ]
 
 export default function Webhooks() {
   const { data: session } = useMe()
-  const formatDateTime = useFormatDateTime()
   const toast = useToast()
 
   const list = useListState({ initialFilters: { status: '' } })
@@ -276,7 +269,7 @@ export default function Webhooks() {
             label="Cari webhook"
             value={list.queryInput}
             onChange={(event) => list.setQueryInput(event.target.value)}
-            placeholder="Cari URL atau event…"
+            placeholder="Cari URL endpoint…"
             maxLength={200}
           />
         }
@@ -307,9 +300,7 @@ export default function Webhooks() {
         itemKey={(endpoint) => endpoint.id}
         columns={[
           { label: 'Endpoint' },
-          { label: 'Event' },
           { label: 'Status' },
-          { label: 'Terakhir kirim' },
           { label: 'Berhasil' },
           { label: <span className="sr-only">Aksi</span>, className: 'text-right' },
         ]}
@@ -346,29 +337,11 @@ export default function Webhooks() {
               <span className="block truncate font-medium text-neutral-900" title={endpoint.url}>
                 {endpoint.url}
               </span>
-              {endpoint.consecutive_failures > 0 && (
-                <span className="block text-[11px] text-warning">
-                  {endpoint.consecutive_failures} kegagalan berturut-turut
-                </span>
-              )}
-            </span>
-            <span className="flex flex-wrap gap-1" role="cell">
-              {endpoint.events.slice(0, 2).map((event) => (
-                <StatusBadge key={event} tone="info">
-                  {eventLabels[event] ?? event}
-                </StatusBadge>
-              ))}
-              {endpoint.events.length > 2 && (
-                <StatusBadge tone="neutral">+{endpoint.events.length - 2}</StatusBadge>
-              )}
             </span>
             <span role="cell">
               <StatusBadge tone={webhookStatusTone(endpoint.status)}>
                 {webhookStatusLabels[endpoint.status]}
               </StatusBadge>
-            </span>
-            <span className="truncate text-neutral-600" role="cell">
-              {formatDateTime(endpoint.last_delivery_at)}
             </span>
             <span className="text-neutral-600" role="cell">
               {endpoint.success_rate.toFixed(0)}%
@@ -382,39 +355,22 @@ export default function Webhooks() {
           <>
             <div className="flex items-start justify-between gap-3">
               <p className="min-w-0 break-all font-semibold text-neutral-900">{endpoint.url}</p>
-              <div className="flex shrink-0 items-center gap-2">
-                <StatusBadge tone={webhookStatusTone(endpoint.status)}>
-                  {webhookStatusLabels[endpoint.status]}
-                </StatusBadge>
-                {actions(endpoint)}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1">
-              {endpoint.events.slice(0, 3).map((event) => (
-                <StatusBadge key={event} tone="info">
-                  {eventLabels[event] ?? event}
-                </StatusBadge>
-              ))}
-              {endpoint.events.length > 3 && (
-                <StatusBadge tone="neutral">+{endpoint.events.length - 3}</StatusBadge>
-              )}
+              <div className="shrink-0">{actions(endpoint)}</div>
             </div>
 
             <dl className="grid grid-cols-2 gap-2 text-[13px] text-neutral-500">
               <div>
-                <dt>Terakhir kirim</dt>
-                <dd className="text-neutral-700">{formatDateTime(endpoint.last_delivery_at)}</dd>
+                <dt>Status</dt>
+                <dd className="mt-1">
+                  <StatusBadge tone={webhookStatusTone(endpoint.status)}>
+                    {webhookStatusLabels[endpoint.status]}
+                  </StatusBadge>
+                </dd>
               </div>
               <div>
-                <dt>Keberhasilan</dt>
+                <dt>Berhasil</dt>
                 <dd className="text-neutral-700">{endpoint.success_rate.toFixed(0)}%</dd>
               </div>
-              {endpoint.consecutive_failures > 0 && (
-                <div className="col-span-2 text-warning">
-                  {endpoint.consecutive_failures} kegagalan berturut-turut
-                </div>
-              )}
             </dl>
           </>
         )}

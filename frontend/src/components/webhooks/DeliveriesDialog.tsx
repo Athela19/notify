@@ -1,7 +1,6 @@
-import { History, RefreshCw } from 'lucide-react'
+import { History, Info, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import Alert from '../ui/Alert.tsx'
-import Badge from '../ui/Badge.tsx'
+import Button from '../ui/Button.tsx'
 import DataTable from '../ui/DataTable.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import ListEmptyState from '../ui/ListEmptyState.tsx'
@@ -9,6 +8,7 @@ import ListErrorState from '../ui/ListErrorState.tsx'
 import Pagination from '../ui/Pagination.tsx'
 import RowActionsMenu from '../ui/RowActionsMenu.tsx'
 import Select from '../ui/Select.tsx'
+import StatusBadge from '../ui/StatusBadge.tsx'
 import { useToast } from '../ui/Toast.tsx'
 import { useFormatDateTime } from '../../hooks/useMe.ts'
 import { useRedeliverWebhook, useWebhookDeliveries } from '../../hooks/useWebhooks.ts'
@@ -94,12 +94,13 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
       title="Riwayat delivery"
       description={endpoint?.url}
       onClose={onClose}
-      className="max-w-5xl"
+      className="max-w-7xl"
       header={
-        <div className="space-y-3">
-          <div className="grid gap-2 sm:grid-cols-2">
+        <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Select
               label="Status"
+              className="sm:w-52"
               value={status}
               onValueChange={(value) => {
                 setStatus(value as DeliveryStatus | '')
@@ -115,6 +116,7 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
             />
             <Select
               label="Event"
+              className="sm:w-72"
               value={eventType}
               onValueChange={(value) => {
                 setEventType(value)
@@ -126,16 +128,24 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
                 { value: 'webhook.test', label: 'Test manual' },
               ]}
             />
+            {hasFilter && (
+              <Button variant="ghost" size="sm" onClick={resetFilters}>
+                Reset filter
+              </Button>
+            )}
           </div>
-          <Alert tone="info">
-            Pengiriman bersifat at-least-once. Gunakan <code>event_id</code> di payload untuk
-            menjaga idempotensi penerima.
-          </Alert>
+          <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-neutral-500">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              Pengiriman bersifat at-least-once. Gunakan <code>event_id</code> di payload untuk
+              menjaga idempotensi penerima.
+            </span>
+          </p>
         </div>
       }
     >
       <div className="space-y-3">
-        <div className="max-h-[55vh] overflow-auto rounded-lg border border-neutral-200">
+        <div className="max-h-[60vh] overflow-auto rounded-lg border border-neutral-200">
           {query.isError ? (
             <ListErrorState
               message={errorMessage(query.error)}
@@ -144,6 +154,7 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
             />
           ) : (
             <DataTable
+              className="min-w-[60rem]"
               rows={rows}
               rowKey={(row) => row.id}
               loading={query.isLoading}
@@ -175,9 +186,9 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
                   header: 'Status',
                   cell: (row) => (
                     <div className="space-y-1">
-                      <Badge tone={deliveryStatusTone(row.status)}>
+                      <StatusBadge tone={deliveryStatusTone(row.status)}>
                         {deliveryStatusLabels[row.status]}
-                      </Badge>
+                      </StatusBadge>
                       <p className="text-[11px] text-neutral-500">Percobaan {row.attempt}</p>
                     </div>
                   ),
@@ -186,7 +197,7 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
                   key: 'response',
                   header: 'Respons',
                   cell: (row) => (
-                    <div className="max-w-[18rem] space-y-0.5 text-[13px]">
+                    <div className="max-w-[24rem] space-y-0.5 text-[13px]">
                       <p className="text-neutral-700">
                         {row.http_status ? `HTTP ${row.http_status}` : 'Tidak ada respons HTTP'}
                         {row.response_ms != null ? ` · ${row.response_ms} ms` : ''}

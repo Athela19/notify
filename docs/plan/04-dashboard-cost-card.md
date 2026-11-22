@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18 (revisi harga: kartu Total Pengeluaran menampilkan Rp.500/pesan, bukan placeholder)
-**Prasyarat:** [16-usage-limits](./16-usage-limits.md) untuk `system_settings` dan konstanta harga. Jika tidak ingin menunggu, gunakan harga konstan Rp.500 di service terlebih dahulu, lalu pindah ke `system_settings`.
+**Prasyarat:** [03-usage-limits](./03-usage-limits.md) untuk `system_settings` dan konstanta harga. Jika tidak ingin menunggu, gunakan harga konstan Rp.500 di service terlebih dahulu, lalu pindah ke `system_settings`.
 
 Dokumen acuan: `docs/PRD.md`, `docs/TRD.md` (§3.15), `docs/feat/02-DASHBOARD.md`, `docs/feat/08-RATE-LIMIT.md`, `docs/DESIGN.md`.
 
@@ -22,7 +22,7 @@ Dengan keputusan saat ini: **Rp.500 per pesan outbound**.
 |---|---|
 | UI | `frontend/src/pages/Overview.tsx` menampilkan kartu `Total Pengeluaran` dengan `empty: true` dan teks “Belum tersedia”. |
 | Metering | `usage_counters` menyimpan `outbound_count` per tenant per tanggal (zona waktu tenant). |
-| Harga | Belum ada. `dashboard.OutboundDailyLimit = 500` hanya konstanta tampilan (akan dihapus di plan 16). |
+| Harga | Belum ada. `dashboard.OutboundDailyLimit = 500` hanya konstanta tampilan (akan dihapus di plan 03). |
 | Endpoint | `GET /api/v1/usage` menampilkan ringkasan pemakaian; belum memuat biaya. |
 | Invoice | Belum ada billing/tagihan. |
 
@@ -43,7 +43,7 @@ Dengan keputusan saat ini: **Rp.500 per pesan outbound**.
 | 1 | Pesan yang dihitung | Hanya `direction = outbound` di `usage_counters` (termasuk siaran). |
 | 2 | Periode | Bulan kalender berjalan mengikuti zona waktu tenant. |
 | 3 | Mata uang | IDR; format tampilan `Rp.500` per pesan, total dengan pemisah ribuan. |
-| 4 | Harga | Default Rp.500; tersimpan di `system_settings.price_per_message_idr` dan dapat diubah tanpa deploy (plan 16/17). |
+| 4 | Harga | Default Rp.500; tersimpan di `system_settings.price_per_message_idr` dan dapat diubah tanpa deploy (plan 03/05). |
 | 5 | Belum ada data | Tampilkan `Rp.0`, bukan “Belum tersedia”. |
 | 6 | Label kartu | “Total Pengeluaran” tetap; sublabel “bulan ini”. Tooltip: “Rp.500 per pesan terkirim”. |
 | 7 | Pesan gagal | Dihitung sebagai terkirim saat di-enqueue (metering existing). Jika produk ingin hanya `sent`/`delivered` yang dihitung, buat keputusan terpisah — itu mengubah metering. |
@@ -51,7 +51,7 @@ Dengan keputusan saat ini: **Rp.500 per pesan outbound**.
 
 ## 5. Backend
 
-### 5.1 Resolver harga (di plan 16)
+### 5.1 Resolver harga (di plan 03)
 
 - `internal/limits.Service.PricePerMessageIDR(ctx) (int64, error)`.
 - Fallback 500 jika setting tidak ada.
@@ -95,7 +95,7 @@ WHERE tenant_id = $1::uuid
   - Tooltip atau baris kecil: `1.234 pesan × Rp.500`.
 - `hooks/useUsage.ts` (atau endpoint terkait) diperbarui mengikuti kontrak baru.
 - Tidak ada kartu biaya baru di halaman lain.
-- Jika API belum mengembalikan biaya (plan 16 belum dikerjakan), tampilkan `Rp.0` dengan prefix harga konstan 500 di frontend? **Tidak.** Frontend selalu mengambil harga dari API; placeholder dihapus hanya setelah endpoint siap. Urutan eksekusi: plan 16 → plan 23.
+- Jika API belum mengembalikan biaya (plan 03 belum dikerjakan), tampilkan `Rp.0` dengan prefix harga konstan 500 di frontend? **Tidak.** Frontend selalu mengambil harga dari API; placeholder dihapus hanya setelah endpoint siap. Urutan eksekusi: plan 03 → plan 04.
 
 ## 7. Verifikasi
 

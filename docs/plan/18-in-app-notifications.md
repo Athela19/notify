@@ -18,7 +18,7 @@ Mengganti ikon bel placeholder di header dengan pusat notifikasi in-app: daftar 
 | Model | Belum ada tabel notifikasi. |
 | API | Belum ada endpoint notifikasi. |
 | Realtime | WebSocket tenant `/api/v1/realtime/ws` sudah dipakai Devices + Siaran. |
-| Event | Device status, siaran, dan webhook sudah punya sumber data; biaya per pesan dihitung di plan 23. |
+| Event | Device status, siaran, dan webhook sudah punya sumber data; biaya per pesan dihitung di plan 04. |
 
 ## 3. Ruang Lingkup
 

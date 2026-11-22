@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
-**Prasyarat:** 33 (gerbang penerima) — dianjurkan, agar skip konsisten memakai pola yang sama.
+**Prasyarat:** [10-known-recipient-gate](./10-known-recipient-gate.md) (gerbang penerima) — dianjurkan, agar skip konsisten memakai pola yang sama.
 
 Dokumen acuan: `docs/feat/04-MESSAGING.md`, `docs/feat/12-CONTACTS.md`, `docs/feat/04-MESSAGING.md`.
 
@@ -21,7 +21,7 @@ Angka & asumsi:
 |---|---|
 | Inbound | `internal/whatsapp/inbound.go` menyimpan pesan masuk & notifikasi `inbox.message`; tidak ada deteksi keyword opt-out. |
 | Kontak | Tidak ada kolom `do_not_contact`; tidak ada tampilan opt-out. |
-| Siaran | Akan mengecek eligibility (plan 33) tapi belum tahu "sudah opt-out". |
+| Siaran | Akan mengecek eligibility (plan 10) tapi belum tahu "sudah opt-out". |
 | Kirim manual | Compose ke nomor yang opt-out tidak dibedakan. |
 
 ## 3. Ruang Lingkup
@@ -67,7 +67,7 @@ CREATE INDEX IF NOT EXISTS contacts_tenant_optout_idx
 
 ### 6.2 Messaging & siaran
 - `EnqueueInTx`/`Send`: cek kontak opt-out → untuk siaran: `skipped` `OPT_OUT`; untuk send biasa: `ErrOptOutContact` (`OPT_OUT_CONTACT`, 409) kecuali `source = manual_compose` (diizinkan, tetap teraudit).
-- Konsisten dengan pola gate plan 33.
+- Konsisten dengan pola gate plan 10.
 
 ### 6.3 Kontak API (minimal)
 - `GET /contacts/:id` (atau yang sudah ada) menyertakan `do_not_contact`, `opted_out_at`.
@@ -76,7 +76,7 @@ CREATE INDEX IF NOT EXISTS contacts_tenant_optout_idx
 ## 7. Frontend
 - Percakapan/daftar kontak: badge **"Berhenti"** (merah lembut) untuk kontak opt-out; peringatan di compose.
 - Tombol "Aktifkan lagi" (konfirmasi dialog) di detail kontak/percakapan.
-- Ringkasan siaran: penerima opt-out masuk kategori `skipped` (reuse UI plan 33).
+- Ringkasan siaran: penerima opt-out masuk kategori `skipped` (reuse UI plan 10).
 
 ## 8. Verifikasi
 - Unit: matcher keyword (exact match, trim/lowercase, false positive seperti "stopin").

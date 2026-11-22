@@ -2,9 +2,9 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
-**Prasyarat:** [22-multi-user-tenant](./22-multi-user-tenant.md) (anggota tenant, role, sesi). [16-usage-limits](./16-usage-limits.md) untuk limit per tenant. [19-in-app-notifications](./19-in-app-notifications.md) untuk notifikasi assignment (opsional).
+**Prasyarat:** [15-multi-user-tenant](./15-multi-user-tenant.md) (anggota tenant, role, sesi). [03-usage-limits](./03-usage-limits.md) untuk limit per tenant. [18-in-app-notifications](./18-in-app-notifications.md) untuk notifikasi assignment (opsional).
 
-Dokumen acuan: `docs/feat/13-MULTI-CS.md`, `docs/feat/04-MESSAGING.md`, `docs/plan/22-multi-user-tenant.md`.
+Dokumen acuan: `docs/feat/13-MULTI-CS.md`, `docs/feat/04-MESSAGING.md`, `docs/plan/15-multi-user-tenant.md`.
 
 ## 1. Tujuan
 
@@ -15,15 +15,15 @@ Mengelola banyak customer service dalam satu tenant: assignment percakapan ke CS
 | Area | Fakta |
 |---|---|
 | Percakapan | Sudah tersimpan (`conversations` + `messages`); belum ada `assigned_to`. |
-| Multi-user | Belum ada (plan 22). Saat ini efektif 1 user per tenant (MVP). |
-| Notifikasi | Belum ada (plan 19). |
+| Multi-user | Belum ada (plan 15). Saat ini efektif 1 user per tenant (MVP). |
+| Notifikasi | Belum ada (plan 18). |
 | Internal notes | Belum ada. Pesan terlihat oleh seluruh sesi dashboard tenant. |
 
 ## 3. Ruang Lingkup
 
 | Masuk | Di luar |
 |---|---|
-| Anggota CS = user tenant dengan role `cs`/`admin` (di atas plan 22) | Omnichannel routing (non-WA) |
+| Anggota CS = user tenant dengan role `cs`/`admin` (di atas plan 15) | Omnichannel routing (non-WA) |
 | Assignment manual + auto (round-robin / load-balanced) | AI suggested reply |
 | Transfer percakapan antar-CS (dengan catatan) | SLA enforcement otomatis |
 | Departemen (grup CS + aturan routing sederhana) | Billing per-seat |
@@ -96,7 +96,7 @@ CREATE TABLE user_work_hours (
 - `internal/assignment`: assign/transfer/auto-assign, daftar "My chats" (join assigned_to = actor), permission check per role.
 - `internal/notes`: CRUD notes per conversation (hanya CS/admin).
 - `internal/department`: CRUD departemen + anggota + routing default.
-- Auto-assign dipanggil dari jalur inbound (setelah pesan masuk disimpan): cari departemen default → pilih CS aktif & available (beban terendah) → assign → notifikasi (plan 19, jika ada).
+- Auto-assign dipanggil dari jalur inbound (setelah pesan masuk disimpan): cari departemen default → pilih CS aktif & available (beban terendah) → assign → notifikasi (plan 18, jika ada).
 - Audit: `conversation.assign`, `conversation.transfer`, `note.create`.
 
 ## 7. Frontend

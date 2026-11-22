@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
-**Prasyarat:** Tidak ada. Jika multi-user tenant dikerjakan lebih dulu, lihat [22-multi-user-tenant](./22-multi-user-tenant.md).
+**Prasyarat:** Tidak ada. Jika multi-user tenant dikerjakan lebih dulu, lihat [15-multi-user-tenant](./15-multi-user-tenant.md).
 
 Dokumen acuan: `docs/PRD.md`, `docs/TRD.md` (§2.2), `docs/ERD.md` (§3.1), `docs/feat/01-AUTHENTICATION.md`, `docs/feat/10-AUDIT-LOG.md`, `docs/feat/07-QUEUE.md`.
 
@@ -29,7 +29,7 @@ Memenuhi kebutuhan privasi: pengguna dapat mengekspor data akunnya dan menghapus
 | Hapus akun + tenant dengan konfirmasi berlapis | Anonimisasi audit log |
 | Masa tenggang 7 hari sebelum hard delete | Migrasi data ke akun lain |
 | Audit `account.export_requested`, `account.delete_requested`, `account.deleted` | Billing/refund |
-| UI danger zone di Settings | Penghapusan tenant oleh admin (plan 17) |
+| UI danger zone di Settings | Penghapusan tenant oleh admin (plan 05) |
 | Pembersihan session WhatsApp dan job tertunda | Backfill data historis |
 
 ## 4. Keputusan yang Perlu Dikonfirmasi

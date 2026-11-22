@@ -1,8 +1,8 @@
 # Rencana — Tarif per Pesan, Limit Paket, dan Rate Limit Terdistribusi
 
 **Status:** Belum dikerjakan
-**Revisi:** 2026-11-18 (revisi harga: kuota harian dibatalkan, diganti perhitungan Rp.500/pesan di plan 23)
-**Prasyarat:** Tidak ada. Menjadi prasyarat [17-admin-console](./17-admin-console.md) dan [23-dashboard-cost-card](./23-dashboard-cost-card.md).
+**Revisi:** 2026-11-18 (revisi harga: kuota harian dibatalkan, diganti perhitungan Rp.500/pesan di plan 04)
+**Prasyarat:** Tidak ada. Menjadi prasyarat [05-admin-console](./05-admin-console.md) dan [04-dashboard-cost-card](./04-dashboard-cost-card.md).
 
 Dokumen acuan: `docs/PRD.md`, `docs/TRD.md` (§3.15), `docs/feat/08-RATE-LIMIT.md`, `docs/feat/05-API-KEY.md`, `docs/feat/03-DEVICE.md`, `docs/feat/06-WEBHOOK.md`.
 
@@ -14,7 +14,7 @@ Menegakkan batas pemakaian yang saat ini baru ditampilkan atau masih hardcode:
 - Rate limit per IP untuk endpoint publik dan per API key yang konsisten antar-instance.
 - Konfigurasi harga per pesan dan limit dapat diubah lewat konfigurasi tanpa deploy ulang.
 
-**Catatan revisi:** kuota harian outbound (500/hari) dibatalkan. Tidak ada `DAILY_LIMIT_EXCEEDED`. Pemakaian dihitung sebagai biaya per pesan; lihat [23-dashboard-cost-card](./23-dashboard-cost-card.md).
+**Catatan revisi:** kuota harian outbound (500/hari) dibatalkan. Tidak ada `DAILY_LIMIT_EXCEEDED`. Pemakaian dihitung sebagai biaya per pesan; lihat [04-dashboard-cost-card](./04-dashboard-cost-card.md).
 
 ## 2. Kondisi Saat Ini
 
@@ -32,8 +32,8 @@ Menegakkan batas pemakaian yang saat ini baru ditampilkan atau masih hardcode:
 
 | Masuk | Di luar |
 |---|---|
-| Tabel `system_settings` + override per tenant | Halaman admin untuk mengubah limit/harga (dikerjakan di plan 17) |
-| Konfigurasi `price_per_message_idr` (default 500) | Perhitungan dan tampilan biaya (dikerjakan di plan 23) |
+| Tabel `system_settings` + override per tenant | Halaman admin untuk mengubah limit/harga (dikerjakan di plan 05) |
+| Konfigurasi `price_per_message_idr` (default 500) | Perhitungan dan tampilan biaya (dikerjakan di plan 04) |
 | Limit device, API key aktif, webhook per tenant | Kuota harian / paket berbayar |
 | Rate limit per IP dan per API key dengan storage bersama | Redis atau komponen baru di luar PostgreSQL |
 | Header `X-RateLimit-*` + `Retry-After` untuk semua limit | Rate limit per user untuk endpoint non-auth |
@@ -49,7 +49,7 @@ Menegakkan batas pemakaian yang saat ini baru ditampilkan atau masih hardcode:
 | 4 | Zona waktu | Mengikuti `tenants.timezone`; window rate limit dan tanggal di `usage_counters` mengikuti zona waktu tenant. |
 | 5 | Cache konfigurasi | Cache 30 detik per proses; invalidasi setelah update admin. |
 | 6 | Scope rate limit | API key per key; endpoint publik per IP; endpoint baca per key. |
-| 7 | Konstanta 500/hari dihapus | `dashboard.OutboundDailyLimit` dihapus; tampilan Ringkasan diganti biaya (plan 23). |
+| 7 | Konstanta 500/hari dihapus | `dashboard.OutboundDailyLimit` dihapus; tampilan Ringkasan diganti biaya (plan 04). |
 
 ## 5. Migrasi Database
 
@@ -112,7 +112,7 @@ ON CONFLICT (key) DO NOTHING;
 ### 6.2 Hapus kuota harian
 
 - Hapus `OutboundDailyLimit` dan seluruh respons “sisa kuota harian”.
-- `BumpUsage` tetap dipakai sebagai metering untuk perhitungan biaya (plan 23).
+- `BumpUsage` tetap dipakai sebagai metering untuk perhitungan biaya (plan 04).
 - Tidak ada `429 DAILY_LIMIT_EXCEEDED` di kode maupun kontrak API.
 
 ### 6.3 Limit paket
@@ -135,20 +135,20 @@ Error: `422 LIMIT_REACHED` dengan pesan yang menyebut batas dan cara menghapus d
 
 ### 6.5 Endpoint konfigurasi
 
-Untuk sementara cukup internal (dipakai plan 17):
+Untuk sementara cukup internal (dipakai plan 05):
 
 - `GET /api/v1/admin/settings` — limit global + harga pesan.
 - `PATCH /api/v1/admin/settings` — ubah limit global/harga.
 - `PATCH /api/v1/admin/tenants/:id/settings` — override tenant.
 
-Jika plan 17 belum dikerjakan, endpoint dapat ditunda; enforce memakai nilai default.
+Jika plan 05 belum dikerjakan, endpoint dapat ditunda; enforce memakai nilai default.
 
 ## 7. Frontend
 
-- `Overview` tidak lagi menampilkan “sisa kuota harian”; tampilkan perhitungan biaya (plan 23).
+- `Overview` tidak lagi menampilkan “sisa kuota harian”; tampilkan perhitungan biaya (plan 04).
 - Toast error `429` menampilkan waktu tunggu bila tersedia.
 - Form device/API key/webhook menampilkan pesan limit dari backend; tombol tetap aktif agar pengguna mendapat pesan resmi.
-- Tidak ada halaman pengaturan limit/harga baru di plan ini (menunggu plan 17).
+- Tidak ada halaman pengaturan limit/harga baru di plan ini (menunggu plan 05).
 
 ## 8. Verifikasi
 
@@ -175,4 +175,4 @@ Jika plan 17 belum dikerjakan, endpoint dapat ditunda; enforce memakai nilai def
 
 - Tabel rate limit menjadi hotspot pada trafik tinggi; pantau index dan ukuran tabel.
 - Perubahan limiter auth berisiko mengunci pengguna; sediakan bypass terkontrol untuk development.
-- Penghapusan tampilan sisa kuota harus diikuti perubahan plan 23 agar kartu Ringkasan tidak kosong.
+- Penghapusan tampilan sisa kuota harus diikuti perubahan plan 04 agar kartu Ringkasan tidak kosong.

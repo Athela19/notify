@@ -42,7 +42,7 @@ Memungkinkan tenant menjadwalkan siaran pada waktu tertentu, melihat status terj
 | 5 | Edit | Hanya boleh mengubah `scheduled_at` dan konten selama status `scheduled`. |
 | 6 | Cancel | `cancelled` tanpa mengirim apa pun. |
 | 7 | Concurrency | Klaim siaran dengan `SELECT … FOR UPDATE SKIP LOCKED` agar tidak dobel. |
-| 8 | Batas | Tetap 500 penerima/siaran. Tidak ada kuota harian; setiap pesan dihitung Rp.500/pesan (plan 23). |
+| 8 | Batas | Tetap 500 penerima/siaran. Tidak ada kuota harian; setiap pesan dihitung Rp.500/pesan (plan 04). |
 
 ## 5. Migrasi Database
 
@@ -123,7 +123,7 @@ LIMIT 10;
   - Dua worker tidak memproses siaran yang sama.
   - Cancel sebelum jatuh tempo tidak mengirim apa pun.
   - Siaran terlewat > 24 jam ditandai gagal.
-  - Perhitungan Rp.500/pesan dihormati saat eksekusi (plan 23).
+  - Perhitungan Rp.500/pesan dihormati saat eksekusi (plan 04).
 - Manual: buat jadwal, ubah jadwal, cancel, lihat badge dan toast.
 - `go vet ./...`, `go test ./...`, `npm run build`.
 

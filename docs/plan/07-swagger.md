@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan  
 **Revisi:** 2026-11-17; 2026-11-18 (review: multipart, urutan eksekusi, embed satu sumber, route-coverage sebagai test, header rate limit, `Notify API`)  
-**Prasyarat:** Kontrak response/error sudah mengikuti [TRD §2.4–§2.6](../TRD.md). Audit menyeluruh ada di [15-audit-code](./15-audit-code.md), tetapi tidak perlu menunggu seluruh audit selesai. **Kerjakan setelah [16-usage-limits](./16-usage-limits.md) dan [23-dashboard-cost-card](./23-dashboard-cost-card.md)** agar kontrak `GET /usage` yang didokumentasikan tidak langsung stale.
+**Prasyarat:** Kontrak response/error sudah mengikuti [TRD §2.4–§2.6](../TRD.md). Audit menyeluruh ada di [06-audit-code](./06-audit-code.md), tetapi tidak perlu menunggu seluruh audit selesai. **Kerjakan setelah [03-usage-limits](./03-usage-limits.md) dan [04-dashboard-cost-card](./04-dashboard-cost-card.md)** agar kontrak `GET /usage` yang didokumentasikan tidak langsung stale.
 
 ## 1. Tujuan
 
@@ -185,7 +185,7 @@ Catatan:
 - Semua request non-GET tanpa Bearer API key juga mewajibkan `Origin` yang diizinkan melalui guard `origin`, termasuk endpoint auth yang bersifat publik. Tuliskan ini di deskripsi operasi; `security: []` hanya berarti tidak memerlukan sesi/API key.
 - `GET /api/v1/devices` dengan API key **tidak** memerlukan scope khusus (berbeda dari messages, yang mewajibkan `messages:read`). Dokumentasikan sebagai pengecualian agar integrator tidak berasumsi ada scope `devices:read`.
 - `POST /api/v1/messages`, `POST /api/v1/conversations/{id}/messages`, dan `POST /api/v1/broadcasts` menerima `application/json` **atau** `multipart/form-data`. Dokumentasikan sebagai `requestBody` dengan dua `content` (JSON dan multipart), field file, dan batas ukuran media (16 MiB, lihat `backend/internal/media`; batas proxy 20 MiB).
-- `GET /api/v1/usage` berubah setelah plan 23 (`outbound_limit`/`outbound_remaining` dihapus; `price_per_message_idr` dan `cost_current_month_idr` ditambahkan). Verifikasi kontraknya setelah 16+23 mendarat.
+- `GET /api/v1/usage` berubah setelah plan 04 (`outbound_limit`/`outbound_remaining` dihapus; `price_per_message_idr` dan `cost_current_month_idr` ditambahkan). Verifikasi kontraknya setelah 03+04 mendarat.
 
 ## 4. Keamanan OpenAPI
 
@@ -422,7 +422,7 @@ Repo saat ini **belum memiliki** `.github/workflows`. Karena itu:
 
 ## 9. Urutan Pengerjaan
 
-**Mulai setelah [16-usage-limits](./16-usage-limits.md) dan [23-dashboard-cost-card](./23-dashboard-cost-card.md) mendarat**, agar kontrak `GET /usage` final saat didokumentasikan. Kerjakan dalam dua tahap (boleh dua PR agar review masuk akal):
+**Mulai setelah [03-usage-limits](./03-usage-limits.md) dan [04-dashboard-cost-card](./04-dashboard-cost-card.md) mendarat**, agar kontrak `GET /usage` final saat didokumentasikan. Kerjakan dalam dua tahap (boleh dua PR agar review masuk akal):
 
 **Tahap A — Spec + kontrak (tanpa UI):**
 1. Bekukan baseline route dan response dari kode aktual.
@@ -469,4 +469,4 @@ Repo saat ini **belum memiliki** `.github/workflows`. Karena itu:
 - API changelog dan deprecation policy.
 - Generate client hanya setelah spec stabil.
 - Integrasi OpenAPI lint ke CI jika pipeline sudah ada.
-- Saat plan 17 (admin) diimplementasikan, tambahkan path admin ke spec pada perubahan yang sama (bukan rilis terpisah).
+- Saat plan 05 (admin) diimplementasikan, tambahkan path admin ke spec pada perubahan yang sama (bukan rilis terpisah).

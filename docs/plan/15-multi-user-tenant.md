@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
-**Prasyarat:** [17-admin-console](./17-admin-console.md) untuk penetapan role, bila diperlukan. Dapat dikerjakan paralel.
+**Prasyarat:** [05-admin-console](./05-admin-console.md) untuk penetapan role, bila diperlukan. Dapat dikerjakan paralel.
 
 Dokumen acuan: `docs/PRD.md` (§5.1a), `docs/TRD.md` (§2.2), `docs/ERD.md` (§3.1, §3.3), `docs/feat/01-AUTHENTICATION.md`, `docs/feat/09-ADMIN.md`.
 
@@ -28,7 +28,7 @@ Memungkinkan satu tenant dipakai beberapa user dengan role berbeda, tanpa mengub
 | Undangan via email + token | SSO/OAuth |
 | Daftar anggota, ubah role, keluarkan anggota | Permission granular per resource |
 | Guard role tenant | Billing per seat |
-| Audit aksi anggota | Notifikasi undangan (dapat memakai plan 19) |
+| Audit aksi anggota | Notifikasi undangan (dapat memakai plan 18) |
 | Migrasi data user existing menjadi `owner` | Penggabungan tenant |
 
 ## 4. Keputusan yang Perlu Dikonfirmasi
@@ -39,7 +39,7 @@ Memungkinkan satu tenant dipakai beberapa user dengan role berbeda, tanpa mengub
 | 2 | Role | `owner` (semua + hapus tenant), `admin` (kelola device/pesan/webhook/anggota), `member` (kirim pesan, lihat data). |
 | 3 | Satu user banyak tenant | Tidak untuk fase ini; `users.tenant_id` tetap sebagai tenant aktif. |
 | 4 | Undangan | Token acak 32 byte, berlaku 7 hari, sekali pakai. Email berisi tautan `/accept-invite?token=...`. |
-| 5 | Batas anggota | Usulan 5 per tenant; dapat diubah di plan 16. |
+| 5 | Batas anggota | Usulan 5 per tenant; dapat diubah di plan 03. |
 | 6 | Owner terakhir | Tidak boleh keluar/dihapus; harus transfer ownership. |
 | 7 | Registrasi | Tetap membuat tenant baru; untuk join tenant gunakan undangan. |
 | 8 | API key | Milik tenant, bukan user; audit mencatat key ID. |
@@ -99,7 +99,7 @@ Backfill: setiap `users.tenant_id` existing menjadi baris `tenant_members` denga
   - Kirim pesan/siaran → `member`.
   - Kelola anggota → `admin`.
   - Hapus tenant/transfer ownership → `owner`.
-- `super_admin` tetap dapat mengakses semua (plan 17).
+- `super_admin` tetap dapat mengakses semua (plan 05).
 
 ### 6.3 Endpoint
 

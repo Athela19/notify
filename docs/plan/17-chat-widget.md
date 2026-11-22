@@ -2,9 +2,9 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
-**Prasyarat:** Fase 1 (widget dasar) tidak butuh apa pun. Multi-agent routing menunggu [26-multi-cs](./26-multi-cs.md); embed code butuh keputusan domain/CDN.
+**Prasyarat:** Fase 1 (widget dasar) tidak butuh apa pun. Multi-agent routing menunggu [16-multi-cs](./16-multi-cs.md); embed code butuh keputusan domain/CDN.
 
-Dokumen acuan: `docs/feat/17-WIDGET.md`, `docs/feat/05-API-KEY.md`, `docs/plan/16-usage-limits.md`.
+Dokumen acuan: `docs/feat/17-WIDGET.md`, `docs/feat/05-API-KEY.md`, `docs/plan/03-usage-limits.md`.
 
 ## 1. Tujuan
 
@@ -22,7 +22,7 @@ Widget live-chat WhatsApp yang disematkan ke website tenant: builder + preview, 
 
 | Masuk (fase 1) | Di luar (fase lanjutan) |
 |---|---|
-| Widget config per tenant: warna, posisi, teks sambutan, judul, avatar | Multi-agent routing / departemen (plan 26) |
+| Widget config per tenant: warna, posisi, teks sambutan, judul, avatar | Multi-agent routing / departemen (plan 16) |
 | Embed code: `<script src="https://app.example.com/widget.js" data-tenant="...">` | Integrasi SDK mobile |
 | Endpoint publik `GET /api/v1/widget/{tenant_key}/config` (CORS allowlist per domain) | Live human chat dari website (perlu inbox widget frontend + WebSocket tamu) |
 | Click-to-chat: buka `wa.me/<nomor>?text=<pesan awal>` | Bot di dalam widget |

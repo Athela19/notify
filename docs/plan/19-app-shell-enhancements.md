@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
-**Prasyarat:** Tidak ada. Tautan dokumentasi API menunggu [14-swagger](./14-swagger.md).
+**Prasyarat:** Tidak ada. Tautan dokumentasi API menunggu [07-swagger](./07-swagger.md).
 
 Dokumen acuan: `docs/DESIGN.md`, `docs/feat/11-APP-SHELL.md`, `docs/feat/02-DASHBOARD.md`.
 
@@ -17,8 +17,8 @@ Melengkapi shell aplikasi yang masih kurang: pencarian global, sidebar desktop y
 | Global search | Tidak ada di header; sengaja dihapus dari UI. |
 | Sidebar | Desktop fixed 240px; mobile drawer dari kanan. Belum ada mode icon-only. |
 | Tema | Hanya light mode; token warna ada di Tailwind config + CSS variables. |
-| Dokumentasi API | Belum ada halaman/nav; menunggu plan 14. |
-| Notifikasi | Placeholder; dikerjakan di plan 19. |
+| Dokumentasi API | Belum ada halaman/nav; menunggu plan 07. |
+| Notifikasi | Placeholder; dikerjakan di plan 18. |
 
 ## 3. Ruang Lingkup
 
@@ -28,7 +28,7 @@ Melengkapi shell aplikasi yang masih kurang: pencarian global, sidebar desktop y
 | Command palette / hasil pencarian dengan navigasi | Pencarian lintas tenant |
 | Sidebar desktop collapsed + tooltip + persistensi | Mengubah struktur navigasi utama |
 | Light/dark mode + preferensi tersimpan | Tema kustom per tenant |
-| Tautan “Dokumentasi API” setelah plan 14 selesai | Membangun OpenAPI itu sendiri |
+| Tautan “Dokumentasi API” setelah plan 07 selesai | Membangun OpenAPI itu sendiri |
 | Aksesibilitas keyboard untuk search dan sidebar | Animasi kompleks |
 
 ## 4. Keputusan yang Perlu Dikonfirmasi
@@ -41,7 +41,7 @@ Melengkapi shell aplikasi yang masih kurang: pencarian global, sidebar desktop y
 | 4 | Debounce | 250 ms, minimal 2 karakter. |
 | 5 | Sidebar collapsed | Tombol toggle di bawah logo; lebar 72px; tooltip label; simpan di `localStorage`. |
 | 6 | Tema | `class="dark"` di `<html>`; ikuti `prefers-color-scheme` saat pertama, simpan pilihan user. |
-| 7 | Dokumentasi API | Tampil di grup Pengembang, hanya jika plan 14 sudah menghasilkan halaman `/docs` atau Swagger UI. |
+| 7 | Dokumentasi API | Tampil di grup Pengembang, hanya jika plan 07 sudah menghasilkan halaman `/docs` atau Swagger UI. |
 
 ## 5. Backend
 
@@ -65,7 +65,7 @@ Tidak ada migrasi database.
 }
 ```
 
-- Rate limit ringan (mis. 60/menit per user) memakai plan 16 bila tersedia.
+- Rate limit ringan (mis. 60/menit per user) memakai plan 03 bila tersedia.
 - Audit tidak diperlukan untuk pencarian.
 
 ## 6. Frontend
@@ -94,7 +94,7 @@ Tidak ada migrasi database.
 
 ### 6.4 Navigasi dokumentasi API
 
-- Setelah plan 14 selesai, tambah item sidebar “Dokumentasi API” dengan ikon yang sesuai.
+- Setelah plan 07 selesai, tambah item sidebar “Dokumentasi API” dengan ikon yang sesuai.
 - Jika belum selesai, jangan tampilkan item kosong.
 
 ## 7. Verifikasi

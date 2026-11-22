@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
-**Prasyarat:** Tidak ada (tabel `contacts` sudah ada dari jalur inbound). Menjadi prasyarat [27-campaign-drip](./27-campaign-drip.md).
+**Prasyarat:** Tidak ada (tabel `contacts` sudah ada dari jalur inbound). Menjadi prasyarat [13-campaign-drip](./13-campaign-drip.md).
 
 Dokumen acuan: `docs/feat/12-CONTACTS.md`, `docs/feat/04-MESSAGING.md`, `docs/PRD.md`, `docs/TRD.md`.
 
@@ -38,7 +38,7 @@ Mengubah tabel `contacts` (yang saat ini hanya diisi otomatis dari pesan masuk) 
 |---|---|---|
 | 1 | Identitas kontak | Gabungan: `phone_number` (E.164) wajib; `jid`/`lid` opsional (dari inbound). |
 | 2 | Impor | CSV (RFC 4180) + XLSX via library ringan; max 20.000 baris per impor; baris gagal dilaporkan (nomor tidak valid / duplikat / kelebihan limit). |
-| 3 | Limit paket | Batas kontak per tenant? Pakai limit plan 16 (`contact_limit` baru, usulan 10.000) atau tidak? **Keputusan produk.** |
+| 3 | Limit paket | Batas kontak per tenant? Pakai limit plan 03 (`contact_limit` baru, usulan 10.000) atau tidak? **Keputusan produk.** |
 | 4 | Custom fields | Maks. 20 field per tenant; tipe: text/number/select(options)/checkbox. |
 | 5 | Tag vs Group | Group = keanggotaan terstruktur (CRUD, warna); Tag = label sederhana (flat). Keduanya didukung. |
 | 6 | Hapus kontak | Soft-delete (`deleted_at`) agar riwayat pesan tetap valid; purge mengikuti retensi. |
@@ -117,7 +117,7 @@ CREATE TABLE contact_custom_values (
 - Import dialog: upload, progress, laporan baris gagal (unduh CSV).
 - Group/tag manager: CRUD inline di panel kanan atau halaman `/contacts/groups`.
 - Custom fields: pengaturan di `/settings` (tab Kontak) atau section terpisah.
-- Pilihan kontak untuk composer siaran: integrasi di plan 27.
+- Pilihan kontak untuk composer siaran: integrasi di plan 13.
 
 ## 8. Verifikasi
 

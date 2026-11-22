@@ -28,8 +28,8 @@ Angka & asumsi:
 
 | Masuk | Di luar |
 |---|---|
-| Validasi eligibility penerima siaran (pernah ada percakapan tenant+device) | Opt-out keyword STOP (plan 34) |
-| `POST /api/v1/messages` gated bila sumber bukan compose manual | Segmentasi kontak, groups/tags (plan 25) |
+| Validasi eligibility penerima siaran (pernah ada percakapan tenant+device) | Opt-out keyword STOP (plan 11) |
+| `POST /api/v1/messages` gated bila sumber bukan compose manual | Segmentasi kontak, groups/tags (plan 12) |
 | Flag `source: "manual_compose"` pada payload kirim (hanya dipakai frontend compose) | Migrasi WhatsApp Business API |
 | Ringkasan `eligible`/`skipped` saat siaran dibuat + UI menampilkannya | Pengiriman massal nomor asing dalam bentuk apa pun |
 | Audit penolakan | Perubahan skema tarif/billing |

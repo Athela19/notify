@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan  
 **Revisi:** 2026-11-17  
-**Prasyarat:** Tidak ada. Audit boleh berjalan sebelum [14-swagger](./14-swagger.md); hasil audit menjadi masukan untuk dokumentasi OpenAPI.
+**Prasyarat:** Tidak ada. Audit boleh berjalan sebelum [07-swagger](./07-swagger.md); hasil audit menjadi masukan untuk dokumentasi OpenAPI.
 
 ## 1. Tujuan
 
@@ -17,12 +17,12 @@ Fokus:
 - Kesiapan dokumentasi API dan verifikasi kontrak.
 - Test dan build yang tersedia benar-benar dijalankan, bukan diasumsikan.
 
-## 2. Hubungan dengan Plan 14
+## 2. Hubungan dengan Plan 07
 
-- Plan 15 tidak mendefinisikan ulang format API. Format yang berlaku ada di [TRD §2.4–§2.6](../TRD.md) dan `backend/internal/platform/httpapi/response.go`.
-- Plan 14 membuat OpenAPI. Plan 15 memeriksa apakah OpenAPI dan implementasi benar-benar cocok.
-- Temuan response/error/logging yang bersifat kode diperbaiki di plan 15; dokumentasinya diperbarui di plan 14.
-- Jangan membuat dua standar response yang berbeda antara plan 14 dan plan 15.
+- Plan 06 tidak mendefinisikan ulang format API. Format yang berlaku ada di [TRD §2.4–§2.6](../TRD.md) dan `backend/internal/platform/httpapi/response.go`.
+- Plan 07 membuat OpenAPI. Plan 06 memeriksa apakah OpenAPI dan implementasi benar-benar cocok.
+- Temuan response/error/logging yang bersifat kode diperbaiki di plan 06; dokumentasinya diperbarui di plan 07.
+- Jangan membuat dua standar response yang berbeda antara plan 07 dan plan 06.
 
 ## 3. Standar yang Mengikat
 
@@ -121,7 +121,7 @@ Acuan lengkap: [DESIGN §6.0](../DESIGN.md).
 
 ### 3.5 Dokumentasi API
 
-- Plan 14 menjadi acuan OpenAPI.
+- Plan 07 menjadi acuan OpenAPI.
 - `/internal/metrics` tidak boleh masuk daftar endpoint publik.
 - Route admin yang belum diimplementasikan tidak boleh didokumentasikan.
 - WebSocket, media, 204, dan redirect OAuth diperlakukan sebagai pengecualian yang eksplisit.
@@ -362,7 +362,7 @@ cd frontend
 npm run build
 ```
 
-OpenAPI, setelah plan 14 diimplementasikan:
+OpenAPI, setelah plan 07 diimplementasikan:
 
 ```bash
 npx --yes @redocly/cli lint backend/docs/openapi/openapi.yaml

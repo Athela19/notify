@@ -28,8 +28,8 @@ Menaikkan kapasitas kirim secara **bertahap dan terlihat seperti manusia**, buka
 |---|---|
 | Pacing per device dengan jitter (konfigurasi `SEND_PACE_*`) | Segmentasi/template variasi konten di UI |
 | Spread siaran: stagger `run_at` per penerima | Migrasi ke WhatsApp Business API |
-| Circuit breaker: jeda otomatis device saat gagal beruntun | Gerbang penerima (plan 33) |
-| Cache `IsOnWhatsApp` (kolom kontak) + TTL | Opt-out STOP (plan 34) |
+| Circuit breaker: jeda otomatis device saat gagal beruntun | Gerbang penerima (plan 10) |
+| Cache `IsOnWhatsApp` (kolom kontak) + TTL | Opt-out STOP (plan 11) |
 | Cache upload media in-memory di engine | Perubahan alur billing/kuota |
 | Backoff + jitter untuk retry job; `run_at` spread | Pengangkatan permanen `maxRecipients` |
 | Multi-worker (compose `replicas`) untuk throughput | |
@@ -39,7 +39,7 @@ Menaikkan kapasitas kirim secara **bertahap dan terlihat seperti manusia**, buka
 
 | # | Keputusan | Usulan |
 |---|---|---|
-| 1 | Besaran pacing | Default `SEND_PACE_MIN_MS=4000`, `SEND_PACE_JITTER_MS=4000` (4–8 detik per pesan per device), bisa di override env per tenant saat plan 16. |
+| 1 | Besaran pacing | Default `SEND_PACE_MIN_MS=4000`, `SEND_PACE_JITTER_MS=4000` (4–8 detik per pesan per device), bisa di override env per tenant saat plan 03. |
 | 2 | Sebaran siaran | Saat expand, `run_at` per penerima = `now + i × pace + jitter`; estimasi selesai ditampilkan di detail siaran. |
 | 3 | Circuit breaker | ≥5 kegagalan device-side berturut-turut (`PROVIDER_ERROR`/`DEVICE_UNAVAILABLE`, bukan `RECIPIENT_NOT_ON_WHATSAPP`) → `devices.send_paused_until = now + 15 menit`; reset otomatis setelah cooldown & 1 kirim sukses. |
 | 4 | Threshold | Bisa dioverride `SEND_PAUSE_FAILS`, `SEND_PAUSE_MINUTES`. |

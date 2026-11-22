@@ -37,7 +37,7 @@ Otomasi respons: autoreply berbasis keyword, aturan pemicu, jadwal aktif autorep
 | 1 | Model | `autoreply_rules(id, tenant_id, device_id nullable, name, match_type, keyword, response, schedule jsonb, is_active, position)`. |
 | 2 | Evaluasi | Pada inbound: ambil rules aktif → match keyword → cek jadwal (timezone tenant) → kirim balasan via jalur outbound (metering Rp.500 tetap berlaku!). |
 | 3 | Anti-loop | Maks. 1 autoreply per kontak per 60 detik; autoreply tidak memicu autoreply (flag `source=autoreply`). |
-| 4 | Offline hours | Pakai `user_work_hours` tenant (baru; berbeda dari per-CS di plan 26) atau reuse `tenants.timezone` + jam operasional di settings. |
+| 4 | Offline hours | Pakai `user_work_hours` tenant (baru; berbeda dari per-CS di plan 16) atau reuse `tenants.timezone` + jam operasional di settings. |
 | 5 | AI chatbot | Fase 3: butuh keputusan (model, biaya/token, anti-halusinasi, human handoff). Tidak dikerjakan tanpa keputusan. |
 
 ## 5. Migrasi Database (usulan)

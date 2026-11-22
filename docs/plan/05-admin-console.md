@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
-**Prasyarat:** [16-usage-limits](./16-usage-limits.md) untuk override limit/harga. Endpoint monitoring dapat dikerjakan paralel.
+**Prasyarat:** [03-usage-limits](./03-usage-limits.md) untuk override limit/harga. Endpoint monitoring dapat dikerjakan paralel.
 
 Dokumen acuan: `docs/PRD.md`, `docs/TRD.md` (§2.2), `docs/feat/09-ADMIN.md`, `docs/feat/10-AUDIT-LOG.md`, `docs/feat/03-DEVICE.md`.
 
@@ -31,7 +31,7 @@ Memberi Super Admin kendali operasional atas tenant, device, antrean, webhook, d
 | Daftar/cari/detail tenant, suspend/aktifkan | Billing dan invoice |
 | Daftar device semua tenant + status | Edit data tenant selain status/limit |
 | Statistik antrean, job gagal, kegagalan webhook | Manajemen user per tenant |
-| Override limit per tenant (memakai plan 16) | Impersonation user |
+| Override limit per tenant (memakai plan 03) | Impersonation user |
 | Halaman `/admin` + menu hanya untuk super admin | Aplikasi admin terpisah |
 
 ## 4. Keputusan yang Perlu Dikonfirmasi
@@ -42,9 +42,9 @@ Memberi Super Admin kendali operasional atas tenant, device, antrean, webhook, d
 | 2 | Guard | Middleware `RequireSuperAdmin` setelah `Guard.Session`; user biasa → `403 FORBIDDEN`. |
 | 3 | Suspend tenant | `PATCH /admin/tenants/:id` dengan `{status, reason}`; `reason` wajib 10–500 karakter. |
 | 4 | Efek suspend | Worker menunda job, engine melepas device, webhook berhenti dikirim, API key/sesi ditolak `403 ACCOUNT_SUSPENDED`. Perilaku existing dipertahankan. |
-| 5 | Notifikasi tenant | Plan ini hanya mencatat audit + status; notifikasi in-app menyusul di plan 19. |
+| 5 | Notifikasi tenant | Plan ini hanya mencatat audit + status; notifikasi in-app menyusul di plan 18. |
 | 6 | Akses data sensitif | Admin tidak dapat membaca isi pesan. Jika investigasi diperlukan, buat plan terpisah dengan persetujuan dan audit khusus. |
-| 7 | Limit default vs override | Override disimpan di `tenant_settings` (plan 16); halaman admin menulis ke sana. |
+| 7 | Limit default vs override | Override disimpan di `tenant_settings` (plan 03); halaman admin menulis ke sana. |
 | 8 | Retensi audit admin | Mengikuti kebijakan retensi yang sudah berjalan. |
 
 ## 5. Migrasi Database
@@ -80,7 +80,7 @@ Perubahan skema tetap butuh izin saat eksekusi.
 | GET | `/api/v1/admin/queue` | Panjang antrean, umur job tertua, job gagal, retry |
 | GET | `/api/v1/admin/webhooks` | Endpoint/delivery gagal terbaru |
 | GET | `/api/v1/admin/audit-logs` | Audit lintas tenant; filter yang sama dengan audit user |
-| GET/PATCH | `/api/v1/admin/settings` | Limit global + harga per pesan (dari plan 16) |
+| GET/PATCH | `/api/v1/admin/settings` | Limit global + harga per pesan (dari plan 03) |
 | PATCH | `/api/v1/admin/tenants/:id/settings` | Override limit tenant |
 
 Semua endpoint mutation mengirim `X-CSRF-Token` dan menulis audit dengan `reason`.

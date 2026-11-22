@@ -2,9 +2,9 @@
 
 **Status:** Belum dikerjakan
 **Revisi:** 2026-11-18
-**Prasyarat:** [25-contact-management](./25-contact-management.md) (kontak + segmentasi), [18-broadcast-scheduler](./18-broadcast-scheduler.md) (mesin waktu). Metering Rp.500/pesan mengikuti plan 23.
+**Prasyarat:** [12-contact-management](./12-contact-management.md) (kontak + segmentasi), [08-broadcast-scheduler](./08-broadcast-scheduler.md) (mesin waktu). Metering Rp.500/pesan mengikuti plan 04.
 
-Dokumen acuan: `docs/feat/14-CAMPAIGN.md`, `docs/feat/04-MESSAGING.md`, `docs/plan/18-broadcast-scheduler.md`, `docs/plan/25-contact-management.md`.
+Dokumen acuan: `docs/feat/14-CAMPAIGN.md`, `docs/feat/04-MESSAGING.md`, `docs/plan/08-broadcast-scheduler.md`, `docs/plan/12-contact-management.md`.
 
 ## 1. Tujuan
 
@@ -14,8 +14,8 @@ Kampanye pemasaran berseri: campaign builder, audience segmentation (di atas mod
 
 | Area | Fakta |
 |---|---|
-| Siaran | MVP berjalan (multi-nomor/CSV/progress/cancel/resend). Scheduler (plan 18) belum. |
-| Kontak & segmentasi | Tabel `contacts` ada (inbound); modul kontak belum (plan 25). |
+| Siaran | MVP berjalan (multi-nomor/CSV/progress/cancel/resend). Scheduler (plan 08) belum. |
+| Kontak & segmentasi | Tabel `contacts` ada (inbound); modul kontak belum (plan 12). |
 | Analytics | `usage_counters` + status events (sent/delivered/read/failed) ada; belum ada per-campaign. |
 | Personalisasi | Belum ada variabel `{{nama}}` dkk. |
 
@@ -25,10 +25,10 @@ Kampanye pemasaran berseri: campaign builder, audience segmentation (di atas mod
 |---|---|
 | Campaign CRUD (draft/active/paused/completed) | Campaign builder visual drag-and-drop (canvas) |
 | Langkah drip: urutan pesan + delay (jam/hari) | A/B testing otomatis |
-| Trigger: manual enroll (pilih segment/grup) | Event-based enroll (balas kata kunci → masuk campaign) — fase 2, butuh plan 28 |
+| Trigger: manual enroll (pilih segment/grup) | Event-based enroll (balas kata kunci → masuk campaign) — fase 2, butuh plan 14 |
 | Personalisasi variabel `{{nama}}`, `{{custom.field}}` | Rich media per langkah? — media reuse dari messaging (image/doc/video/audio) |
-| Scheduling per langkah + pacing batch | Tuan rumah (hosted) landing pages / form lead capture — butuh widget (plan 30) |
-| Analytics: enroll, delivered, read, failed, completed per langkah | Click tracking (link rotator) — lihat plan 31/19-PRODUCT-ORDER; di luar fase awal |
+| Scheduling per langkah + pacing batch | Tuan rumah (hosted) landing pages / form lead capture — butuh widget (plan 17) |
+| Analytics: enroll, delivered, read, failed, completed per langkah | Click tracking (link rotator) — lihat plan 21 / `docs/feat/19-PRODUCT-ORDER.md`; di luar fase awal |
 | Duplicate detection saat enroll ulang | |
 
 ## 4. Keputusan yang Perlu Dikonfirmasi
@@ -38,7 +38,7 @@ Kampanye pemasaran berseri: campaign builder, audience segmentation (di atas mod
 | 1 | Model data | `campaigns(id, tenant_id, name, status, segment jsonb, created_at)` + `campaign_steps(id, campaign_id, position, delay_minutes, content, media)` + `campaign_enrollments(campaign_id, contact_id, current_step, next_run_at, status)`. |
 | 2 | Mesin eksekusi | Worker cron memproses `next_run_at <= now` per tenant (anti-flood via pacing siaran yang ada). |
 | 3 | Personalisasi | Resolusi server-side saat enqueue; variabel hilang → fallback kosong, bukan error. |
-| 4 | Biaya | Setiap pesan per langkah metering Rp.500 (plan 23); enrollment yang tidak punya nomor valid → `skipped`. |
+| 4 | Biaya | Setiap pesan per langkah metering Rp.500 (plan 04); enrollment yang tidak punya nomor valid → `skipped`. |
 | 5 | Enroll ulang | Default tidak; opsi "allow re-enroll after N days" per campaign. |
 | 6 | Analytics | Hitung dari `messages` + `message_status_events` join enrollment; tidak menambah counter baru. |
 
@@ -112,5 +112,5 @@ CREATE INDEX campaign_enrollments_next_idx ON campaign_enrollments (next_run_at)
 ## 10. Risiko
 
 - Spam perception — tetap perlu opt-out manual (kata kunci STOP) di masa depan; catat sebagai keputusan lanjutan.
-- Dependensi pada plan 18 — jika 18 ditunda, campaign runner hanya bekerja untuk delay menit/jam (bukan tanggal terjadwal jauh).
+- Dependensi pada plan 08 — jika 08 ditunda, campaign runner hanya bekerja untuk delay menit/jam (bukan tanggal terjadwal jauh).
 - Volume besar — wajib pacing; jangan enqueue 10.000 pesan sekaligus.

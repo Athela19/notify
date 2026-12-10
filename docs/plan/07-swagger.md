@@ -1,8 +1,10 @@
 # Rencana — Dokumentasi API dengan OpenAPI 3.1 dan Swagger UI
 
-**Status:** Belum dikerjakan  
+> **Catatan status — SUDAH DIIMPLEMENTASIKAN (file ini TIDAK dihapus):** Swagger/OpenAPI dari rencana ini sudah dikerjakan sebelum plan 03/04 selesai, diverifikasi ke kode saat sinkronisasi docs/plan: spec OpenAPI 3.1 di `backend/docs/openapi/` (di-embed), Swagger UI + aset di `backend/internal/platform/httpdocs`, route `/swagger/` hanya bila `SWAGGER_ENABLED=true` (default `false`), dan test cakupan route `backend/tests/openapi_coverage_test.go`. Rujukan implementasi: `docs/feat/20-API-DOCS.md`. Isi di bawah dipertahankan sebagai acuan/rekaman rencana historis dan **bukan lagi antrian aktif**; jangan mengutipnya sebagai bukti Swagger "belum tersedia". Sisa yang belum dikerjakan hanya item menu "Dokumentasi API" di sidebar frontend (plan 19) dan pembaruan spec bila plan 03/04 mengubah kontrak `GET /usage`.
+
+**Status:** Selesai — diimplementasikan (lihat catatan di atas; `docs/feat/20-API-DOCS.md`)  
 **Revisi:** 2026-11-17; 2026-11-18 (review: multipart, urutan eksekusi, embed satu sumber, route-coverage sebagai test, header rate limit, `Notify API`)  
-**Prasyarat:** Kontrak response/error sudah mengikuti [TRD §2.4–§2.6](../TRD.md). Audit menyeluruh ada di [06-audit-code](./06-audit-code.md), tetapi tidak perlu menunggu seluruh audit selesai. **Kerjakan setelah [03-usage-limits](./03-usage-limits.md) dan [04-dashboard-cost-card](./04-dashboard-cost-card.md)** agar kontrak `GET /usage` yang didokumentasikan tidak langsung stale.
+**Prasyarat:** Kontrak response/error sudah mengikuti [TRD §2.4–§2.6](../TRD.md). Audit menyeluruh ada di [06-audit-code](./06-audit-code.md), tetapi tidak perlu menunggu seluruh audit selesai. ~~Kerjakan setelah [03-usage-limits](./03-usage-limits.md) dan [04-dashboard-cost-card](./04-dashboard-cost-card.md)~~ — **sudah tidak berlaku:** rencana ini sudah diimplementasikan mendahului 03/04 (lihat catatan status di atas). Konsekuensinya: field lama `outbound_limit`/`outbound_remaining` pada `GET /usage` masih menjadi kontrak spec saat ini; bila 03/04 mengubah kontrak tersebut, spec wajib diperbarui pada perubahan yang sama.
 
 ## 1. Tujuan
 

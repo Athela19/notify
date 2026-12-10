@@ -18,7 +18,7 @@ Memberi Super Admin kendali operasional atas tenant, device, antrean, webhook, d
 | Endpoint | Tidak ada route `/api/v1/admin/*`. |
 | Guard | Belum ada middleware `RequireSuperAdmin`. |
 | Suspend tenant | Kolom `tenants.status` ada dan sudah dihormati worker/engine; belum ada cara suspend dari aplikasi. |
-| Monitoring | Metrik Prometheus tersedia di `/internal/metrics`; belum ada ringkasan operasional per tenant. |
+| Monitoring | Metrik Prometheus tersedia di `/internal/metrics` (token `METRICS_TOKEN`); belum ada ringkasan operasional per tenant. |
 | Audit | Audit log sudah berjalan; alasan aksi admin belum diwajibkan karena admin belum ada. |
 | UI | Belum ada halaman admin atau menu navigasi admin. |
 

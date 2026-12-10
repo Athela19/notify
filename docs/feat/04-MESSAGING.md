@@ -77,7 +77,7 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - [x] Messages (chat) menampilkan percakapan, unread count, dan dapat membalas.
 - [x] Menu Riwayat global: filter device/status/arah/rentang waktu + pencarian + pagination halaman.
 - [x] Detail pesan menampilkan timeline status dan alasan gagal; resend hanya untuk pesan `failed`.
-- [x] Media keluar dapat dilihat lewat endpoint media; lampiran bisa dikirim dari composer. Media masuk menampilkan placeholder aman sampai unduhan file dikerjakan di plan 06.
+- [x] Media keluar dapat dilihat lewat endpoint media; lampiran bisa dikirim dari composer. Media masuk diunduh engine ke `MEDIA_DIR` (plan 06 selesai; bila unduhan gagal UI menampilkan **Media tidak tersedia** — lihat Catatan Implementasi).
 - [x] Idempotency mencegah pesan ganda; payload berbeda ditolak.
 - [x] Pesan grup/channel/Status tidak disimpan.
 - [x] Siaran multi-nomor/CSV/file dengan progress dan cancel.
@@ -118,7 +118,7 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Worker poll hasil job (timeout → `OUTCOME_UNKNOWN`).
 - Siaran memakai antrean `send_message` yang sama; engine tidak perlu tahu siaran.
 - Media diakses lewat endpoint sesi (`/messages/:id/media`), bukan signed URL.
-- Webhook message.* / API Key / scheduler: di luar scope MVP.
+- Webhook `message.*` dan autentikasi API Key **sudah** terimplementasi di luar modul ini (lihat [05-API-KEY](./05-API-KEY.md) dan [06-WEBHOOK](./06-WEBHOOK.md)); scheduler kirim terjadwal tetap di luar scope MVP teks/media + siaran saat ini (tidak ada modul scheduler di `internal/broadcast`/`internal/messaging`).
 
 ### Verifikasi
 

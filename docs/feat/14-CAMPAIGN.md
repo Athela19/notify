@@ -5,7 +5,7 @@
 | Modul | CAM |
 | Prioritas | P2 (fase lanjutan) |
 | Status | Belum diimplementasikan |
-| Dokumen acuan | [PRD](../PRD.md) · [27-campaign-drip](../plan/27-campaign-drip.md) |
+| Dokumen acuan | [PRD](../PRD.md) · [13-campaign-drip](../plan/13-campaign-drip.md) |
 
 ## Tujuan
 
@@ -13,9 +13,9 @@ Kampanye pemasaran berseri: campaign builder, lead capture & management, drip ca
 
 ## Yang Sudah Ada di Kode Hari Ini
 
-- Siaran MVP (feat/04): multi-nomor, progress, cancel, retry via resend.
-- Siaran scheduler (plan 18, belum dikerjakan) akan menjadi mesin waktu untuk drip.
-- Segmentasi/tag kontak belum ada (plan 25).
+- Siaran/broadcast sudah ada — berbeda dari campaign: `internal/broadcast` (`GET/POST /api/v1/broadcasts`, `GET /{id}`, `GET /{id}/recipients`, `POST /{id}/cancel`), halaman `Broadcast.tsx`, migrasi `0004_broadcasts.sql`. Penerima adalah nomor hasil normalisasi/deduplikasi, tanpa daftar campaign/drip/segmentasi.
+- Siaran scheduler (plan 08, belum dikerjakan; tidak ada kolom jadwal di migrasi broadcasts) akan menjadi mesin waktu untuk drip.
+- Segmentasi/tag kontak belum ada (plan 12).
 
 ## Requirement (ringkas)
 
@@ -24,13 +24,13 @@ Kampanye pemasaran berseri: campaign builder, lead capture & management, drip ca
 - FR-CAM-003 Lead capture (form/widget) dan lead management.
 - FR-CAM-004 Campaign analytics (delivery/read/click bila tersedia).
 
-Detail ada di plan 27.
+Detail ada di plan 13.
 
 ## Acceptance Criteria
 
-- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 27 tuntas.
+- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 13 tuntas.
 
 ## Catatan Implementasi
 
-- Ketergantungan keras: plan 25 (contacts/segmentation) dan plan 18 (scheduler).
-- Tidak ada perhitungan biaya khusus; setiap pesan dalam campaign tetap metering Rp.500/pesan (plan 23).
+- Ketergantungan keras: plan 12 (contacts/segmentation) dan plan 08 (scheduler).
+- Tidak ada perhitungan biaya khusus campaign; metering Rp.500/pesan adalah keputusan produk yang implementasinya belum terverifikasi penuh di kode (lihat [18-BILLING](./18-BILLING.md), plan 03/04).

@@ -47,7 +47,7 @@ Angka & asumsi:
 
 ## 5. Migrasi Database
 
-File baru: `backend/migrations/0012_opt_out.sql` (butuh izin skema saat eksekusi).
+File baru: `backend/migrations/0012_opt_out.sql` — nomor adalah usulan; pakai nomor pertama yang bebas setelah `0010_message_hidden.sql` saat eksekusi (plan 13 lama juga memakai `0012`). Butuh izin skema saat eksekusi.
 
 ```sql
 ALTER TABLE contacts

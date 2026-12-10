@@ -2,7 +2,7 @@
 
 **Status:** Belum dikerjakan  
 **Revisi:** 2026-11-17  
-**Prasyarat:** Tidak ada. Audit boleh berjalan sebelum [07-swagger](./07-swagger.md); hasil audit menjadi masukan untuk dokumentasi OpenAPI.
+**Prasyarat:** Tidak ada. Dokumentasi OpenAPI sudah tersedia (plan [07-swagger](./07-swagger.md) sudah diimplementasikan, lihat `docs/feat/20-API-DOCS.md`); audit ini memeriksa spec yang sudah ada terhadap implementasi dan memperbaruinya bila kontrak berubah.
 
 ## 1. Tujuan
 
@@ -20,8 +20,8 @@ Fokus:
 ## 2. Hubungan dengan Plan 07
 
 - Plan 06 tidak mendefinisikan ulang format API. Format yang berlaku ada di [TRD §2.4–§2.6](../TRD.md) dan `backend/internal/platform/httpapi/response.go`.
-- Plan 07 membuat OpenAPI. Plan 06 memeriksa apakah OpenAPI dan implementasi benar-benar cocok.
-- Temuan response/error/logging yang bersifat kode diperbaiki di plan 06; dokumentasinya diperbarui di plan 07.
+- Plan 07 **sudah** membuat OpenAPI + Swagger UI (diimplementasikan; spec di `backend/docs/openapi/`, test cakupan di `backend/tests/openapi_coverage_test.go`). Plan 06 memeriksa apakah OpenAPI (yang sudah ada) dan implementasi benar-benar cocok.
+- Temuan response/error/logging yang bersifat kode diperbaiki di plan 06; dokumentasinya diperbarui pada perubahan yang sama (tidak menunggu plan terpisah).
 - Jangan membuat dua standar response yang berbeda antara plan 07 dan plan 06.
 
 ## 3. Standar yang Mengikat
@@ -121,7 +121,7 @@ Acuan lengkap: [DESIGN §6.0](../DESIGN.md).
 
 ### 3.5 Dokumentasi API
 
-- Plan 07 menjadi acuan OpenAPI.
+- Spec OpenAPI yang sudah diimplementasikan (hasil plan 07) di `backend/docs/openapi/openapi.yaml` menjadi acuan kontrak; Swagger UI tersedia di `/swagger/` bila `SWAGGER_ENABLED`.
 - `/internal/metrics` tidak boleh masuk daftar endpoint publik.
 - Route admin yang belum diimplementasikan tidak boleh didokumentasikan.
 - WebSocket, media, 204, dan redirect OAuth diperlakukan sebagai pengecualian yang eksplisit.
@@ -264,8 +264,8 @@ Komponen:
 
 **Kandidat temuan awal:**
 
-- `frontend/src/pages/Settings.tsx:93` memakai `<button>` langsung untuk tab; pertimbangkan primitive yang sesuai atau perluas `components/ui` bila pola ini dibutuhkan.
-- `frontend/src/components/webhooks/WebhookFormDialog.tsx:125` memakai `<input type="checkbox">` langsung; perlu primitive form yang konsisten.
+- `frontend/src/pages/Settings.tsx:93` memakai `<button>` langsung untuk tab; pertimbangkan primitive yang sesuai atau perluas `components/ui` bila pola ini dibutuhkan. (**Sudah ditangani plan 01:** tab Settings memakai `Button` shared dengan dukungan keyboard; verifikasi ulang nomor baris saat audit berjalan.)
+- `frontend/src/components/webhooks/WebhookFormDialog.tsx:125` memakai `<input type="checkbox">` langsung; perlu primitive form yang konsisten. (**Sudah ditangani plan 01:** primitif `Checkbox` kini ada di `frontend/src/components/ui/Checkbox.tsx` dan dipakai dialog tersebut.)
 - Keduanya harus diverifikasi terhadap [DESIGN §6.0](../DESIGN.md) sebelum diperbaiki.
 
 ### 5.7 Dokumentasi dan Kontrak
@@ -362,7 +362,7 @@ cd frontend
 npm run build
 ```
 
-OpenAPI, setelah plan 07 diimplementasikan:
+OpenAPI (spec plan 07 sudah tersedia di `backend/docs/openapi/openapi.yaml`):
 
 ```bash
 npx --yes @redocly/cli lint backend/docs/openapi/openapi.yaml

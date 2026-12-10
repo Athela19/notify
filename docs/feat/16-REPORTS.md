@@ -5,7 +5,7 @@
 | Modul | RPT |
 | Prioritas | P1 |
 | Status | Data ada, modul laporan belum diimplementasikan |
-| Dokumen acuan | [PRD](../PRD.md) · [29-message-reports](../plan/29-message-reports.md) |
+| Dokumen acuan | [PRD](../PRD.md) · [02-message-reports](../plan/02-message-reports.md) |
 
 ## Tujuan
 
@@ -14,7 +14,7 @@ Memantau seluruh aktivitas pengiriman/penerimaan pesan: laporan sent, incoming, 
 ## Yang Sudah Ada di Kode Hari Ini
 
 - `messages` + `message_status_events` (sent/delivered/read/failed) — `backend/internal/messaging/store.go` (AppendStatus, progress siaran).
-- Filter riwayat pesan (modul Messages) dan `GET /dashboard/stats` untuk agregat periode.
+- Halaman Riwayat Pesan (`frontend/src/pages/MessageHistory.tsx`, rute `/messages/history`) dan `GET /api/v1/dashboard/stats` (periode today/7d/30d, `internal/dashboard/routes.go`) untuk agregat periode.
 - Tidak ada halaman reports terpisah, tidak ada ekspor CSV/Excel, tidak ada endpoint `/reports*`.
 
 ## Requirement (ringkas)
@@ -24,11 +24,11 @@ Memantau seluruh aktivitas pengiriman/penerimaan pesan: laporan sent, incoming, 
 - FR-RPT-003 Ekspor CSV (rentang tanggal + filter).
 - FR-RPT-004 Konsisten dengan zona waktu tenant.
 
-Detail ada di plan 29.
+Detail ada di plan 02.
 
 ## Acceptance Criteria
 
-- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 29 tuntas.
+- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 02 tuntas.
 
 ## Catatan Implementasi
 

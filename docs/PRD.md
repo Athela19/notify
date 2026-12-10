@@ -3,18 +3,18 @@
 | Atribut | Nilai |
 |---|---|
 | **Versi** | 2.1 |
-| **Status** | Implementasi bertahap — Authentication selesai |
+| **Status** | Implementasi bertahap — modul inti (auth, device, messaging, queue, API key, webhook, audit, dashboard) sudah berjalan; admin & scheduler masih roadmap |
 | **Tipe Produk** | SaaS Platform (multi-tenant) |
 | **Backend** | Go (modular monolith) |
 | **Frontend** | React + Vite + TypeScript |
 | **Database** | PostgreSQL |
-| **Integrasi WhatsApp** | `github.com/tulir/whatsmeow` (protokol WhatsApp Web, tidak resmi) |
+| **Integrasi WhatsApp** | `go.mau.fi/whatsmeow` (protokol WhatsApp Web, tidak resmi) |
 | **Model Bisnis** | Gratis (MVP) |
 | **Deployment Awal** | Single VPS |
 
 **Dokumen terkait:** [TRD](./TRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md) · [Spesifikasi fitur](./feat/)
 
-> **Status implementasi:** modul `AUTH` sudah berjalan end-to-end. Modul `DEV` (CRUD + pairing QR + lifecycle) sudah ada tanpa limit device. Modul `MSG` (chat teks & media, riwayat, detail, resend, siaran) dan `QUEUE` (worker + engine) sudah berjalan. `API`, `WEB`, `RATE`, `ADM`, dan `AUDIT` lanjutan masih spesifikasi. Dashboard menampilkan auth, settings akun, overview, devices, messages, dan siaran; modul lain masih placeholder.
+> **Status implementasi:** modul `AUTH` sudah berjalan end-to-end. Modul `DEV` (CRUD + pairing QR + lifecycle) sudah ada tanpa limit device yang ditegakkan. Modul `MSG` (chat teks & media, riwayat, detail, resend, siaran), `QUEUE` (worker + WhatsApp engine), `API` (API Key + OpenAPI/Swagger), `WEB` (webhook endpoint + delivery), `AUDIT`, dan dashboard sudah berjalan. Yang masih roadmap/spesifikasi: `ADM` (manajemen tenant oleh Super Admin), `RATE` lanjutan (header `X-RateLimit-*`), dan pesan terjadwal (scheduler). Dashboard (`frontend/src/pages`) menampilkan Overview, Devices, Messages, MessageHistory, Broadcast, ApiKeys, Webhooks, dan Settings, plus halaman auth (Login, Register, VerifyEmail, ForgotPassword, ResetPassword). Sidebar tidak memiliki link Swagger/Dokumentasi API; Swagger UI hanya tersedia di `/swagger/` dari backend (bila `SWAGGER_ENABLED`).
 
 ---
 
@@ -117,11 +117,11 @@ Pada MVP setiap akun memiliki **satu tenant utama** (1 user : 1 tenant). Struktu
 | API Keys | 5 per tenant |
 | Webhook Endpoints | 3 per tenant |
 | Retensi pesan | 30 hari |
-| Pesan outbound | Tidak dibatasi; biaya Rp.500 per pesan (revisi 2026-11-18) |
+| Pesan outbound | Tidak dibatasi kuota harian (keputusan produk 2026-11-18: kuota harian dibatalkan, diganti hitungan Rp500/pesan outbound). Catatan: implementasi pricing Rp500/pesan belum terverifikasi berjalan — ini keputusan produk, bukan klaim sudah diimplementasikan |
 | Antrean | 1.000 job queued per tenant |
 | Siaran / Scheduler | Tidak tersedia |
 
-Semua limit dikonfigurasi melalui sistem (tabel konfigurasi + override per tenant), bukan ditanam dalam kode. Tidak ada limit yang menjamin akun WhatsApp bebas pembatasan.
+Limit pada tabel di atas adalah batas desain free tier. Saat ini limit device belum ditegakkan di kode; tabel konfigurasi/`system_settings` belum ada di migrasi (lihat ERD). Tidak ada limit yang menjamin akun WhatsApp bebas pembatasan.
 
 ---
 
@@ -166,7 +166,7 @@ Detail setiap fitur (requirement, aturan, acceptance criteria) berada di folder 
 
 > **P0** wajib untuk MVP. **P1** setelah fitur inti stabil. **P2** pengembangan lanjutan.
 >
-> Implementasi saat ini baru mencakup seluruh baris AUTH (reset password P1 sudah tersedia) dan audit log untuk aksi autentikasi. Fitur lain belum dikerjakan.
+> Implementasi saat ini mencakup seluruh baris `AUTH` (reset password P1 sudah tersedia), `DEV`, `MSG`, `QUEUE`, `API` (API Key + OpenAPI/Swagger di `/swagger/`), `WEB`, `AUDIT`, dan dashboard. Baris `ADM`, `RATE` lanjutan, dan `MSG` scheduled message masih roadmap/belum dikerjakan. Kirim pesan ke nomor baru hanya dari compose manual (keputusan produk 2026-11-18, plan 10).
 
 ### 4.2 Out of Scope (MVP)
 

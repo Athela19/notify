@@ -8,7 +8,7 @@ Notify terdiri dari backend Go, database PostgreSQL, engine WhatsApp berbasis `w
 >
 > **Penting:** Integrasi WhatsApp memakai protokol WhatsApp Web tidak resmi melalui `whatsmeow`, **bukan** WhatsApp Business Platform resmi milik Meta. Penggunaan berisiko terkena pembatasan atau banned. Gunakan nomor khusus, patuhi ketentuan WhatsApp, dan jangan menganggap ini jalur resmi untuk notifikasi bisnis kritikal.
 >
-> Repo ini masih berupa MVP. Sebelum dipakai sebagai layanan publik, selesaikan item di [Batasan & Roadmap](#batasan-dan-roadmap), terutama API key, webhook, enforcement tenant, retensi data, dan observability.
+> Repo ini masih berupa MVP. Sebelum dipakai sebagai layanan publik, selesaikan item di [Batasan & Roadmap](#batasan-dan-roadmap), terutama siaran terjadwal, admin/super admin, multi-user tenant, unduhan media masuk, dan keputusan harga Rp500/pesan (plan 03/04, belum terimplementasi).
 
 ## Daftar Isi
 
@@ -58,7 +58,7 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 | Dashboard | Selesai dasar | Ringkasan, statistik, aktivitas (infinite scroll), usage, settings profil. |
 | Device management | Selesai | CRUD, pairing QR, disconnect/reconnect, logout, nonaktifkan/aktifkan, soft delete. |
 | WhatsApp engine | Selesai dasar | Session store PostgreSQL, lease device, pairing, restore session, reconnect, deteksi logout/ban. |
-| Messaging 1:1 | Selesai untuk teks & media keluar | Media masuk baru dicatat sebagai metadata/placeholder; file masuk belum diunduh (plan 06). |
+| Messaging 1:1 | Selesai untuk teks & media keluar | Media masuk baru dicatat sebagai metadata/placeholder; file masuk belum diunduh. |
 | Siaran | Selesai untuk kirim langsung | Penerima manual/CSV, teks dan/atau file, progress realtime, cancel sisa antrean. |
 | Queue & worker | Selesai | Queue PostgreSQL, serial per device, pacing, lease, reaper, retry terbatas. |
 | Realtime WebSocket | Selesai | Device pairing/status dan event tenant (device, siaran, chat). |
@@ -67,9 +67,9 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 | Dokumentasi API | Selesai | OpenAPI 3.1 + Swagger UI opsional di `/swagger/`; lihat [feat/20-API-DOCS](docs/feat/20-API-DOCS.md). |
 | Siaran terjadwal | Belum | Siaran langsung dikirim; scheduler belum ada. |
 | Admin / super admin | Belum | Role `super_admin` ada di skema, tetapi belum ada endpoint, guard, atau UI. |
-| Retensi & pembersihan media | Belum | Belum ada job retensi; file media tidak otomatis dihapus. |
+| Retensi & pembersihan media | Selesai | Job retensi berjalan di `worker` (`internal/retention`, env `RETENTION_*`); pesan/media lama dibersihkan sesuai `RETENTION_MESSAGES_DAYS` (default 30 hari). |
 | Multi-user tenant | Belum | Efektif satu user per tenant. |
-| Observability | Sebagian | Health check, request ID, JSON log, dan audit terbatas. Metrik/dashboard operasional belum ada. |
+| Observability | Sebagian | Health check, request ID, JSON log, metrik Prometheus di `/internal/metrics` (token `METRICS_TOKEN`), dan audit. Dashboard operasional belum ada. |
 
 ## Fitur
 
@@ -101,7 +101,7 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 - Halaman Ringkasan berisi jumlah device, device terhubung, pesan terkirim, gagal, dan diterima.
 - Statistik harian dengan periode `today`, `7d`, atau `30d`, mengikuti timezone tenant (default `Asia/Jakarta`).
 - Feed aktivitas terbaru (device + pesan) dengan infinite scroll (`limit` 20 + `offset`).
-- Usage harian masuk/keluar; kuota keluar 500 pesan/hari ditampilkan sebagai informasi (belum di-enforce di jalur kirim).
+- Usage harian masuk/keluar; respons `GET /usage` masih memuat konstanta lama `outbound_limit`/`outbound_remaining` (500/hari). **Keputusan produk 2026-11-18:** kuota harian outbound dibatalkan dan diganti perhitungan Rp500 per pesan outbound (plan 03/04) — keputusan/roadmap ini **belum terimplementasi** di kode; tidak ada `DAILY_LIMIT_EXCEEDED`.
 - Halaman Devices: daftar, pencarian/filter status, pagination 10/page di desktop, infinite scroll (10/fetch) di mobile, create, pairing QR, dan aksi lifecycle.
 - Halaman Messages: tab Percakapan dan Riwayat; balas, lampiran, detail, timeline status, resend, dan media.
 - Halaman Siaran: buat siaran, progres, detail penerima, dan cancel.
@@ -232,7 +232,7 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 |---|---|
 | `frontend` | Dashboard React; di dev memakai Vite, di Compose dilayani Nginx. |
 | `api` | HTTP API, autentikasi, CRUD, enqueue pesan/siaran, penyajian media, dan WebSocket hub. |
-| `worker` | Mengklaim job `send_message`, memublikasikan command ke engine, memantau hasil, dan menjalankan reaper. |
+| `worker` | Mengklaim job `send_message`, memublikasikan command ke engine, memantau hasil, menjalankan reaper, dan menjalankan job retensi (`internal/retention`). |
 | `engine` | Mengelola koneksi WhatsApp (`whatsmeow`), pairing QR, session, pengiriman, pesan masuk, dan receipt. |
 | `dispatcher` | Memproses outbox webhook dengan HMAC signature, retry terbatas, dan backoff exponential. |
 | `web` | Container Nginx yang menyajikan SPA dan mem-proxy `/api`, `/health`, serta WebSocket ke API. |
@@ -271,14 +271,14 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 
 | Bagian | Teknologi |
 |---|---|
-| Backend | Go 1.26, `net/http`, pgx v5, `coder/websocket` |
+| Backend | Go 1.26 (`backend/go.mod`), `net/http`, `github.com/coder/websocket` v1.8.15, `github.com/jackc/pgx/v5` v5.12.0, `github.com/lib/pq` v1.12.3, `golang.org/x/crypto` v0.58.0 |
 | WhatsApp | `go.mau.fi/whatsmeow` (protokol WhatsApp Web tidak resmi) |
 | Database | PostgreSQL 15+ (dikembangkan dengan Neon PostgreSQL 18) |
 | Queue | Tabel PostgreSQL + `SKIP LOCKED` (tanpa Redis) |
-| Frontend | React 19, Vite, TypeScript, TanStack Query, React Router, Tailwind CSS 3 |
+| Frontend | React 19.3.1, `react-router-dom` ^7.18.5, `@tanstack/react-query` ^5.107.1, Vite ^8.3.7, Tailwind CSS ^3.4.19, TypeScript ^7.0.2 |
 | Email | SMTP (Gmail App Password, STARTTLS atau implicit TLS) |
-| Deployment | Docker Compose; database eksternal di luar Compose |
-| Observability | JSON log ke stdout, request ID, health check |
+| Deployment | Docker Compose (services `api`, `worker`, `engine`, `dispatcher`, `web`); database eksternal di luar Compose. Build backend memakai `backend/vendor/` yang ter-commit (`go build -mod=vendor`) |
+| Observability | JSON log ke stdout, request ID, health check, metrik Prometheus di `/internal/metrics` |
 
 ## Struktur Repositori
 
@@ -288,36 +288,45 @@ notify/
 │   ├── cmd/
 │   │   ├── api/                 # HTTP API + WebSocket hub
 │   │   ├── migrate/             # runner migrasi SQL
-│   │   ├── worker/              # queue worker
+│   │   ├── worker/              # queue worker + retention job
 │   │   ├── engine/              # WhatsApp engine
 │   │   └── dispatcher/          # webhook dispatcher (outbox → HTTP + signature)
 │   ├── internal/
+│   │   ├── apikey/              # API key Bearer, scope, rate limit
+│   │   ├── audit/               # pencatatan audit log
+│   │   ├── auditapi/            # endpoint baca audit log
 │   │   ├── auth/                # sesi, OTP, Google SSO, guard, mailer, rate limit
-│   │   ├── device/              # CRUD, pairing, lifecycle, WS device
-│   │   ├── messaging/           # pesan, conversation, status, media, realtime
-│   │   ├── siaran/           # siaran, recipient, progress
+│   │   ├── broadcast/           # siaran, recipient, progress
 │   │   ├── dashboard/           # overview, stats, activities, usage
+│   │   ├── device/              # CRUD, pairing, lifecycle, WS device
 │   │   ├── media/               # penyimpanan, path safety, inline policy
+│   │   ├── messaging/           # pesan, conversation, status, media, realtime
 │   │   ├── queue/               # job, worker, reaper
+│   │   ├── retention/           # job retensi data/media (dijalankan worker)
+│   │   ├── tenant/              # workspace: profil tenant, timezone
+│   │   ├── webhook/             # endpoint webhook, outbox, dispatcher delivery
 │   │   ├── whatsapp/            # engine whatsmeow, store, send, inbound
 │   │   └── platform/
 │   │       ├── app/             # bootstrap service
+│   │       ├── auditmeta/       # metadata audit dari request
 │   │       ├── config/          # environment
 │   │       ├── db/              # pgx pool
 │   │       ├── httpapi/         # router, envelope, middleware, CORS
 │   │       ├── httpdocs/        # Swagger UI + aset vendored
 │   │       ├── logger/          # JSON slog
+│   │       ├── metrics/         # metrik Prometheus (/internal/metrics)
 │   │       └── realtime/        # bus event, hub, WebSocket
 │   ├── docs/openapi/            # sumber OpenAPI 3.1 yang di-embed
-│   ├── migrations/              # migrasi SQL yang di-embed
-│   ├── tests/                   # integration test lintas package
-│   ├── Dockerfile
+│   ├── migrations/              # migrasi SQL yang di-embed (0001_auth s/d 0010_message_hidden)
+│   ├── tests/                   # integration test lintas package (termasuk openapi_coverage_test.go)
+│   ├── vendor/                  # dependency Go ter-vendor (ter-commit); dipakai go build -mod=vendor
+│   ├── Dockerfile               # COPY vendor + go build -mod=vendor (semua cmd: api, worker, engine, dispatcher, migrate)
 │   ├── go.mod
 │   └── go.sum
 ├── frontend/
 │   ├── src/
-│   │   ├── pages/               # auth, Overview, Devices, Messages, Siaran, Settings
-│   │   ├── components/          # layout, UI, devices, messages, siaran
+│   │   ├── pages/               # auth/*, Overview, Devices, Messages, MessageHistory, Broadcast, ApiKeys, Webhooks, Settings
+│   │   ├── components/          # layout, ui (40 file, termasuk Checkbox.tsx dan StatCard.tsx), devices, messages, siaran
 │   │   ├── hooks/               # TanStack Query hooks
 │   │   ├── services/            # pemanggilan API
 │   │   ├── lib/                 # helper
@@ -335,6 +344,8 @@ notify/
 │   ├── DESIGN.md
 │   ├── AGENT.md
 │   └── CLAUDE.md
+├── scripts/
+│   └── vendor-go.sh             # regenerasi backend/vendor via Docker golang:1.26-alpine
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
@@ -345,6 +356,7 @@ Catatan:
 - Unit test berada di samping kode package (`backend/internal/<paket>/*_test.go`).
 - Integration test HTTP/WebSocket lintas package berada di [`backend/tests/`](./backend/tests/README.md).
 - Frontend belum memiliki test runner atau test suite.
+- `backend/vendor/` ter-commit (HEAD `4dd55d2`). Karena folder `vendor/` ada dan konsisten dengan `go.mod`, `go build`/`go test` lokal otomatis memakai mode vendor; Docker selalu memakai `-mod=vendor` secara eksplisit. Setiap perubahan `go.mod` **wajib** menjalankan `scripts/vendor-go.sh` (Docker `golang:1.26-alpine`) lalu meng-commit `backend/vendor/` hasilnya — lihat [Testing](#testing).
 
 ## Prasyarat
 
@@ -432,12 +444,17 @@ Jalankan di terminal terpisah, semuanya dari `backend` dan dengan environment ya
 # Terminal 1 — HTTP API
 go run ./cmd/api
 
-# Terminal 2 — queue worker
+# Terminal 2 — queue worker (+ job retensi)
 go run ./cmd/worker
 
 # Terminal 3 — WhatsApp engine
 go run ./cmd/engine
+
+# Terminal 4 — webhook dispatcher (jalankan bila memakai webhook)
+go run ./cmd/dispatcher
 ```
+
+Karena `backend/vendor/` ter-commit, perintah Go di atas memakai dependency dari `vendor/` (bukan jaringan). Build Docker juga memakai `COPY vendor` + `go build -mod=vendor` sehingga build bisa offline.
 
 API tersedia di `http://localhost:8080`.
 
@@ -507,6 +524,28 @@ Tabel berikut merangkum variabel yang dibaca backend/frontend. Default mengikuti
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | tidak | UUID device untuk smoke test development; ditolak saat `APP_ENV=production`. |
 | `PAIRING_TIMEOUT` | `5m` | tidak | Batas total sesi pairing QR sebelum kembali `pending`. |
 | `MEDIA_DIR` | `data/media` | tidak | Direktori media. Compose memakai `/app/data/media`; **semua service harus memakai path yang sama**. |
+
+### Webhook dan Metrics
+
+| Variabel | Default | Wajib | Keterangan |
+|---|---|---|---|
+| `WEBHOOK_SECRET_KEY` | — | **ya** untuk dispatcher | Kunci AES-256-GCM (hex 32 byte / 64 karakter) untuk enkripsi secret endpoint webhook. Dibaca API dan `dispatcher`. |
+| `METRICS_TOKEN` | kosong | tidak | Token Bearer untuk `GET /internal/metrics`. Kosong = hanya akses loopback saat `APP_ENV=production`. |
+
+### Retensi (job di `worker`)
+
+| Variabel | Default | Wajib | Keterangan |
+|---|---|---|---|
+| `RETENTION_ENABLED` | `true` | tidak | Mengaktifkan job retensi di worker. |
+| `RETENTION_DRY_RUN` | `false` | tidak | Hanya menghitung kandidat, tidak menghapus. |
+| `RETENTION_INTERVAL` | `6h` | tidak | Jarak antar siklus retensi. |
+| `RETENTION_BATCH` | `1000` | tidak | Baris per batch. |
+| `RETENTION_MESSAGES_DAYS` | `30` | tidak | Retensi pesan + file media. |
+| `RETENTION_JOBS_DAYS` | `7` | tidak | Retensi job terminal. |
+| `RETENTION_DELIVERIES_DAYS` | `30` | tidak | Retensi delivery/event webhook. |
+| `RETENTION_AUDIT_DAYS` | `365` | tidak | Retensi audit log. |
+| `RETENTION_SESSIONS_DAYS` | `7` | tidak | Retensi sesi auth setelah kedaluwarsa/dicabut. |
+| `RETENTION_TOKENS_DAYS` | `7` | tidak | Retensi token auth terpakai/kedaluwarsa. |
 
 ### Autentikasi, Cookie, dan OTP
 
@@ -587,6 +626,8 @@ Jalankan migrasi sebelum deploy. Untuk production, backup database terlebih dahu
 | `0006_api_keys.sql` | `api_keys`. |
 | `0007_webhooks.sql` | `webhook_endpoints`, `webhook_deliveries`, outbox. |
 | `0008_audit_logs_read.sql` | Read-only view / grants untuk audit log. |
+| `0009_contact_avatars.sql` | `contact_avatars` (avatar kontak hasil inbound). |
+| `0010_message_hidden.sql` | Kolom `messages.hidden_at` + index visibilitas (pesan disembunyikan dari riwayat via `DELETE /messages/{id}`). |
 
 Tabel runtime tambahan:
 
@@ -606,7 +647,8 @@ Tabel runtime tambahan:
 | `devices` | Device WhatsApp, status, nomor, engine lease, soft delete. |
 | `contacts` | Kontak per device (JID/LID, nomor, nama). |
 | `conversations` | Percakapan per device+contact, last message, unread. |
-| `messages` | Pesan masuk/keluar, tipe, konten JSON, status, receipt. |
+| `messages` | Pesan masuk/keluar, tipe, konten JSON, status, receipt, `hidden_at`. |
+| `contact_avatars` | Avatar kontak (URL, picture ID, waktu fetch) dari migrasi `0009`. |
 | `message_status_events` | Timeline status per pesan. |
 | `idempotency_keys` | Idempotency 24 jam untuk pengiriman. |
 | `jobs` | Queue durable `send_message`. |
@@ -625,18 +667,18 @@ Prasyarat: PostgreSQL aktif, migrasi sudah dijalankan, dan environment sudah die
 | Service | Perintah | Peran |
 |---|---|---|
 | API | `go run ./cmd/api` | HTTP API dan WebSocket. |
-| Worker | `go run ./cmd/worker` | Memproses queue pengiriman. |
+| Worker | `go run ./cmd/worker` | Memproses queue pengiriman dan menjalankan job retensi. |
 | Engine | `go run ./cmd/engine` | Pairing dan koneksi WhatsApp. |
 | Migrate | `go run ./cmd/migrate up` | Menjalankan migrasi. |
 | Dispatcher | `go run ./cmd/dispatcher` | Memproses outbox webhook (HMAC signature, retry, backoff). |
 
-Disarankan menjalankan API, worker, dan engine bersamaan. Jika `MEDIA_DIR` relatif, jalankan semuanya dari direktori kerja yang sama (biasanya `backend`) atau gunakan path absolut.
+Disarankan menjalankan API, worker, dan engine bersamaan (tambah `dispatcher` bila memakai webhook). Jika `MEDIA_DIR` relatif, jalankan semuanya dari direktori kerja yang sama (biasanya `backend`) atau gunakan path absolut.
 
 ### Docker Compose
 
 Compose menjalankan `api`, `worker`, `engine`, `dispatcher`, dan `web`. Database tetap eksternal.
 
-Karena image backend tidak memuat binary `migrate`, jalankan migrasi dari host terlebih dahulu:
+Image backend memuat binary `migrate` (`/app/migrate`), tetapi Compose tidak menyediakan service `migrate` tersendiri dan migrasi tidak dijalankan otomatis saat service start. Jalankan migrasi dari host terlebih dahulu (atau via `docker compose run --rm api /app/migrate up` bila dibuat):
 
 ```bash
 cd backend
@@ -695,7 +737,7 @@ Checklist minimum:
 - Biarkan `SWAGGER_ENABLED=false` di production, atau lindungi `/swagger/` dengan lapisan akses tambahan bila benar-benar diperlukan.
 - Pastikan engine memiliki koneksi keluar stabil ke WhatsApp.
 
-MVP ini belum memiliki HA, metrik, retensi, atau webhook production. Baca [Batasan & Roadmap](#batasan-dan-roadmap).
+MVP ini belum memiliki HA (retensi dan webhook dispatcher sudah berjalan di worker/dispatcher; metrik tersedia di `/internal/metrics`, tetapi belum ada dashboard operasional). Baca [Batasan & Roadmap](#batasan-dan-roadmap).
 
 ## API
 
@@ -957,7 +999,7 @@ Multipart (teks dan/atau media/CSV):
 | GET | `/dashboard/overview` | sesi | Ringkasan device dan pesan. |
 | GET | `/dashboard/stats?period=today` | sesi | `today`, `7d`, atau `30d`; mengikuti timezone tenant. |
 | GET | `/dashboard/activities?limit=20` | sesi | Aktivitas terbaru; maksimum 50. |
-| GET | `/usage` | sesi | Counter harian masuk/keluar dan sisa kuota informasi 500. |
+| GET | `/usage` | sesi | Counter harian masuk/keluar; masih memuat konstanta lama `outbound_limit`/`outbound_remaining` (500/hari) sampai plan 03/04 mengubah kontrak ke perhitungan Rp500/pesan (keputusan produk 2026-11-18, belum terimplementasi). |
 
 ### Endpoint API Key
 
@@ -1241,8 +1283,8 @@ curl -s -b cookies.txt \
 - Respons memakai `X-Content-Type-Options: nosniff` dan `Cache-Control: private, max-age=300`.
 - Tipe aman ditampilkan `inline`: JPEG, PNG, WebP, GIF, MP3, OGG, MP4 audio, WAV, AMR, MP4 video, WebM, PDF. Selain itu dikirim sebagai `attachment`.
 - SVG/HTML tidak di-inline.
-- Media masuk dari WhatsApp **belum diunduh**; yang tersimpan hanya tipe/caption/note. Implementasi unduhan ada di plan 06.
-- Tidak ada pembersihan media otomatis; file tetap ada setelah pesan/siaran dihapus sampai plan retensi dikerjakan.
+- Media masuk dari WhatsApp **belum diunduh**; yang tersimpan hanya tipe/caption/note.
+- Pembersihan media otomatis berjalan lewat job retensi di `worker` (`internal/retention`): file media pesan yang melewati `RETENTION_MESSAGES_DAYS` (default 30 hari) dihapus. Aktifkan `RETENTION_DRY_RUN=true` untuk menghitung kandidat tanpa menghapus.
 
 Di Docker Compose, media berada di volume `media_data`. Backup volume ini bersama database jika riwayat media penting.
 
@@ -1415,6 +1457,18 @@ npm run build
 
 `npm run build` menjalankan `tsc --noEmit` lalu membangun bundle Vite. Frontend belum memiliki test runner atau test suite.
 
+### Update Dependency Go (vendor)
+
+`backend/vendor/` ter-commit dan dipakai build Docker (`COPY vendor` + `go build -mod=vendor`) serta otomatis oleh `go build`/`go test` lokal bila `go.mod` sinkron dengan `vendor/modules.txt`. Setiap perubahan `backend/go.mod`/`go.sum` **wajib** menjalankan regenerasi vendor lalu meng-commit hasilnya:
+
+```bash
+# dari root repo; butuh Docker (image golang:1.26-alpine)
+bash scripts/vendor-go.sh
+git add backend/go.mod backend/go.sum backend/vendor
+```
+
+Script menjalankan `go mod download && go mod vendor` di dalam container `golang:1.26-alpine` (dengan retry). Jangan commit perubahan `go.mod` tanpa perubahan `backend/vendor/` yang menyertainya — build Docker akan gagal atau memakai dependency lama.
+
 ### Pemeriksaan Sebelum Commit
 
 ```bash
@@ -1433,6 +1487,12 @@ Repo belum memiliki konfigurasi CI; jalankan pemeriksaan di atas secara lokal at
 
 ## Troubleshooting
 
+### Build Docker gagal karena vendor tidak sinkron
+
+- Penyebab umum: `backend/go.mod`/`go.sum` diubah tanpa regenerasi `backend/vendor/`.
+- Perbaiki dengan menjalankan `bash scripts/vendor-go.sh` dari root repo (butuh Docker), lalu commit `backend/vendor/`.
+- Build Docker memakai `COPY vendor` + `go build -mod=vendor`, jadi vendor yang ketinggalan membuat build gagal konsisten (`go: inconsistent vendoring` / modul tidak ditemukan di vendor).
+
 ### `DATABASE_URL wajib diisi`
 
 Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell loader di [Quick Start](#quick-start), atau jalankan lewat Docker Compose yang membaca `.env`.
@@ -1443,7 +1503,7 @@ Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell lo
 - Cek `go run ./cmd/migrate status`.
 - Advisory lock mencegah migrasi paralel; tunggu proses lain selesai.
 - Jangan menjalankan migrasi terhadap database produksi tanpa backup.
-- Image backend Compose tidak memuat binary `migrate`; jalankan dari host.
+- Image backend memuat binary `/app/migrate`, tetapi Compose tidak menyediakan service migrasi; jalankan migrasi dari host (`go run ./cmd/migrate up` dari `backend/`) sebelum stack naik.
 
 ### `403 FORBIDDEN` saat register/login/curl
 
@@ -1558,7 +1618,7 @@ Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell lo
 - Gunakan HTTPS di production dan jangan mengekspos API langsung ke internet tanpa proxy.
 - Batasi akses database, gunakan user database dengan hak minimum, dan backup terenkripsi.
 - Engine WhatsApp menggunakan protokol tidak resmi; risiko banned dan kewajiban kepatuhan ada pada operator.
-- Retensi, enkripsi media at-rest, dan penghapusan akun belum diimplementasikan. Jangan menyimpan data sensitif yang tidak boleh lama tersimpan.
+- Job retensi sudah berjalan di `worker` (env `RETENTION_*`); enkripsi media at-rest dan penghapusan/ekspor akun (plan 20) belum diimplementasikan. Jangan menyimpan data sensitif yang tidak boleh lama tersimpan.
 
 ## Batasan dan Roadmap
 
@@ -1567,33 +1627,42 @@ Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell lo
 - Belum ada siaran terjadwal.
 - Belum ada admin panel; role `super_admin` hanya ada di skema.
 - Belum ada multi-user tenant/role.
-- Belum ada unduhan media masuk.
-- Belum ada retensi data/pembersihan media.
-- Belum ada metrik Prometheus/OpenTelemetry atau dashboard operasional.
-- Belum ada OpenAPI/API documentation.
+- Belum ada unduhan media masuk (file masuk baru dicatat sebagai metadata/placeholder).
+- Belum ada dashboard operasional; metrik Prometheus tersedia di `/internal/metrics` (OpenTelemetry belum ada).
 - Belum ada CI dan test frontend.
 - Rate limit belum terdistribusi dan hilang saat restart.
-- Kuota 500 pesan keluar/hari baru ditampilkan di usage, belum di-enforce.
+- Konstanta lama `outbound_limit`/`outbound_remaining` (500/hari) masih ada di respons `GET /usage`; keputusan produk 2026-11-18 membatalkan kuota harian dan menggantinya dengan perhitungan Rp500/pesan outbound (plan 03/04) — **belum terimplementasi** di kode, jadi jangan anggap Rp500 sebagai perilaku aktif atau tagihan.
 - Belum ada HA; deployment MVP mengasumsikan satu VPS.
 - Belum ada file LICENSE di repo ini; tentukan lisensi sebelum distribusi.
 
 ### Roadmap Backlog
 
-Sumber: [`docs/plan/README.md`](./docs/plan/README.md).
+Sumber: [`docs/plan/README.md`](./docs/plan/README.md) (antrian aktif; plan 07 Swagger **sudah selesai/diimplementasikan** — lihat `docs/feat/20-API-DOCS.md` — dan file plan-nya dipertahankan sebagai acuan historis).
 
 | No | Plan | Fokus |
 |---|---|---|
-| 05 | Tenant enforcement | Suspend tenant berlaku di worker dan engine. |
-| 06 | Inbound media | Unduh dan simpan media masuk. |
-| 07 | Workspace settings | Ubah workspace, kelola sesi, ekstrak audit. |
-| 08 | Siaran pagination | Penguatan pagination/pencarian siaran dan penerima. |
-| 09 | API keys | API key, Bearer auth, scope, rate limit. |
-| 10 | Webhooks | Outbox, dispatcher, signature, retry, UI. |
-| 11 | Audit log | Cakupan audit, endpoint baca, UI. |
-| 12 | Retention | Retensi data dan pembersihan media. |
-| 13 | Observability | Request ID lanjutan, metrik, readiness. |
+| 02 | Message reports | Laporan sent/delivered/read/failed + ekspor CSV |
+| 03 | Usage limits | Limit paket, rate limit terdistribusi, konfigurasi harga Rp500/pesan |
+| 04 | Dashboard cost card | Total Pengeluaran = pesan outbound × Rp500 |
+| 05 | Admin console | Super admin: tenant, device, antrean, limit, harga, audit |
+| 06 | Audit code | Audit keamanan, performa, standardisasi |
+| 07 | Swagger | **Selesai** — OpenAPI 3.1 + Swagger UI sudah tersedia (`/swagger/`, `SWAGGER_ENABLED`) |
+| 08 | Broadcast scheduler | Siaran terjadwal |
+| 09 | Anti-ban pacing | Pacing per device + jitter, `run_at`, circuit breaker, cache WA-check & upload media |
+| 10 | Known-recipient gate | Siaran & `POST /messages` hanya ke kontak yang pernah chat; compose manual dikecualikan |
+| 11 | Opt-out | Keyword STOP/BERHENTI → `do_not_contact` |
+| 12 | Contact management | Kontak: CRUD, CSV import/export, groups/tags/custom fields |
+| 13 | Campaign drip | Campaign builder, drip, follow-up, segmentasi |
+| 14 | Automation chatbot | Autoreply keyword, jadwal aktif, offline reply |
+| 15 | Multi-user tenant | Anggota tenant, undangan, role |
+| 16 | Multi-CS | Assignment, transfer, departemen, internal notes, performa CS |
+| 17 | Chat widget | Widget website (fase 1: click-to-chat + analytics) |
+| 18 | In-app notifications | Notifikasi in-app + badge realtime |
+| 19 | App shell enhancements | Global search, sidebar collapsed, dark mode, **tautan Dokumentasi API di sidebar (belum dikerjakan** — Swagger UI-nya sudah ada di `/swagger/`, tetapi item menunya belum ditambahkan ke `Sidebar.tsx`) |
+| 20 | Account privacy | Ekspor dan hapus akun |
+| 21 | Billing & subscription | Metering → paket & pembayaran (fase 2 menunggu keputusan bisnis) |
 
-Belum dijadwalkan: admin, API documentation/OpenAPI, siaran scheduler, notifikasi in-app, hapus/ekspor akun, multi-user tenant.
+Detail prioritas dan ketergantungan ada di [`docs/plan/README.md`](./docs/plan/README.md); peta modul kompetitor ada di [`docs/plan/22-feature-map.md`](./docs/plan/22-feature-map.md).
 
 ## Dokumentasi
 
@@ -1603,7 +1672,7 @@ Belum dijadwalkan: admin, API documentation/OpenAPI, siaran scheduler, notifikas
 - [DESIGN](./docs/DESIGN.md) — design system Notify.
 - [AGENT](./docs/AGENT.md) — perintah operasional dan alur kerja.
 - [CLAUDE](./docs/CLAUDE.md) — aturan coding dan batasan perubahan.
-- [Catatan fitur](./docs/feat/) — status implementasi per modul (auth, dashboard, device, messaging, queue, rate limit, admin, audit, app shell).
+- [Catatan fitur](./docs/feat/) — status implementasi per modul (termasuk `20-API-DOCS.md` untuk OpenAPI/Swagger UI yang sudah tersedia).
 - [Plan](./docs/plan/) — backlog yang belum dikerjakan.
 - [Integration tests](./backend/tests/README.md) — tujuan folder dan daftar test.
 
@@ -1617,4 +1686,5 @@ Dokumen PRD/TRD memuat visi dan rencana yang belum tentu sudah diimplementasikan
 - Tambahkan unit test di package terkait dan integration test di `backend/tests/` untuk alur lintas package.
 - Perbarui README/docs saat perilaku, endpoint, atau konfigurasi berubah.
 - Jangan commit `.env` atau kredensial.
+- Bila `backend/go.mod` berubah, jalankan `scripts/vendor-go.sh` dan commit `backend/vendor/` pada commit yang sama.
 - Sebelum commit jalankan `go vet ./...`, `go test ./... -count=1`, dan `npm run build`.

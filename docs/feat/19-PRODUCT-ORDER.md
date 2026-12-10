@@ -5,7 +5,7 @@
 | Modul | PRD2 |
 | Prioritas | P3 / fase lanjutan (di luar roadmap awal) |
 | Status | Belum diimplementasikan |
-| Dokumen acuan | [PRD](../PRD.md) · (belum ada plan; lihat [24-feature-map](../plan/24-feature-map.md)) |
+| Dokumen acuan | [PRD](../PRD.md) · (belum ada plan; lihat [22-feature-map](../plan/22-feature-map.md)) |
 
 ## Tujuan
 
@@ -18,7 +18,7 @@ Mengelola katalog produk dan pesanan via WhatsApp: product management, order man
 
 ## Keputusan Tingkat Roadmap
 
-- Modul ini **tidak** masuk 8 plan awal (25–31) — terlalu jauh dari inti gateway dan tumpang tindih dengan toko/e-commerce yang sudah ditangani tools lain.
+- Modul ini **tidak** masuk roadmap awal di [22-feature-map](../plan/22-feature-map.md) — terlalu jauh dari inti gateway dan tumpang tindih dengan toko/e-commerce yang sudah ditangani tools lain.
 - Dibuat stub agar terdaftar di inventaris fitur; rencana detail menyusul setelah inti (contacts, campaign, CS) stabil.
 
 ## Acceptance Criteria

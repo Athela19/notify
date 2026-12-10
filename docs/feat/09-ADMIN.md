@@ -64,5 +64,6 @@ Akses hanya untuk sesi `super_admin`.
 
 ## Catatan Implementasi
 
-- Belum ada endpoint `/admin/*`, halaman admin, atau middleware role `super_admin`.
-- Skema `users.role` sudah mendukung `super_admin`, tetapi belum ada cara menetapkan role tersebut lewat aplikasi.
+- Belum ada endpoint `/admin/*`, halaman admin, atau middleware role `super_admin`. **Verifikasi khusus (kode terkini):** tidak ada modul admin — `backend/internal/` hanya berisi `apikey, audit, auditapi, auth, broadcast, dashboard, device, media, messaging, platform/{app,auditmeta,config,db,httpapi,httpdocs,logger,metrics,realtime}, queue, retention, tenant, webhook, whatsapp`; router `backend/internal/platform/httpapi/router.go` tidak memasang route `/admin/*`; dan `frontend/src/pages/` tidak punya page admin (hanya `Overview, Devices, Messages, MessageHistory, Broadcast, ApiKeys, Webhooks, Settings`). Satu-satunya penyebutan "admin" di frontend adalah label filter aktor audit (`frontend/src/lib/audit.ts`, `AuditCard.tsx`), bukan console super-admin.
+- Skema `users.role` sudah mendukung `super_admin` (`backend/migrations/0001_auth.sql`: `CHECK (role IN ('user', 'super_admin'))`), tetapi tidak ada kode di `backend/internal/` yang menetapkan/memakai role tersebut, dan belum ada cara menetapkannya lewat aplikasi.
+- Mekanisme status tenant `suspended` sendiri ditegakkan di hilir (worker/engine membaca status tenant — lihat [03-DEVICE](./03-DEVICE.md) dan [07-QUEUE](./07-QUEUE.md)), tetapi **tidak ada** endpoint/UI admin untuk menyetelnya; pengujian fitur ini tetap hanya bisa lewat perubahan data langsung di database.

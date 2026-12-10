@@ -45,7 +45,7 @@ Mengganti ikon bel placeholder di header dengan pusat notifikasi in-app: daftar 
 
 ## 5. Migrasi Database
 
-File baru: `backend/migrations/0011_notifications.sql` (butuh izin skema saat eksekusi).
+File baru: `backend/migrations/0011_notifications.sql` — nomor usulan; pakai nomor pertama yang bebas setelah `0010_message_hidden.sql` saat eksekusi (butuh izin skema).
 
 ```sql
 CREATE TABLE IF NOT EXISTS notifications (
@@ -101,7 +101,7 @@ Semua endpoint tenant-scoped dan hanya untuk user yang login.
 
 ### 6.4 Retensi
 
-- Tambah `Retention.NotificationsDays` (default 90) di config dan job retensi.
+- Tambah `Retention.NotificationsDays` (default 90) di config dan job retensi yang sudah berjalan di `internal/retention` (dijalankan `worker`, env `RETENTION_*`).
 
 ## 7. Frontend
 

@@ -53,7 +53,7 @@ Menegakkan batas pemakaian yang saat ini baru ditampilkan atau masih hardcode:
 
 ## 5. Migrasi Database
 
-File baru: `backend/migrations/0009_limits.sql` (butuh izin skema saat eksekusi).
+File baru: `backend/migrations/0011_limits.sql` — nomor adalah usulan; migrasi `0009_contact_avatars.sql` dan `0010_message_hidden.sql` sudah ada, jadi pakai nomor pertama yang bebas setelah `0010` saat eksekusi (dan jangan pakai ulang `0009`/`0010`). Butuh izin skema saat eksekusi.
 
 ```sql
 CREATE TABLE IF NOT EXISTS system_settings (
@@ -95,7 +95,7 @@ INSERT INTO system_settings (key, value) VALUES
 ON CONFLICT (key) DO NOTHING;
 ```
 
-`rate_limit_counters` dibersihkan oleh job retensi (tambahkan di `internal/retention`).
+`rate_limit_counters` dibersihkan oleh job retensi (tambahkan di `internal/retention` — paket dan job retensi di `worker` sudah berjalan saat sinkronisasi ini).
 
 ## 6. Backend
 

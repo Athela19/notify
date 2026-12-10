@@ -47,7 +47,7 @@ Memenuhi kebutuhan privasi: pengguna dapat mengekspor data akunnya dan menghapus
 
 ## 5. Migrasi Database
 
-File baru: `backend/migrations/0012_account_privacy.sql` (butuh izin skema saat eksekusi).
+File baru: `backend/migrations/0012_account_privacy.sql` — nomor usulan; pakai nomor pertama yang bebas setelah `0010_message_hidden.sql` saat eksekusi (butuh izin skema).
 
 ```sql
 ALTER TABLE users

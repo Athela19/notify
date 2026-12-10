@@ -41,7 +41,7 @@ Widget live-chat WhatsApp yang disematkan ke website tenant: builder + preview, 
 
 ## 5. Migrasi Database (usulan)
 
-`0014_widget.sql` (butuh izin skema):
+`0014_widget.sql` — nomor usulan; pakai nomor pertama yang bebas setelah `0010_message_hidden.sql` saat eksekusi (butuh izin skema):
 
 ```sql
 CREATE TABLE widget_configs (

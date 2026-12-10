@@ -20,14 +20,16 @@ Jika dokumen bertentangan, urutan prioritas: `CLAUDE` → `TRD` → `PRD` → `E
 notif-wa/
 ├── backend/
 │   ├── cmd/
-│   │   ├── api/             # HTTP API (satu-satunya proses yang aktif penuh)
+│   │   ├── api/             # HTTP API
 │   │   ├── migrate/         # runner migrasi SQL
-│   │   ├── worker/          # placeholder queue worker
-│   │   ├── engine/          # placeholder WhatsApp engine
-│   │   └── dispatcher/      # placeholder webhook dispatcher
+│   │   ├── worker/          # queue worker + retention job (aktif, internal/retention)
+│   │   ├── engine/          # WhatsApp engine (whatsmeow; emit event device.*)
+│   │   └── dispatcher/      # webhook delivery (aktif)
+│   ├── vendor/              # dependensi Go ter-vendor (ter-commit, lihat §4)
 │   ├── internal/
-│   │   ├── auth/            # service, handler, sesi, OTP, mailer, rate limit
-│   │   └── platform/        # app, config, db, httpapi, httpdocs, logger
+│   │   ├── apikey/ audit/ auditapi/ auth/ broadcast/ dashboard/ device/
+│   │   ├── media/ messaging/ queue/ retention/ tenant/ webhook/ whatsapp/
+│   │   └── platform/        # app, auditmeta, config, db, httpapi, httpdocs, logger, metrics, realtime
 │   ├── docs/openapi/         # OpenAPI 3.1 yang di-embed (components/, paths/)
 │   └── migrations/          # SQL di-embed lewat migrations/embed.go
 ├── frontend/
@@ -39,7 +41,7 @@ notif-wa/
 └── README.md
 ```
 
-Modul yang sudah diimplementasikan: `auth`, `platform`, `device`, `whatsapp` (engine/session), `messaging`, `queue` (send_message). Modul `webhook`, `apikey`, `admin`, dan `audit` lanjutan masih spesifikasi. Hanya `whatsapp` yang boleh mengimpor `whatsmeow`.
+Modul yang sudah diimplementasikan: `apikey`, `audit`, `auditapi`, `auth`, `broadcast`, `dashboard`, `device`, `media`, `messaging`, `platform`, `queue`, `retention`, `tenant`, `webhook`, dan `whatsapp` (engine/session). Modul `admin` (Super Admin, route `/admin/*`) masih spesifikasi/belum ada. Hanya `whatsapp` yang boleh mengimpor `whatsmeow`.
 
 ## 3. Prasyarat
 
@@ -58,11 +60,10 @@ Database tidak dijalankan oleh Compose. Compose hanya menjalankan aplikasi dan m
 ```bash
 # backend
 cd backend
-go mod download
 go run ./cmd/api             # API server
-go run ./cmd/worker          # placeholder worker
-go run ./cmd/engine          # placeholder engine
-go run ./cmd/dispatcher      # placeholder dispatcher
+go run ./cmd/worker          # queue worker + retention
+go run ./cmd/engine          # WhatsApp engine
+go run ./cmd/dispatcher      # webhook delivery
 go test ./...
 go vet ./...
 
@@ -76,6 +77,8 @@ npm install
 npm run dev
 npm run build
 ```
+
+Dependensi Go di-vendor: `backend/vendor/` ter-commit dan `backend/Dockerfile` build dengan `-mod=vendor`. Setelah `backend/go.mod` berubah (tambah/ubah/hapus dependency), dari root repo jalankan `scripts/vendor-go.sh` (Docker `golang:1.26-alpine`: `go mod download && go mod vendor`) lalu commit hasil `backend/vendor/`. Jangan build dengan asumsi network tersedia di Docker.
 
 Contoh memuat `.env` di PowerShell:
 
@@ -101,6 +104,8 @@ docker compose down
 | Variable | Default | Keterangan |
 |---|---|---|
 | `APP_ENV` | `development` | `production` mengaktifkan cookie Secure secara default |
+| `API_PORT` | — | Port host untuk service `api` di Compose (bukan dibaca binary Go langsung) |
+| `WEB_PORT` | — | Port host untuk service `web` di Compose |
 | `HTTP_ADDR` | `:8080` | Alamat listen API |
 | `APP_BASE_URL` | `http://localhost:5173` | Base URL dashboard; ikut diizinkan CORS; basis URL logo email (`/logo.png`) |
 | `DATABASE_URL` | — | Wajib, DSN PostgreSQL |
@@ -151,7 +156,7 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 3. Jika ada ambiguitas (skema, kontrak, perilaku error), **tanya dulu**.
 4. Buat perubahan sekecil mungkin yang memenuhi requirement.
 5. Verifikasi:
-   - `go vet ./...` dan `go test ./...` untuk backend.
+   - `go vet ./...` dan `go test ./...` untuk backend. Bila `backend/go.mod` berubah, jalankan `scripts/vendor-go.sh` dari root repo agar `backend/vendor/` ikut ter-commit.
    - Test HTTP/integration lintas-package ada di `backend/tests/` dan memakai `TEST_DATABASE_URL` atau `DATABASE_URL` (fallback otomatis ke `.env` di root repo); tanpa keduanya test di-skip.
    - `npm run build` untuk frontend (sudah mencakup `tsc --noEmit`).
    - Saat mengubah route/handler, jalankan `go test ./tests -run TestOpenAPICoversActualRoutes` dan perbarui `backend/docs/openapi/`; jangan biarkan spec menyimpang dari route aktual.
@@ -179,13 +184,13 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 
 | Fase | Fokus | Exit Criteria | Status |
 |---|---|---|---|
-| 1 | Foundation | Register, verifikasi email OTP, login, refresh/logout, profil, reset password, dashboard shell | Sebagian selesai: auth + device CRUD; overview KPI/stats/usage dari DB |
+| 1 | Foundation | Register, verifikasi email OTP, login, refresh/logout, profil, reset password, dashboard shell | Selesai: auth + device CRUD; overview KPI/stats/usage dari DB; dashboard (Overview, Devices, Messages, MessageHistory, Broadcast, ApiKeys, Webhooks, Settings) |
 | 2 | WhatsApp Integration | Pairing, session persistence, reconnect, WebSocket, pulih setelah restart | Selesai: store + lease + pairing + lifecycle + auto-reclaim `disconnected` (bukan user-paused) |
-| 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, chat, siaran | Selesai MVP teks 1:1 + siaran |
-| 4 | Developer Integration | API Key, OpenAPI docs, Webhook + signature + retry, idempotency, rate limit | Sebagian selesai: API Key, webhook, rate limit, dan OpenAPI/Swagger UI (`docs/openapi`, `/swagger/`) |
+| 3 | Messaging Engine | Kirim/terima, queue, status, riwayat, chat, siaran | Selesai MVP teks 1:1 + siaran (+ media); retention job aktif di `worker` |
+| 4 | Developer Integration | API Key, OpenAPI docs, Webhook + signature + retry, idempotency, rate limit | Sebagian besar selesai: API Key, OpenAPI/Swagger UI (`backend/docs/openapi`, `/swagger/`), webhook + dispatcher, idempotency, audit. Rate limit lanjutan (header `X-RateLimit-*`, per API Key) masih roadmap |
 | 5 | Stabilization | Security review, tenant-isolation test, load test, backup/restore, monitoring | Belum |
 | 6 | Pilot Terbatas | Beta tertutup, metrik PRD §2.3 dipantau | Belum |
-| 7 | Future | Media, siaran, scheduler, kontak, analytics, multi-user tenant, billing | Belum |
+| 7 | Future | Scheduler, analytics, multi-user tenant, billing, segmentasi siaran lanjutan | Belum (media dan siaran dasar sudah jalan sejak Fase 3) |
 
 **Spike sebelum Fase 2:** prototipe 1–3 hari untuk memvalidasi pairing, reconnect, pengiriman, receipt, dan perilaku identitas LID dengan `whatsmeow` + PostgreSQL.
 

@@ -8,7 +8,7 @@
 
 Dokumen ini mendefinisikan entitas, kolom kunci, relasi, dan indeks. Skema final dituangkan sebagai migrasi SQL terversi; setiap perubahan skema wajib disetujui (lihat [CLAUDE](./CLAUDE.md) aturan 4).
 
-> **Status implementasi:** migrasi `0001_auth.sql` membuat `tenants`, `users`, `auth_sessions`, `auth_tokens`, dan `audit_logs`. Migrasi `0002_devices.sql` membuat `devices` (§3.6) dengan indeks unik nomor parsial `WHERE phone_number IS NOT NULL AND deleted_at IS NULL` (deviasi dari UNIQUE tanpa soft-delete filter). Tabel §3.3 dan §3.7–3.20 masih spesifikasi.
+> **Status implementasi:** migrasi yang sudah ada di `backend/migrations/`: `0001_auth` membuat `tenants`, `users`, `auth_sessions`, `auth_tokens`, dan `audit_logs`; `0002_devices` membuat `devices` (§3.6) dengan indeks unik nomor parsial `WHERE phone_number IS NOT NULL AND deleted_at IS NULL` (deviasi dari UNIQUE tanpa soft-delete filter); `0003_messaging` membuat `contacts`, `conversations`, `messages`, `message_status_events`, `idempotency_keys`, dan `jobs`; `0004_broadcasts` membuat `broadcasts` dan `broadcast_recipients`; `0005_usage_counters` membuat `usage_counters`; `0006_api_keys` membuat `api_keys`; `0007_webhooks` membuat `webhook_endpoints`, `webhook_events`, dan `webhook_deliveries`; `0008_audit_logs_read` menambah indeks baca `audit_logs`; `0009_contact_avatars` membuat `contact_avatars`; `0010_message_hidden` menambah kolom `messages.hidden_at`. Tabel §3.3 (`tenant_members`) dan §3.19 (`system_settings`) masih spesifikasi dan belum ada di migrasi — jangan dianggap sudah dibuat.
 
 ---
 
@@ -40,7 +40,10 @@ erDiagram
     tenants ||--o{ webhook_endpoints : "memiliki"
     tenants ||--o{ audit_logs : "mencatat"
     tenants ||--o{ usage_counters : "menghitung"
-    tenants ||--o{ system_settings : "override"
+    tenants ||--o{ broadcasts : "memiliki"
+    devices ||--o{ broadcasts : "mengirim siaran"
+    broadcasts ||--o{ broadcast_recipients : "berisi"
+    contacts ||--o| contact_avatars : "avatar"
     users ||--o{ auth_sessions : "login"
     users ||--o{ auth_tokens : "verifikasi"
     devices ||--o{ contacts : "mengenal"
@@ -191,6 +194,22 @@ Constraint:
 - FK komposit `(tenant_id, device_id)` → `devices(tenant_id, id)`
 - Indeks: `(tenant_id, phone_number)`, `(tenant_id, lid)`.
 
+### 3.7b `contact_avatars` (migrasi `0009_contact_avatars`)
+
+Avatar kontak yang diambil dari WhatsApp; satu baris per kontak.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `contact_id` | uuid | PK, FK → `contacts(id)` ON DELETE CASCADE |
+| `tenant_id` | uuid | NOT NULL, FK → `tenants(id)` ON DELETE CASCADE |
+| `url` | text | NOT NULL DEFAULT `''` |
+| `picture_id` | text | NOT NULL DEFAULT `''` |
+| `not_found` | boolean | NOT NULL DEFAULT `false` |
+| `fetched_at` | timestamptz | NULL |
+| `requested_at` | timestamptz | NOT NULL DEFAULT now() |
+
+Indeks: `(tenant_id)`.
+
 ### 3.8 `conversations`
 
 | Kolom | Tipe | Constraint |
@@ -232,6 +251,7 @@ Constraint:
 | `sent_at` | timestamptz | NULL |
 | `delivered_at` | timestamptz | NULL |
 | `read_at` | timestamptz | NULL |
+| `hidden_at` | timestamptz | NULL — ditambah migrasi `0010_message_hidden`; pesan tersembunyi dikeluarkan dari tampilan riwayat |
 
 Constraint:
 - `UNIQUE (device_id, provider_message_id) WHERE provider_message_id IS NOT NULL` — dedup inbound.
@@ -399,9 +419,9 @@ Append-only, tanpa secret.
 | `reason` | text | NULL — wajib untuk aksi admin |
 | `created_at` | timestamptz | NOT NULL DEFAULT now() |
 
-Indeks aktual: `(tenant_id, created_at DESC)`, `(action, created_at DESC)`. Indeks `(resource_type, resource_id)` dapat ditambahkan saat halaman investigasi admin dikerjakan.
+Indeks aktual: `(tenant_id, created_at DESC)` dan `(action, created_at DESC)` dari `0001_auth`; migrasi `0008_audit_logs_read` menambah indeks baca `audit_logs_tenant_created_id_idx` pada `(tenant_id, created_at DESC, id DESC)` dan `audit_logs_tenant_action_created_idx` pada `(tenant_id, action, created_at DESC)`. Indeks `(resource_type, resource_id)` dapat ditambahkan saat halaman investigasi admin dikerjakan.
 
-### 3.19 `system_settings`
+### 3.19 `system_settings` (spesifikasi, belum dibuat)
 
 | Kolom | Tipe | Constraint |
 |---|---|---|
@@ -409,6 +429,8 @@ Indeks aktual: `(tenant_id, created_at DESC)`, `(action, created_at DESC)`. Inde
 | `value` | jsonb | NOT NULL |
 | `scope` | text | NOT NULL, CHECK (`global`,`tenant`) DEFAULT `global` |
 | `tenant_id` | uuid | NULL |
+
+> Belum ada di migrasi `0001`–`0010`; tabel ini adalah spesifikasi sebelum dibuat, bukan skema yang sudah berjalan.
 
 `UNIQUE (key, scope, tenant_id)`; `CHECK (scope = 'global' OR tenant_id IS NOT NULL)`.
 
@@ -488,7 +510,9 @@ Aturan hapus:
 | `jobs` | `(status, run_at)`, `(status, locked_until)`, `(tenant_id, status)` |
 | `idempotency_keys` | PK `(tenant_id, key)`, `(expires_at)` |
 | `webhook_deliveries` | `(endpoint_id, created_at DESC)`, `(status, next_attempt_at)` |
-| `audit_logs` | `(tenant_id, created_at DESC)`, `(action, created_at DESC)` |
+| `contact_avatars` | PK `(contact_id)`, `(tenant_id)` (migrasi `0009`) |
+| `messages` (`hidden_at`) | Indeks visibilitas `(tenant_id, created_at DESC) WHERE hidden_at IS NULL` (migrasi `0010`) |
+| `audit_logs` | `(tenant_id, created_at DESC)`, `(tenant_id, created_at DESC, id DESC)`, `(tenant_id, action, created_at DESC)` (migrasi `0001` + `0008`) |
 
 Partisi bulanan pada `messages` disiapkan bila volume tumbuh; tidak wajib di MVP.
 
@@ -506,6 +530,8 @@ Partisi bulanan pada `messages` disiapkan bila volume tumbuh; tidak wajib di MVP
 ---
 
 ## 9. Retensi & Pembersihan
+
+Job retensi aktif dijalankan binary `worker` (`backend/internal/retention`, dikontrol `RETENTION_*`); tabel di bawah adalah kebijakan dan statusnya, bukan janji bahwa seluruh baris sudah terverifikasi diuji.
 
 | Data | Retensi | Aksi job |
 |---|---|---|

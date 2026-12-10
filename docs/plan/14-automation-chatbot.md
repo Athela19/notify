@@ -14,7 +14,7 @@ Otomasi respons: autoreply berbasis keyword, aturan pemicu, jadwal aktif autorep
 
 | Area | Fakta |
 |---|---|
-| Inbound | Webhook pesan masuk → parse → simpan `messages` + upsert `contacts`; belum ada hook otomasi. |
+| Inbound | Engine WhatsApp menerima pesan masuk → parse → simpan `messages` + upsert `contacts` (bukan jalur webhook keluar); belum ada hook otomasi. |
 | Scope | Chat hanya 1:1; grup/channel/Status diabaikan (TRD §2). |
 | Autoreply | Tidak ada modul; tidak ada tabel rules. |
 
@@ -42,7 +42,7 @@ Otomasi respons: autoreply berbasis keyword, aturan pemicu, jadwal aktif autorep
 
 ## 5. Migrasi Database (usulan)
 
-`0013_automation.sql` (butuh izin skema):
+`0013_automation.sql` — nomor usulan; pakai nomor pertama yang bebas setelah `0010_message_hidden.sql` saat eksekusi (butuh izin skema):
 
 ```sql
 CREATE TABLE autoreply_rules (

@@ -26,7 +26,7 @@ Memungkinkan tenant menjadwalkan siaran pada waktu tertentu, melihat status terj
 |---|---|
 | Kolom `scheduled_at` + status `scheduled` | Segmentasi kontak lanjutan |
 | Pembuatan siaran terjadwal via UI/API | Pengulangan otomatis (recurring siaran) |
-| Proses worker/dispatcher yang memulai siaran jatuh tempo | Template pesan |
+| Proses di `worker` yang memulai siaran jatuh tempo (`dispatcher` hanya untuk delivery webhook, bukan siaran) | Template pesan |
 | Edit jadwal dan cancel sebelum mulai | A/B testing |
 | Zona waktu tenant pada tampilan dan validasi | Penjadwalan per penerima |
 | Notifikasi/toast status terjadwal | Billing |
@@ -46,7 +46,7 @@ Memungkinkan tenant menjadwalkan siaran pada waktu tertentu, melihat status terj
 
 ## 5. Migrasi Database
 
-File baru: `backend/migrations/0010_broadcast_schedule.sql` (butuh izin skema saat eksekusi).
+File baru: `backend/migrations/0011_broadcast_schedule.sql` — nomor adalah usulan; `0010_message_hidden.sql` sudah ada, jadi pakai nomor pertama yang bebas setelah `0010` saat eksekusi. Butuh izin skema saat eksekusi.
 
 ```sql
 ALTER TABLE broadcasts

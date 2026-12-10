@@ -46,7 +46,7 @@ Memungkinkan satu tenant dipakai beberapa user dengan role berbeda, tanpa mengub
 
 ## 5. Migrasi Database
 
-File baru: `backend/migrations/0013_tenant_members.sql` (butuh izin skema saat eksekusi).
+File baru: `backend/migrations/0013_tenant_members.sql` — nomor usulan; pakai nomor pertama yang bebas setelah `0010_message_hidden.sql` saat eksekusi (butuh izin skema). `internal/tenant` sudah ada sebagai paket workspace (profil tenant) dan diperluas oleh plan ini.
 
 ```sql
 CREATE TABLE IF NOT EXISTS tenant_members (

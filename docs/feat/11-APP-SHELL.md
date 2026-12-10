@@ -12,7 +12,7 @@ Menyelaraskan shell aplikasi (sidebar, header, token, komponen `ui/*`) dengan [D
 ## Sudah ada (fase ini)
 
 - Token warna/spacing/radius di `tailwind.config.js` + `index.css` sesuai DESIGN §2 / §12.
-- Sidebar navy `#14233F` (240px), item 42px, active primary blue; **label Indonesia** (Utama: Ringkasan, Perangkat, Percakapan, Riwayat Pesan, Siaran; Pengembang: Kunci API, Webhook; Akun: Pengaturan).
+- Sidebar navy `#14233F` (240px), item 42px, active primary blue; **label Indonesia** (Utama: Ringkasan, Perangkat, Percakapan, Riwayat Pesan, Siaran; Pengembang: Kunci API, Webhook; Akun: Pengaturan). **Tidak ada link Swagger/Dokumentasi API di sidebar** — terverifikasi di `frontend/src/components/layout/Sidebar.tsx` (section hanya Utama/Pengembang/Akun, tanpa item dokumentasi). Swagger UI backend tersedia di `/swagger/` bila `SWAGGER_ENABLED=true` (lihat [05-API-KEY](./05-API-KEY.md)), tetapi tidak ditautkan dari shell frontend.
 - Desktop sidebar tetap kiri (`fixed` + `md:pl-sidebar`); drawer mobile **dibuka dari kanan**, ditutup lewat tombol `X`, overlay, atau `Escape`.
 - Header 72px: **notifikasi placeholder** + `UserMenu` (tanpa search global di header). Profil hanya menampilkan nama (tanpa role). Di mobile: logo kiri; notifikasi placeholder + tombol burger kanan; profil hanya tampil di desktop.
 - Layout content bg `#F7F8FA`; max content 1600px.
@@ -88,7 +88,7 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 
 ### Restyle halaman lain ke DESIGN
 
-- [x] Ringkasan (Overview) — KPI 2×2 di mobile + label Indonesia, grafik periode (tanpa subheadline), aktivitas terbaru (headline saja, infinite scroll, scrollbar internal card), kuota (data API)
+- [x] Ringkasan (Overview) — KPI 2×2 di mobile + label Indonesia, grafik periode (tanpa subheadline), aktivitas terbaru (headline saja, infinite scroll, scrollbar internal card), Total Pengeluaran masih placeholder (perhitungan Rp.500/pesan belum terimplementasi, lihat [02-DASHBOARD](./02-DASHBOARD.md))
 - [x] Devices — `PageHeader` search/filter, `ResponsiveDataList`, pagination 10/page desktop, infinite scroll mobile, aksi `RowActionsMenu`
 - [x] Messages — search/filter di panel percakapan (khusus layout chat); modal pilih nomor menaruh device/search di slot `header` `Dialog`, terpisah dari data list
 - [x] Riwayat Pesan — `ResponsiveDataList`, mobile infinite scroll, status `StatusBadge`, aksi `RowActionsMenu`
@@ -98,14 +98,14 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 - [x] Tenant realtime WS (`/api/v1/realtime/ws`) untuk Devices + Siaran; polling jadi fallback
 - [x] Settings — skeleton loading + Card/Input token
 - [x] Auth pages — AuthLayout background `bg-background` + card shadow
-- [x] API Keys / Webhooks
+- [x] API Keys / Webhooks — restyle selesai; halaman `frontend/src/pages/ApiKeys.tsx` dan `frontend/src/pages/Webhooks.tsx` ada dan memakai pola list shared yang sama
 
 ### Fitur produk terkait shell (cross-link)
 
 | Fitur | Status | File |
 |---|---|---|
 | Dashboard overview + stats API | Selesai MVP | [02-DASHBOARD](./02-DASHBOARD.md) |
-| API Documentation di nav | Belum | [02-DASHBOARD](./02-DASHBOARD.md) |
+| API Documentation di nav | Belum — sidebar tidak punya link Swagger/Dokumentasi API (`frontend/src/components/layout/Sidebar.tsx`); Swagger UI ada di backend `/swagger/` bila `SWAGGER_ENABLED=true` | [05-API-KEY](./05-API-KEY.md) |
 | Admin (Super Admin) | Belum | [09-ADMIN](./09-ADMIN.md) |
 | Light/dark mode | Belum (P1) | [02-DASHBOARD](./02-DASHBOARD.md) |
 

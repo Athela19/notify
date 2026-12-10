@@ -44,7 +44,7 @@ Kampanye pemasaran berseri: campaign builder, audience segmentation (di atas mod
 
 ## 5. Migrasi Database (usulan)
 
-`0012_campaigns.sql` (butuh izin skema):
+`0012_campaigns.sql` — nomor usulan; pakai nomor pertama yang bebas setelah `0010_message_hidden.sql` saat eksekusi (butuh izin skema):
 
 ```sql
 CREATE TABLE campaigns (

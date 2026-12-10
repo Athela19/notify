@@ -52,7 +52,7 @@ Menaikkan kapasitas kirim secara **bertahap dan terlihat seperti manusia**, buka
 
 ## 5. Migrasi Database
 
-File baru: `backend/migrations/0011_send_pacing.sql` (butuh izin skema saat eksekusi).
+File baru: `backend/migrations/0011_send_pacing.sql` — nomor adalah usulan; `0009`/`0010` sudah terpakai dan plan lain juga mengusulkan `0011`, jadi pakai nomor pertama yang bebas setelah `0010` saat eksekusi. Butuh izin skema saat eksekusi.
 
 ```sql
 ALTER TABLE contacts

@@ -4,8 +4,8 @@
 |---|---|
 | Modul | CON |
 | Prioritas | P1 |
-| Status | Belum diimplementasikan |
-| Dokumen acuan | [PRD](../PRD.md) · [25-contact-management](../plan/25-contact-management.md) |
+| Status | Belum diimplementasikan (modul manajemen kontak; tabel `contacts` otomatis sudah ada) |
+| Dokumen acuan | [PRD](../PRD.md) · [12-contact-management](../plan/12-contact-management.md) |
 
 ## Tujuan
 
@@ -13,8 +13,8 @@ Mengelola database kontak/pelanggan WhatsApp secara manual: daftar, tambah, impo
 
 ## Yang Sudah Ada di Kode Hari Ini
 
-- Tabel `contacts` (`backend/migrations/0003_messaging.sql`): `tenant_id`, `device_id`, `jid`, `lid`, `phone_number`, `display_name`; dibuat/diperbarui otomatis dari pesan masuk di `internal/messaging/store.go`.
-- Unique index `(tenant_id, phone_number)` dan `(tenant_id, lid)`.
+- Tabel `contacts` (`backend/migrations/0003_messaging.sql`): `tenant_id`, `device_id`, `jid`, `lid`, `phone_number`, `display_name`; dibuat/diperbarui otomatis via `UpsertContact` di `internal/messaging/store.go` (jalur pesan masuk maupun pengiriman keluar di `internal/messaging/service.go`).
+- Unique `(device_id, jid)`; index biasa `(tenant_id, phone_number)` dan `(tenant_id, lid)`.
 - Tidak ada UI, tidak ada modul `internal/contacts`, tidak ada endpoint `/contacts*`, tidak ada grup/tag/custom fields.
 
 ## Requirement (ringkas)
@@ -25,13 +25,13 @@ Mengelola database kontak/pelanggan WhatsApp secara manual: daftar, tambah, impo
 - FR-CON-004 Group & Tag; FR-CON-005 Custom fields; FR-CON-006 Segmentation.
 - FR-CON-007 Validasi nomor + deteksi duplikat.
 
-Detail requirement dan acceptance ada di plan 25.
+Detail requirement dan acceptance ada di plan 12.
 
 ## Acceptance Criteria
 
-- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 25 tuntas.
+- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 12 tuntas.
 
 ## Catatan Implementasi
 
 - Tabel `contacts` diisi otomatis dari jalur inbound; jangan dihapus saat pembangunan modul ini.
-- Migrasi `0009_contact_avatars.sql` (branch WIP, belum ter-commit) menambahkan avatar kontak; koordinasikan penomoran migrasi saat mulai.
+- Migrasi `0009_contact_avatars.sql` sudah ter-commit (`contact_avatars`); jangan pakai ulang nomornya, migrasi kontak berikutnya mulai dari nomor tertinggi yang ada.

@@ -43,8 +43,8 @@ Temuan berikut sudah terlihat dari kode saat plan disusun. Audit tahap A wajib m
 | Area | Temuan | Target |
 |---|---|---|
 | Kontrol native di luar `components/ui` | `pages/MessageHistory.tsx` memakai `<button>` mentah untuk kartu mobile. | Ganti dengan `ListRowButton`/`Pressable` atau primitif yang sesuai. |
-| Kontrol native di luar `components/ui` | `components/webhooks/WebhookFormDialog.tsx` memakai `<input type="checkbox">` mentah. | Tambah `Checkbox` di `components/ui` lalu pakai di dialog. |
-| Kartu KPI | `pages/Overview.tsx` merakit kartu KPI langsung dengan `Card` + markup lokal. | Tambah `StatCard`/`KpiCard` di `components/ui` bila pola dipakai ulang; pakai di dashboard. |
+| Kontrol native di luar `components/ui` | `components/webhooks/WebhookFormDialog.tsx` memakai `<input type="checkbox">` mentah. | Tambah `Checkbox` di `components/ui` lalu pakai di dialog. **(Sudah ditutup:** `Checkbox.tsx` kini ada di `components/ui` dan dipakai dialog tersebut.) |
+| Kartu KPI | `pages/Overview.tsx` merakit kartu KPI langsung dengan `Card` + markup lokal. | Tambah `StatCard`/`KpiCard` di `components/ui` bila pola dipakai ulang; pakai di dashboard. **(Sudah ditutup:** `StatCard.tsx` kini ada di `components/ui`; `components/ui` berjumlah 40 file.) |
 | Jarak antar-section | Sebagian halaman memakai `gap-4`/`space-y-4` untuk blok utama, padahal standar 24px. | Seragamkan jarak section utama ke 24px; jarak internal mengikuti skala 4px. |
 | Tipografi mikro | Beberapa teks informatif memakai `text-[10px]`/`text-[11px]`. | Naikkan ke caption 12px untuk informasi penting; 11px hanya untuk metadata sekunder. |
 | Hex di luar token | `components/messages/MessageStatusIcon.tsx` memakai `#93C5FD`; `components/ui/Avatar.tsx` menyimpan palet hex lokal. | Petakan ke token (`brand-300`, `brand-100`, dan seterusnya) atau dokumentasikan palet sebagai token. |

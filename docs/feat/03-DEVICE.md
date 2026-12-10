@@ -55,7 +55,8 @@ any ──unrecoverable──► error
 | Restore session setelah restart engine | Selesai (claim `connected` + keepAlive) |
 | Reconnect otomatis penuh (advanced) | Selesai: reclaim `disconnected` + backoff; Disconnect manual = `user-paused` |
 | Limit device | Ditunda |
-| Webhook `device.*` | Ditunda |
+| Webhook `device.connected`/`device.disconnected`/`device.logged_out` | Selesai — di-emit `internal/whatsapp` (`emitDeviceEvent`/`emitDeviceEventByID`) dan dapat disubscribe (lihat [06-WEBHOOK](./06-WEBHOOK.md)) |
+| Webhook `device.temporary_ban` | Belum sebagai event webhook — ban sementara saat ini hanya dicatat di log (`handleTemporaryBan`, `internal/whatsapp/session.go`) dan memublikasikan status `suspended`; nama event ini **tidak** ada di `supportedEvents` `internal/webhook/service.go`, jadi belum dapat disubscribe/dikirim sebagai webhook |
 
 ## Kontrak API
 
@@ -100,6 +101,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - [x] Delete menghapus kredensial session (engine orphan purge) dan membatalkan job/pesan/siaran tertunda.
 - [x] QR dan session tidak muncul di log (redaction + `qr issued` tanpa payload).
 - [x] Tenant suspend enforcement: worker menunda job, engine melepas lease tanpa hapus session, reaktivasi tanpa pairing ulang (plan 05).
+- [x] Event webhook `device.connected`/`device.disconnected`/`device.logged_out` di-emit engine `internal/whatsapp` dan dapat disubscribe; `device.temporary_ban` belum (hanya log + status `suspended`, lihat Keputusan).
 
 ## Catatan Implementasi
 
@@ -138,7 +140,7 @@ Error terkait: `NOT_FOUND`, `VALIDATION_ERROR`, `EMAIL_NOT_VERIFIED`, `DEVICE_AL
 - Suspended diaktifkan lewat **activate**, bukan connect langsung.
 - Bridge API↔Engine = `device_bus_events` + hub in-memory.
 - Dashboard realtime: `GET /api/v1/realtime/ws` (tenant) mem-patch list Devices saat `device.status`; pairing tetap `/devices/:id/ws`. Polling list Devices hanya fallback (15s transitional / 60s idle) saat WS putus.
-- Webhook `device.*` ditunda; audit aksi user ditulis.
+- Webhook device **sudah di-emit** (bukan ditunda): `device.connected`/`device.disconnected`/`device.logged_out` dipancarkan best-effort lewat `emitDeviceEvent`/`emitDeviceEventByID` di `backend/internal/whatsapp/device_events.go`, dipanggil dari `pairing.go` dan `session.go`; ketiganya termasuk `supportedEvents` di `backend/internal/webhook/service.go` sehingga dapat disubscribe tenant. Pengecualian: `device.temporary_ban` saat ini hanya muncul sebagai field log di `handleTemporaryBan` (`internal/whatsapp/session.go`) — tidak dipanggil lewat `EmitBestEffort` dan tidak ada di `supportedEvents`, jadi belum terkirim sebagai webhook. Audit aksi user tetap ditulis.
 
 ### Deviasi
 
@@ -166,6 +168,6 @@ Manual: api + engine → Connect/scan; Disconnect → Reconnect/Connect tanpa QR
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | Dev/test only; ditolak di production |
 | `VITE_APP_NAME` | `notify` | Nama companion di perangkat tertaut WhatsApp |
 
-### Audit UI � response feedback (toast)
+### Audit UI � response feedback (toast)
 
 - Panel pairing QR: error HTTP connect, event socket `error`, dan QR gagal render kini tampil sebagai toast; panel tetap menampilkan status generik + tombol "Coba lagi". State `message` di PairingPanel dihapus.

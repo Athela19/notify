@@ -82,10 +82,10 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 - [x] Tenant dibuat otomatis dalam transaksi yang sama dengan user; `tenant_id` dari klien diabaikan.
 - [x] Password tersimpan sebagai hash Argon2id, tidak pernah di log.
 - [x] Login gagal berulang dibatasi dan respons tidak membocorkan keberadaan email.
-- [ ] Akun `unverified` ditolak saat membuat device/API Key. *(Menunggu modul devices/API keys.)*
+- [x] Akun `unverified` ditolak saat membuat device/API Key. Ditegakkan lewat `requireVerified` di `backend/internal/device/service.go` dan `backend/internal/apikey/service.go` (membalas `403 EMAIL_NOT_VERIFIED`); modul devices/API keys sudah terimplementasi.
 - [x] Reset password mencabut seluruh sesi aktif (P1).
-- [x] Daftar sesi aktif dapat dilihat; sesi lain dapat dicabut tanpa menyentuh sesi user lain.
-- [x] Nama workspace, timezone, dan kode negara dapat diubah oleh user terverifikasi.
+- [x] Endpoint backend daftar sesi aktif tetap tersedia; UI sesi dihapus dari Settings (keputusan 2026-12-10: Settings hanya profil pengguna).
+- [x] Endpoint backend `GET/PATCH /tenant` tetap tersedia; form workspace dihapus dari Settings (keputusan 2026-12-10).
 
 ## Catatan Implementasi
 
@@ -134,9 +134,8 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 - Setelah login/verifikasi berhasil, cache `me` dihapus agar data sesi diambil ulang dari `GET /auth/me`. Perubahan profil memicu refetch `me`, bukan menimpa cache dengan objek buatan frontend.
 - Lupa password memakai alur yang sama: kirim kode OTP ke email, lalu atur password baru di `/reset-password`.
 - `services/http.ts` menangani refresh single-flight, retry 401 sekali, dan header CSRF otomatis.
-- Settings mencakup ubah nama, ubah email (dengan OTP), ubah password, form workspace (nama, timezone, kode negara), dan daftar sesi aktif.
-- Form workspace memakai `Select` berisi `Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`, `Asia/Singapore`, dan `UTC`; setelah simpan, cache `useMe` diinvalidasi agar nama/timezone baru langsung dipakai.
-- Kartu sesi menampilkan perangkat dari `user_agent`, IP, waktu terakhir dipakai, dan badge "Sesi ini". Pencabutan memakai dialog konfirmasi; bila sesi saat ini dicabut, pengguna diarahkan ke `/login`.
+- Settings (redesign 2026-12-10) hanya berisi profil pengguna: ubah nama, ubah email (dengan OTP), dan ubah password. Layout lebar penuh (`w-full`, tanpa `max-w-4xl`) dengan semua field 1 kolom bertumpuk dalam Card terpisah per bagian; tidak ada grid 2 kolom dan tidak ada tampilan teknis.
+- Form workspace dan daftar sesi aktif dihapus dari UI Settings beserta komponen pendukungnya (`components/settings/WorkspaceForm.tsx`, `SessionsCard.tsx`, `hooks/useTenant.ts`, `services/tenant.ts`, serta `authApi.listSessions`/`revokeSession`, tipe `SessionInfo`/`TenantUpdateInput`, dan `authKeys.sessions` di frontend). Endpoint backend terkait tidak diubah.
 - `formatDateTime(value, timeZone)` di `src/lib/format.ts` memakai cache `Intl.DateTimeFormat` per timezone. `useFormatDateTime()` membaca timezone tenant dari `useMe`, sehingga tanggal di Overview, Devices, Messages, dan Siaran mengikuti workspace, bukan zona waktu browser.
 
 ### Verifikasi
@@ -156,7 +155,7 @@ npm run build
 
 Integrasi diuji end-to-end: register → OTP → verifikasi → login → rotasi refresh → deteksi reuse → ubah nama → ubah email → reset password → logout.
 
-### Audit UI � response feedback (toast)
+### Audit UI � response feedback (toast)
 
 - Response aksi tidak lagi tampil di Alert inline: gagal login/daftar/lupa-password/reset-password/verifikasi email, serta `notice` (redirect pasca-reset) dan `ssoError` (gagal SSO Google) kini tampil sebagai toast.
-- Field error validasi tetap inline di input (bukan toast). Halaman `/settings` (Profil, Sesi, Workspace): error mutation ? toast; error query ? toast + fallback "Coba lagi" yang memanggil `refetch()`.
+- Field error validasi tetap inline di input (bukan toast). Halaman `/settings` (Profil, Email, Password): error mutation ? toast; error query ? toast + fallback "Coba lagi" yang memanggil `refetch()`.

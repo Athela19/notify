@@ -4,7 +4,7 @@
 |---|---|
 | Modul | AUDIT |
 | Prioritas | P0 |
-| Status | Selesai — audit tulis utama, API baca cursor/filter, tab Audit |
+| Status | Selesai — audit tulis utama, API baca cursor/filter; UI audit di Settings dihapus (keputusan 2026-12-10) |
 | Dokumen acuan | [PRD](../PRD.md) · [ERD §3.18](../ERD.md) · [TRD §4.3](../TRD.md) |
 
 ## Tujuan
@@ -40,8 +40,8 @@ Aturan:
 - [ ] Aksi admin memuat alasan.
 - [x] Tidak ada secret atau isi pesan di audit log.
 - [x] Entri tidak dapat diubah atau dihapus dari aplikasi.
-- [x] Audit log dapat difilter di halaman admin (P1).
-- [ ] Retensi 12 bulan dijalankan oleh job.
+- [x] Audit log dapat difilter di tab **Audit** halaman Settings (bukan halaman admin — modul admin belum ada, lihat [09-ADMIN](./09-ADMIN.md)).
+- [x] Retensi 12 bulan dijalankan oleh job retensi di worker (`internal/retention/cleanupAudit`, `AuditDays` default 365; env `RETENTION_*`).
 
 ## Kebutuhan UI
 
@@ -57,8 +57,8 @@ Aturan:
 - Entri memuat actor user/API key, tenant, resource, IP, request ID, dan reason opsional. Secret/token/OTP/isi pesan tidak dicatat. Helper `internal/platform/auditmeta` membangun entri dari request dan mengisi `actor_id` API key dengan key ID.
 - Endpoint baca `GET /api/v1/audit-logs` memakai cursor `(created_at,id)` menurun, default limit 50/maksimum 100, filter `action`, `resource_type`, `actor_type`, `from`, `to` (RFC3339). Handler berada di paket `internal/auditapi` untuk menghindari import cycle `auth` ↔ `audit`.
 - UI: tab **Audit** di Settings (`components/settings/AuditCard.tsx`) memakai infinite query, filter aksi/resource/aktor/rentang tanggal, tabel klik-baris, dialog detail `request_id`/`reason`, dan tombol muat lebih banyak.
-- Retensi 12 bulan belum aktif; dikerjakan di plan 12.
+- Retensi 12 bulan **sudah aktif** (klaim lama "belum aktif" tidak berlaku lagi): `internal/retention` berjalan sebagai goroutine di `cmd/worker` (`backend/cmd/worker/main.go` membuat `retention.New(...)` dan menjalankannya dengan konteks terpisah). Langkah audit di `backend/internal/retention/audit.go` menghapus `audit_logs` lebih tua dari cutoff `RETENTION_AUDIT_DAYS` (default **365 hari**, `internal/platform/config/config.go`); job aktif secara default (`RETENTION_ENABLED` default `true`, interval default 6 jam, `RETENTION_BATCH` default 1000, `RETENTION_DRY_RUN` untuk mode hitung saja). Penghapusan oleh job retensi ini adalah pengecualian terjadwal dari aturan append-only aplikasi.
 
-### Audit UI � response feedback (toast)
+### Audit UI � response feedback (toast)
 
 - Error query audit log ? toast `Gagal memuat audit log`; inline `Alert` diganti panel fallback dengan tombol "Coba lagi" (`refetch()`); tabel disembunyikan saat error.

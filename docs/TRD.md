@@ -3,16 +3,16 @@
 | Atribut | Nilai |
 |---|---|
 | **Versi** | 1.1 |
-| **Status** | Implementasi bertahap — Authentication selesai |
-| **Backend** | Go (modular monolith) |
-| **Frontend** | React + Vite + TypeScript |
+| **Status** | Implementasi bertahap — modul inti sudah berjalan; admin/scheduler/rate-limit lanjutan masih roadmap |
+| **Backend** | Go 1.26 (modular monolith) |
+| **Frontend** | React 19.3 + Vite 8.3 + TypeScript 7 |
 | **Database** | PostgreSQL 15+ |
 | **Antrean** | PostgreSQL (`jobs`), tanpa Redis di MVP |
-| **Integrasi WhatsApp** | `github.com/tulir/whatsmeow` (protokol tidak resmi) |
+| **Integrasi WhatsApp** | `go.mau.fi/whatsmeow` (protokol tidak resmi) |
 
 **Dokumen terkait:** [PRD](./PRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md)
 
-> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks & media MVP (enqueue + worker + engine send/inbound/receipt + Messages chat + riwayat + detail/resend + media + Siaran) sudah berjalan. Binary `dispatcher` masih placeholder; Webhook, API Key, dan modul bisnis lain belum. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
+> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks & media MVP (enqueue + worker + engine send/inbound/receipt + Messages chat + riwayat + detail/resend + media + Siaran), API Key, Webhook (termasuk dispatcher), audit, dashboard, dan OpenAPI/Swagger (`/swagger/`) sudah berjalan. Semua binary di `backend/cmd/` nyata: `api`, `worker` (queue + retention), `engine` (WhatsApp), `dispatcher` (webhook delivery), `migrate`. Yang masih roadmap: modul admin (`/admin/*`), rate limit lanjutan (header `X-RateLimit-*`), dan pesan terjadwal. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
 
 ---
 
@@ -41,7 +41,7 @@ flowchart TB
     ENGINE --> STORE[(wa_store schema)]
 ```
 
-Proses yang dapat dijalankan terpisah dari binary yang sama: `api`, `worker`, `engine`, `webhook-dispatcher`.
+Proses yang dapat dijalankan terpisah: `api`, `worker`, `engine`, `dispatcher` (dari `backend/cmd/`), plus `migrate` untuk migrasi.
 
 ### 1.2 Frontend
 
@@ -61,7 +61,7 @@ Tanggung jawab: Authentication UI, Dashboard, Device Management, QR Display, Inb
 
 Modul: `auth`, `tenant`, `device`, `messaging`, `conversation`, `queue`, `webhook`, `apikey`, `admin`, `audit`, `whatsapp` (adapter), `platform` (config, logging, http).
 
-Saat ini hanya `auth` dan `platform` yang ada di kode. Migrasi `0001_auth.sql` membuat `tenants`, `users`, `auth_sessions`, `auth_tokens`, dan `audit_logs`.
+Semua modul tersebut sudah ada di kode: `apikey`, `audit`, `auditapi`, `auth`, `broadcast`, `dashboard`, `device`, `media`, `messaging`, `queue`, `retention`, `tenant`, `webhook`, `whatsapp`, dan `platform/{app,auditmeta,config,db,httpapi,httpdocs,logger,metrics,realtime}`. Migrasi yang ada: `0001_auth` (`tenants`, `users`, `auth_sessions`, `auth_tokens`, `audit_logs`), `0002_devices`, `0003_messaging` (`contacts`, `conversations`, `messages`, `message_status_events`, `idempotency_keys`, `jobs`), `0004_broadcasts`, `0005_usage_counters`, `0006_api_keys`, `0007_webhooks`, `0008_audit_logs_read` (indeks audit), `0009_contact_avatars`, `0010_message_hidden` (`messages.hidden_at`), plus `embed.go`.
 
 Aturan dependensi:
 
@@ -117,6 +117,7 @@ Aturan tambahan:
 - PostgreSQL terkelola/eksternal (pengembangan memakai Neon PostgreSQL 18) dengan backup terjadwal.
 - Reverse proxy Nginx (sudah ada di image web) atau Caddy dengan TLS otomatis.
 - Redis tidak diperlukan pada MVP (opsional untuk rate limiting/pub-sub di masa depan).
+- Dependensi Go di-vendor: `backend/vendor/` ter-commit, dihasilkan `scripts/vendor-go.sh` (Docker `golang:1.26-alpine`: `go mod download && go mod vendor`); `backend/Dockerfile` memakai `COPY vendor` + `go build -mod=vendor`. Setelah `backend/go.mod` berubah, wajib menjalankan `scripts/vendor-go.sh` dan meng-commit hasilnya.
 - Migrasi dijalankan manual dan terkontrol lewat `go run ./cmd/migrate up` sebelum deploy; runner memakai advisory lock.
 - Konfigurasi lewat environment variable; `.env` dibaca Compose, sedangkan binary Go membaca environment proses.
 - CI minimal: `go vet`, `go test`, dan `npm run build`, lalu build image.
@@ -142,7 +143,7 @@ Single VPS berarti downtime saat maintenance atau kegagalan host. Diterima pada 
 | Semantik pengiriman | At-most-once untuk hasil ambigu; Webhook at-least-once |
 | Cakupan chat | Hanya 1:1; grup & Status diabaikan |
 
-Parameter awal yang dapat ditinjau: device 2/tenant, API key 5/tenant, webhook 3/tenant, retensi pesan 30 hari, harga pesan Rp.500/pesan (revisi 2026-11-18: tanpa kuota harian), siaran & scheduler fase lanjutan.
+Parameter awal yang dapat ditinjau: device 2/tenant (target desain; belum ditegakkan di kode saat ini), API key 5/tenant, webhook 3/tenant, retensi pesan 30 hari, harga pesan Rp500/pesan (keputusan produk 2026-11-18: tanpa kuota harian — implementasi pricing-nya belum terverifikasi berjalan di kode dan tidak boleh diklaim sudah jalan), siaran sudah ada, scheduler fase lanjutan.
 
 ### 1.8 Open Questions
 
@@ -272,8 +273,13 @@ Versioning: versi mayor pada path (`/v1`). Breaking change hanya pada versi baru
 | GET | `/dashboard/overview` | Data overview |
 | GET | `/dashboard/stats?period=` | Statistik periode |
 | GET | `/dashboard/activities?limit=&offset=` | Aktivitas terbaru (default 20, max 50; `offset` untuk infinite scroll) |
-| GET | `/health/live` | Liveness |
-| GET | `/health/ready` | Readiness |
+| GET | `/tenant` | Profil tenant saat ini |
+| GET | `/audit-logs` | Log audit tenant (read, lihat migrasi `0008_audit_logs_read`) |
+| GET | `/realtime/ws` | WebSocket realtime tenant (lihat §2.8) |
+| GET | `/health/live` | Liveness (alias `/api/v1/health/live`) |
+| GET | `/health/ready` | Readiness (alias `/api/v1/health/ready`) |
+| GET | `/internal/metrics` | Metrics Prometheus (di luar `/api/v1`; token/loopback) |
+| GET | `/swagger/` | Swagger UI + spec OpenAPI, hanya bila `SWAGGER_ENABLED` (spec di `backend/docs/openapi/`) |
 
 **Admin (P1, hanya Super Admin)**
 
@@ -433,7 +439,7 @@ Rate limit autentikasi saat ini mengirim `Retry-After` pada `429`. Header `X-Rat
 
 Untuk `message.delivered`/`message.failed`, `data` memuat `message_id`, `client_reference`, `status`, `occurred_at`, dan `failure_code` bila gagal.
 
-**Event yang didukung:** `device.connected`, `device.disconnected`, `device.logged_out`, `message.received`, `message.sent`, `message.delivered`, `message.read`, `message.failed`, `webhook.test`.
+**Event yang didukung:** `device.connected`, `device.disconnected`, `device.logged_out`, `device.temporary_ban`, `message.received`, `message.sent`, `message.delivered`, `message.read`, `message.failed`, `webhook.test`. Event `device.*` sudah di-emit WhatsApp engine; delivery dijalankan binary `dispatcher`.
 
 **Header request:**
 
@@ -637,10 +643,10 @@ Proteksi SSRF:
 | Ubah email per user | 5 / jam |
 | Lupa password per IP / email | 10 / jam / 3 per jam |
 | Reset password per IP | 20 / 15 menit |
-| Harga pesan outbound | Rp.500 per pesan (dapat diubah via `system_settings`) |
+| Harga pesan outbound | Rp500 per pesan — keputusan produk 2026-11-18 (dapat diubah via konfigurasi); implementasi pricing belum terverifikasi berjalan di kode |
 
 - Rate limit autentikasi saat ini in-memory per proses (`backend/internal/auth/ratelimit.go`).
-- **Revisi 2026-11-18:** kuota harian outbound (500/hari) dibatalkan. Tidak ada `DAILY_LIMIT_EXCEEDED`. Pemakaian dihitung sebagai biaya Rp.500 per pesan outbound; counter di `usage_counters` menjadi basis metering.
+- **Revisi 2026-11-18:** kuota harian outbound (500/hari) dibatalkan secara keputusan produk (plan 03/04). Tidak ada `DAILY_LIMIT_EXCEEDED`. Pemakaian dihitung sebagai biaya Rp500 per pesan outbound; counter di `usage_counters` menjadi basis metering. Catatan status: kode pricing Rp500/pesan belum terverifikasi ada — bedakan "keputusan produk" dari "sudah diimplementasikan".
 - Rate limit per IP untuk endpoint publik dan per API Key untuk endpoint terautentikasi.
 - Rate limit autentikasi mengirim `Retry-After` pada `429`. Header `X-RateLimit-*` belum diterapkan.
 
@@ -653,7 +659,7 @@ Proteksi SSRF:
 
 ### 3.17 Retensi
 
-Job terjadwal menghapus data sesuai tabel retensi di [ERD §9](./ERD.md). Penghapusan berjalan per batch dengan batas waktu agar tidak mengunci tabel. Metadata agregat tanpa konten dan tanpa identitas dapat dipertahankan.
+Job terjadwal menghapus data sesuai tabel retensi di [ERD §9](./ERD.md). Penghapusan berjalan per batch dengan batas waktu agar tidak mengunci tabel. Metadata agregat tanpa konten dan tanpa identitas dapat dipertahankan. Implementasi: job retensi aktif dijalankan binary `worker` (`backend/internal/retention`, dikontrol `RETENTION_*`).
 
 ### 3.18 Graceful Shutdown
 
@@ -840,47 +846,47 @@ Integration test WhatsApp memakai akun uji terpisah; test yang memerlukan protok
 - [x] Tenant dibuat otomatis; klien tidak dapat menentukan `tenant_id`.
 - [x] Password tersimpan sebagai hash Argon2id.
 - [x] Login gagal berulang dibatasi.
-- [ ] Akun belum terverifikasi tidak dapat membuat device/API Key. *(Menunggu modul devices/API keys.)*
+- [x] Akun belum terverifikasi tidak dapat membuat device/API Key (`EMAIL_NOT_VERIFIED`).
 
 **Device**
 
-- [ ] Membuat device dengan batas ditegakkan.
-- [ ] QR tampil, diperbarui otomatis, pairing berhasil.
-- [ ] Status koneksi mengikuti event engine.
-- [ ] Session pulih setelah restart tanpa scan ulang.
-- [ ] Disconnect mempertahankan session; Logout menghapusnya.
-- [ ] Delete device membatalkan job tertunda dan menghapus kredensial session.
-- [ ] Akses device tenant lain → `404` (diuji).
+- [x] Membuat device. *(Batas device per tenant belum ditegakkan di kode saat ini.)*
+- [x] QR tampil, diperbarui otomatis, pairing berhasil.
+- [x] Status koneksi mengikuti event engine.
+- [x] Session pulih setelah restart tanpa scan ulang.
+- [x] Disconnect mempertahankan session; Logout menghapusnya.
+- [x] Delete device membatalkan job tertunda dan menghapus kredensial session.
+- [ ] Akses device tenant lain → `404` (diuji). *(Belum dicentang: bukti test lintas-tenant per endpoint belum diaudit di dokumen ini.)*
 
 **Messaging**
 
-- [ ] Kirim pesan teks via dashboard dan REST API.
-- [ ] API mengembalikan `202` + `message_id`; pemrosesan asynchronous.
-- [ ] Pesan masuk 1:1 diterima, dideduplikasi, disimpan.
-- [ ] Status bergerak sesuai receipt dan tidak pernah mundur.
-- [ ] Riwayat dapat difilter dan dipaginasi cursor.
+- [x] Kirim pesan teks via dashboard dan REST API.
+- [x] API mengembalikan `202` + `message_id`; pemrosesan asynchronous.
+- [x] Pesan masuk 1:1 diterima, dideduplikasi, disimpan.
+- [x] Status bergerak sesuai receipt dan tidak pernah mundur.
+- [ ] Riwayat dapat difilter dan dipaginasi cursor. *(Paginasi page + cursor tersedia di route; status acceptance per filter belum diaudit ulang.)*
 - [x] Messages (chat) menampilkan percakapan, unread count, dan dapat membalas.
 - [x] Siaran multi-penerima dengan progress dan cancel.
-- [ ] Request ulang dengan key sama tidak membuat pesan ganda; payload berbeda ditolak.
+- [ ] Request ulang dengan key sama tidak membuat pesan ganda; payload berbeda ditolak. *(Mekanisme idempotency ada di `idempotency_keys`; verifikasi acceptance belum diaudit ulang.)*
 
 **API Key**
 
-- [ ] Key ditampilkan sekali dan dapat dipakai mengirim pesan.
-- [ ] Key yang dicabut langsung ditolak.
-- [ ] Key tidak dapat mengakses tenant lain.
+- [x] Key ditampilkan sekali dan dapat dipakai mengirim pesan.
+- [x] Key yang dicabut langsung ditolak.
+- [ ] Key tidak dapat mengakses tenant lain. *(Belum dicentang: bukti test lintas-tenant belum diaudit ulang.)*
 
 **Webhook**
 
-- [ ] Membuat endpoint dan mengirim event uji.
-- [ ] `message.received` dan event status diteruskan.
-- [ ] Signature + timestamp dapat diverifikasi dengan contoh kode.
-- [ ] Retry sesuai kebijakan (maks. 5 percobaan, backoff).
-- [ ] Delivery history tersedia dan redeliver manual berfungsi.
-- [ ] URL internal/privat (SSRF) ditolak.
+- [x] Membuat endpoint dan mengirim event uji.
+- [x] `message.received` dan event status diteruskan.
+- [ ] Signature + timestamp dapat diverifikasi dengan contoh kode. *(Mekanisme HMAC ada; contoh kode di dokumen ini belum ditambah.)*
+- [x] Retry sesuai kebijakan (maks. 5 percobaan, backoff).
+- [x] Delivery history tersedia dan redeliver manual berfungsi.
+- [ ] URL internal/privat (SSRF) ditolak. *(Belum dicentang: bukti acceptance belum diaudit ulang.)*
 
 **Rate Limit**
 
-- [ ] Rate limit API dan limit harian ditegakkan dengan header benar.
+- [ ] Rate limit API ditegakkan dengan header `X-RateLimit-*` yang benar. *(Header belum diterapkan; kuota harian outbound sudah dibatalkan 2026-11-18, diganti keputusan metering Rp500/pesan yang implementasinya belum terverifikasi.)*
 - [ ] Limit dapat diubah lewat konfigurasi tanpa deploy.
 
 **Reliability**

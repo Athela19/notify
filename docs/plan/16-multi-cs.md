@@ -45,7 +45,7 @@ Mengelola banyak customer service dalam satu tenant: assignment percakapan ke CS
 
 ## 5. Migrasi Database (usulan)
 
-`0011_multi_cs.sql` (butuh izin skema saat eksekusi):
+`0011_multi_cs.sql` — nomor usulan; pakai nomor pertama yang bebas setelah `0010_message_hidden.sql` saat eksekusi (butuh izin skema):
 
 ```sql
 ALTER TABLE conversations

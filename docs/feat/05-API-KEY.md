@@ -4,7 +4,7 @@
 |---|---|
 | Modul | API |
 | Prioritas | P0 |
-| Status | Selesai — API key, Bearer auth, scope, rate limit, UI |
+| Status | Selesai — API key, Bearer auth, scope, rate limit, UI; OpenAPI/Swagger UI tersedia di `/swagger/` bila `SWAGGER_ENABLED=true` |
 | Dokumen acuan | [PRD](../PRD.md) · [TRD §2](../TRD.md) |
 
 ## Tujuan
@@ -66,7 +66,7 @@ Scope default: `messages:send`, `messages:read`. `POST /messages` dan `POST /con
 - [x] Key yang dicabut langsung ditolak (`401 UNAUTHORIZED`).
 - [x] Key tidak dapat mengakses data tenant lain.
 - [x] Key tidak diterima lewat query string.
-- [ ] Dokumentasi OpenAPI tersedia dan sesuai implementasi.
+- [x] Dokumentasi OpenAPI tersedia dan sesuai implementasi: spesifikasi di-embed dari `backend/docs/openapi` dan disajikan Swagger UI di `/swagger/` oleh `internal/platform/httpdocs` — hanya bila `SWAGGER_ENABLED=true` (default `false`, lihat `internal/platform/config/config.go` dan pemasangan `Docs` di `cmd/api/main.go`). Sidebar frontend tidak menautkan halaman ini (lihat [11-APP-SHELL](./11-APP-SHELL.md)).
 - [x] `last_used_at` diperbarui saat key dipakai (maks. sekali per menit).
 
 ## Catatan Implementasi
@@ -77,7 +77,7 @@ Scope default: `messages:send`, `messages:read`. `POST /messages` dan `POST /con
 - Key yang dicabut/kedaluwarsa langsung ditolak (tanpa cache). Tenant suspended → `403 ACCOUNT_SUSPENDED`. Request Bearer tidak diwajibkan mengirim `Origin`, sehingga integrasi server-to-server bisa memakai `POST /messages`.
 - Audit `apikey.create` dan `apikey.revoke` dicatat lewat `internal/audit`; request API key yang gagal di audit-guard tercatat sebagai `actor_type = api_key`.
 - UI `/api-keys`: shared `PageHeader`, `SearchInput`, `FilterSelect`, `ResponsiveDataList`, `Pagination`, `Dialog`, `Badge`, `EmptyState`; secret tampil sekali di dialog terpisah dengan tombol salin, dan pencabutan memakai konfirmasi.
-- Batasan: rate limit in-memory tidak konsisten antar-instance; dokumentasi OpenAPI belum dibuat.
+- Batasan: rate limit in-memory tidak konsisten antar-instance. Dokumentasi OpenAPI **sudah** dibuat dan di-embed (`backend/docs/openapi`, disajikan `internal/platform/httpdocs` di `/swagger/` hanya bila `SWAGGER_ENABLED=true`); tidak ada link ke sana dari sidebar frontend.
 
 ### Verifikasi
 
@@ -89,6 +89,6 @@ cd frontend && npm run build
 
 Manual: buat key → salin secret → `curl -H "Authorization: Bearer <key>" /api/v1/devices` → cabut key → request berikutnya `401`.
 
-### Audit UI � response feedback (toast)
+### Audit UI � response feedback (toast)
 
 - Dialog "Buat kunci API": response server non-field ? toast; field error dari API (`fields.*`) diikat ke input Nama kunci/Kedaluwarsa lewat prop `fields` (dulu `error` string yang ditampilkan di Alert). Alert inline kini hanya untuk validasi klien + field error yang tidak terikat input.

@@ -5,7 +5,7 @@
 | Modul | PRV |
 | Prioritas | P1 |
 | Status | Belum diimplementasikan |
-| Dokumen acuan | [PRD](../PRD.md) · [21-account-privacy](../plan/21-account-privacy.md) |
+| Dokumen acuan | [PRD](../PRD.md) · [20-account-privacy](../plan/20-account-privacy.md) |
 
 ## Tujuan
 
@@ -14,8 +14,9 @@ Hak subjek data: ekspor seluruh data akun (pesan, kontak, audit, pengaturan) dan
 ## Yang Sudah Ada di Kode Hari Ini
 
 - Modul auth (register/login/verify/reset/sessions) dan audit log sudah berjalan.
-- Retensi 30 hari untuk pesan (job retention) sudah berjalan.
-- Tidak ada endpoint ekspor, tidak ada alur hapus akun, tidak ada job purge.
+- Halaman Pengaturan (`frontend/src/pages/Settings.tsx`) hanya berisi profil, ganti email, ganti password, `WorkspaceForm`, sesi, dan audit log — tidak ada ekspor/hapus akun.
+- Retensi pesan (job retention, default `RETENTION_MESSAGES_DAYS=30` di `internal/platform/config`) sudah berjalan.
+- Tidak ada endpoint ekspor, tidak ada alur hapus akun, tidak ada job purge akun.
 
 ## Requirement (ringkas)
 
@@ -24,13 +25,13 @@ Hak subjek data: ekspor seluruh data akun (pesan, kontak, audit, pengaturan) dan
 - FR-PRV-003 Konfirmasi kuat (ketik ulang nama tenant / password) + pencatatan audit `account.delete`.
 - FR-PRV-004 Sesuai UU PDP (Indonesia) dan praktik terbaik privasi.
 
-Detail ada di plan 21.
+Detail ada di plan 20.
 
 ## Acceptance Criteria
 
-- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 21 tuntas.
+- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 20 tuntas.
 
 ## Catatan Implementasi
 
-- Hapus akun ≠ suspend (admin plan 17). Keduanya harus dibedakan jelas di UI dan audit.
-- Koordinasi dengan plan 22 (multi-user): hapus akun terakhir vs transfer ownership tenant.
+- Hapus akun ≠ suspend (admin plan 05). Keduanya harus dibedakan jelas di UI dan audit.
+- Koordinasi dengan plan 15 (multi-user): hapus akun terakhir vs transfer ownership tenant.

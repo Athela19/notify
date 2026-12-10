@@ -4,8 +4,8 @@
 |---|---|
 | Modul | APIDOC |
 | Prioritas | P0 |
-| Status | Selesai |
-| Dokumen acuan | [05-API-KEY](./05-API-KEY.md) · [TRD §2](../TRD.md) · [14-swagger](../plan/14-swagger.md) |
+| Status | Diimplementasikan |
+| Dokumen acuan | [05-API-KEY](./05-API-KEY.md) · [TRD §2](../TRD.md) · [07-swagger](../plan/07-swagger.md) |
 
 ## Tujuan
 
@@ -13,7 +13,7 @@ Dokumentasi API interaktif berbasis OpenAPI 3.1 yang akurat terhadap implementas
 
 ## Yang Sudah Ada di Kode
 
-- Spec OpenAPI 3.1 di [`backend/docs/openapi/openapi.yaml`](../../backend/docs/openapi/openapi.yaml), dipecah ke `components/` dan `paths/` per domain.
+- Spec OpenAPI 3.1 di [`backend/docs/openapi/openapi.yaml`](../../backend/docs/openapi/openapi.yaml), dipecah ke `components/` dan `paths/` per domain (auth, tenant, devices, messaging, broadcasts, dashboard, health, api-keys, webhooks, audit).
 - Package [`backend/docs/openapi`](../../backend/docs/openapi/embed.go) meng-embed spec, sehingga Swagger UI dan sumber dokumentasi memakai satu file yang sama.
 - Handler [`backend/internal/platform/httpdocs`](../../backend/internal/platform/httpdocs/handler.go) menyajikan UI di `/swagger/` dan spec di `/swagger/openapi/…`.
 - Swagger UI `5.35.1` di-vendor di `httpdocs/assets` (bundle, standalone preset, CSS, lisensi/NOTICE). Tidak ada aset yang disalin ke frontend.
@@ -22,6 +22,7 @@ Dokumentasi API interaktif berbasis OpenAPI 3.1 yang akurat terhadap implementas
 - Spec memuat **65 operasi publik**. `/internal/metrics` sengaja tidak didokumentasikan sebagai API publik.
 - Coverage test [`backend/tests/openapi_coverage_test.go`](../../backend/tests/openapi_coverage_test.go) membandingkan route literal di `internal/**/routes.go` + `internal/platform/httpapi/router.go` dengan spec, dan gagal bila ada route yang hilang atau route fiktif.
 - Nginx frontend mem-proxy `/swagger/` ke API dan mengarahkan `/swagger` ke `/swagger/`.
+- Sidebar frontend **tidak** punya link Dokumentasi API (`frontend/src/components/layout/Sidebar.tsx` hanya berisi Ringkasan, Perangkat, Percakapan, Riwayat Pesan, Siaran, Kunci API, Webhook, Pengaturan); Swagger hanya dapat diakses via `/swagger/` di backend.
 
 ## Requirement
 
@@ -30,7 +31,7 @@ Dokumentasi API interaktif berbasis OpenAPI 3.1 yang akurat terhadap implementas
 - FR-APIDOC-003 Try It Out mutation berfungsi (interceptor `notify_csrf` → `X-CSRF-Token`).
 - FR-APIDOC-004 Test cakupan route (`backend/tests/openapi_coverage_test.go`) ikut `go test ./...`.
 
-Detail ada di plan 14 (Tahap A spec+test, Tahap B UI+verifikasi).
+Detail ada di plan 07.
 
 ## Acceptance Criteria
 
@@ -68,8 +69,8 @@ Lint menghasilkan peringatan non-blocking untuk license tanpa URL, server `local
 
 ## Catatan Implementasi
 
-- Dokumentasi admin (`/admin/*`) ditambahkan saat plan 17 mendarat, pada perubahan yang sama.
+- Dokumentasi admin (`/admin/*`) ditambahkan saat plan 05 mendarat, pada perubahan yang sama. Saat ini belum ada route admin di `router.go`.
 - `/internal/metrics` tidak pernah didokumentasikan sebagai API publik.
 - Webhook memakai API utama `/api/v1/webhooks`; `cmd/dispatcher` adalah worker pengiriman keluar, bukan HTTP API mandiri.
-- `GET /api/v1/usage` masih memakai kontrak `outbound_limit`/`outbound_remaining` sampai plan 16/23 diterapkan.
+- `GET /api/v1/usage` masih memakai kontrak `outbound_limit`/`outbound_remaining` sampai plan 03/04 diterapkan.
 - Integration test `backend/tests/*_integration_test.go` membutuhkan database valid. Kegagalan kredensial database bukan kegagalan fitur dokumentasi ini.

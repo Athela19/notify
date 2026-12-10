@@ -5,7 +5,7 @@
 | Modul | NTF |
 | Prioritas | P2 |
 | Status | Belum diimplementasikan |
-| Dokumen acuan | [PRD](../PRD.md) · [19-in-app-notifications](../plan/19-in-app-notifications.md) |
+| Dokumen acuan | [PRD](../PRD.md) · [18-in-app-notifications](../plan/18-in-app-notifications.md) |
 
 ## Tujuan
 
@@ -13,9 +13,9 @@ Notifikasi in-app + badge unread realtime ke pengguna dashboard (device terhubun
 
 ## Yang Sudah Ada di Kode Hari Ini
 
-- Realtime WebSocket tenant (`/api/v1/realtime/ws`) sudah tersedia.
+- Transport realtime tenant sudah ada: route `/api/v1/realtime/ws` (`internal/platform/httpapi/router.go`, `internal/platform/realtime`), client `frontend/src/services/realtime.ts` + `frontend/src/hooks/useTenantRealtime.ts`. Ini baru transport, bukan fitur notification center.
 - Sumber event device/siaran/webhook sudah ada (metering + handler).
-- Tidak ada tabel `notifications`, tidak ada bell/badge di AppShell, tidak ada preferensi notifikasi.
+- Fitur notifikasi in-app belum ada: tidak ada tabel `notifications` (migrasi 0001–0010), tidak ada halaman/preferensi notifikasi. Di header hanya ada ikon bell placeholder statis bertuliskan "Belum ada notifikasi" (`frontend/src/components/layout/Header.tsx`) — tanpa badge, tanpa data, tanpa binding realtime.
 
 ## Requirement (ringkas)
 
@@ -24,11 +24,11 @@ Notifikasi in-app + badge unread realtime ke pengguna dashboard (device terhubun
 - FR-NTF-003 Deduplikasi `(user_id, type, resource_id, day)`.
 - FR-NTF-004 Push via WebSocket realtime yang sudah ada; tidak menambah komponen baru.
 
-Detail ada di plan 19.
+Detail ada di plan 18.
 
 ## Acceptance Criteria
 
-- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 19 tuntas.
+- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 18 tuntas.
 
 ## Catatan Implementasi
 

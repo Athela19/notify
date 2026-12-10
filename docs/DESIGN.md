@@ -261,10 +261,13 @@ The source of truth for UI primitives is `frontend/src/components/ui`. Pages, di
 | Dropdown, row action menu | `DropdownMenu`, `RowActionsMenu` |
 | Clickable row/card/surface | `ListRowButton`, `ListRow`, `Pressable` |
 | Data list, responsive list, table | `DataList`, `ResponsiveDataList`, `DataTable` |
-| Loading, empty, error state | `Skeleton`, `DataListSkeleton`, `ListEmptyState`, `ListErrorState` |
+| Loading, empty, error state | `Skeleton`, `DataListSkeleton`, `ListEmptyState`, `ListErrorState`, `EmptyState` |
 | Status and data type display | `StatusBadge`, `Badge` |
-| Form controls | `Input`, `Select`, `Textarea`, `FileInput` |
-| Container and feedback | `Card`, `Dialog`, `Toast`, `Pagination` |
+| Form controls | `Input`, `Select`, `Textarea`, `FileInput`, `Checkbox` |
+| KPI / statistic card | `StatCard` |
+| Avatar and identity display | `Avatar` |
+| Detail rows | `DetailRow` |
+| Container and feedback | `Card`, `Dialog`, `ModalStage`, `Toast`, `Alert`, `Pagination` |
 
 List state (debounced search, filters, page, mobile accumulation) is shared via `hooks/useListState.ts`; pages must not reimplement debounce, reset-page, or mobile row accumulation.
 
@@ -303,7 +306,7 @@ Avoid excessive shadows and decorative borders.
 
 ### 6.2 KPI / Statistic Cards
 
-Used to display important dashboard metrics.
+Used to display important dashboard metrics. Use the shared `StatCard` component (`frontend/src/components/ui/StatCard.tsx`) instead of hand-building KPI cards in pages.
 
 Structure:
 - Icon container.
@@ -362,7 +365,7 @@ Every button must have appropriate hover, focus, disabled, and loading states.
 
 ### 6.4 Input Fields
 
-Use the shared `Input`, `SearchInput`, `Select`, `FilterSelect`, `Textarea`, and `FileInput` components. Do not use raw form controls outside `components/ui`.
+Use the shared `Input`, `SearchInput`, `Select`, `FilterSelect`, `Textarea`, `FileInput`, and `Checkbox` components. Do not use raw form controls outside `components/ui`.
 
 Specifications:
 - Height: 40px.
@@ -733,34 +736,46 @@ Build reusable UI components. The shared primitives already live in `frontend/sr
 src/
 ├── components/
 │   ├── ui/                 # Shared primitives — source of truth
-│   │   ├── PageHeader.tsx
-│   │   ├── PageTitle.tsx
-│   │   ├── SectionHeader.tsx
-│   │   ├── SearchInput.tsx
-│   │   ├── FilterSelect.tsx
-│   │   ├── SearchFilterBar.tsx
-│   │   ├── ListToolbar.tsx
+│   │   ├── Alert.tsx
+│   │   ├── Avatar.tsx
+│   │   ├── Badge.tsx
 │   │   ├── Button.tsx
 │   │   ├── ButtonLink.tsx
+│   │   ├── Card.tsx
+│   │   ├── Checkbox.tsx
+│   │   ├── DataList.tsx
+│   │   ├── DataListSkeleton.tsx
+│   │   ├── DataTable.tsx
+│   │   ├── DetailRow.tsx
+│   │   ├── Dialog.tsx
+│   │   ├── DropdownMenu.tsx
+│   │   ├── EmptyState.tsx
+│   │   ├── FileInput.tsx
+│   │   ├── FilterSelect.tsx
 │   │   ├── IconButton.tsx
-│   │   ├── MenuItem.tsx
+│   │   ├── Input.tsx
+│   │   ├── ListEmptyState.tsx
+│   │   ├── ListErrorState.tsx
 │   │   ├── ListRow.tsx
 │   │   ├── ListRowButton.tsx
-│   │   ├── Pressable.tsx
-│   │   ├── DataList.tsx
-│   │   ├── ResponsiveDataList.tsx
-│   │   ├── DataTable.tsx
-│   │   ├── EmptyState.tsx
-│   │   ├── Input.tsx
-│   │   ├── Select.tsx
-│   │   ├── Textarea.tsx
-│   │   ├── FileInput.tsx
-│   │   ├── Card.tsx
-│   │   ├── Dialog.tsx
-│   │   ├── Toast.tsx
-│   │   ├── Badge.tsx
+│   │   ├── ListToolbar.tsx
+│   │   ├── MenuItem.tsx
+│   │   ├── ModalStage.tsx
+│   │   ├── PageHeader.tsx
+│   │   ├── PageTitle.tsx
 │   │   ├── Pagination.tsx
-│   │   └── Skeleton.tsx
+│   │   ├── Pressable.tsx
+│   │   ├── ResponsiveDataList.tsx
+│   │   ├── RowActionsMenu.tsx
+│   │   ├── SearchFilterBar.tsx
+│   │   ├── SearchInput.tsx
+│   │   ├── SectionHeader.tsx
+│   │   ├── Select.tsx
+│   │   ├── Skeleton.tsx
+│   │   ├── StatCard.tsx
+│   │   ├── StatusBadge.tsx
+│   │   ├── Textarea.tsx
+│   │   └── Toast.tsx
 │   ├── layout/             # Shell: Header, Sidebar, Layout
 │   └── <feature>/          # Feature composition only
 ├── pages/

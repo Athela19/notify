@@ -5,7 +5,7 @@
 | Modul | AUT |
 | Prioritas | P2 (fase lanjutan) |
 | Status | Belum diimplementasikan |
-| Dokumen acuan | [PRD](../PRD.md) · [28-automation-chatbot](../plan/28-automation-chatbot.md) |
+| Dokumen acuan | [PRD](../PRD.md) · [14-automation-chatbot](../plan/14-automation-chatbot.md) |
 
 ## Tujuan
 
@@ -25,11 +25,11 @@ Otomasi respons dan interaksi: autoreply berbasis keyword, keyword rules, jadwal
 - FR-AUT-005 Flow builder (canvas sederhana) — fase lanjutan.
 - FR-AUT-006 AI chatbot + knowledge base — fase lanjutan, perlu keputusan produk (sumber model, biaya, guardrail).
 
-Detail ada di plan 28.
+Detail ada di plan 14.
 
 ## Acceptance Criteria
 
-- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 28 tuntas.
+- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 14 tuntas.
 
 ## Catatan Implementasi
 

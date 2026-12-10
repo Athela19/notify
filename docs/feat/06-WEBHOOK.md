@@ -30,6 +30,7 @@ Mengirim event platform ke endpoint tenant secara real-time, aman (HMAC), dan ta
 | `message.delivered` | Pesan diterima perangkat penerima |
 | `message.read` | Pesan dibaca |
 | `message.failed` | Pengiriman gagal |
+| `device.temporary_ban` | **Belum dapat disubscribe** — ban sementara WhatsApp saat ini hanya dicatat di log engine (`handleTemporaryBan`, `internal/whatsapp/session.go`) dan memublikasikan status `suspended`; event ini tidak ada di `supportedEvents` (`internal/webhook/service.go`: `device.connected`/`device.disconnected`/`device.logged_out` + event pesan di atas) sehingga belum pernah di-emit sebagai webhook |
 
 ### FR-WEB-003 Signature
 
@@ -119,7 +120,7 @@ function verify(rawBody: string, timestamp: string, signatures: string[], secret
 
 - Migrasi `0007_webhooks.sql`: `webhook_endpoints`, `webhook_events`, `webhook_deliveries` dengan indeks tenant/status, retensi kandidat, dan klaim delivery.
 - Secret endpoint dienkripsi AES-256-GCM memakai `WEBHOOK_SECRET_KEY` (32 byte hex / 64 karakter). Secret hanya dikembalikan saat create/rotate; list/get hanya menampilkan `has_secret`.
-- Outbox ditulis dalam transaksi yang sama untuk `message.received`, `message.sent`, `message.delivered`, `message.read`, `message.failed`. Event device ditulis best-effort setelah status berubah.
+- Outbox ditulis dalam transaksi yang sama untuk `message.received`, `message.sent`, `message.delivered`, `message.read`, `message.failed`. Event device (`device.connected`/`device.disconnected`/`device.logged_out`) ditulis best-effort setelah status berubah, dipancarkan engine `internal/whatsapp` lewat `emitDeviceEvent`/`emitDeviceEventByID` (`device_events.go`). `device.temporary_ban` belum termasuk: hanya field log di `handleTemporaryBan` (`internal/whatsapp/session.go`), tidak ada di `supportedEvents` `internal/webhook/service.go`.
 - Dispatcher klaim atomik `FOR UPDATE SKIP LOCKED`, konkurensi 4, signature `X-Notify-Signature: v1=<hex>` atas `timestamp.body`, timestamp Unix detik. Rotasi menyimpan secret lama dan menambahkan signature kedua selama 24 jam.
 - SSRF dicek saat koneksi: DNS di-resolve, IP privat/loopback/link-local/metadata ditolak, redirect dinonaktifkan, proxy tidak dipakai, body respons dibatasi 2 KB.
 - HTTP API: list/create/update/delete/rotate-secret/test/deliveries/redeliver, semua sesi + CSRF dan audit aksi tulis (`webhook.*`).

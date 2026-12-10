@@ -17,7 +17,7 @@ Mengubah tabel `contacts` (yang saat ini hanya diisi otomatis dari pesan masuk) 
 | Skema | `contacts` (migration `0003_messaging.sql`): `tenant_id`, `device_id`, `jid`, `lid`, `phone_number`, `display_name`; index unik tenant+phone dan tenant+lid. |
 | Modul backend | Tidak ada; kontak dibuat di `internal/messaging/store.go` (upsert saat inbound). |
 | Frontend | Tidak ada halaman kontak. |
-| WIP | Migrasi `0009_contact_avatars.sql` (belum ter-commit) menambah avatar kontak — koordinasikan penomoran saat eksekusi. |
+| WIP | Migrasi `0009_contact_avatars.sql` **sudah ter-commit** dan menambah avatar kontak; `0010_message_hidden.sql` juga sudah ada — penomoran migrasi plan ini harus mulai setelah `0010`. |
 
 ## 3. Ruang Lingkup
 
@@ -45,7 +45,7 @@ Mengubah tabel `contacts` (yang saat ini hanya diisi otomatis dari pesan masuk) 
 
 ## 5. Migrasi Database (usulan)
 
-`0010_contacts.sql` (butuh izin skema saat eksekusi):
+`0011_contacts.sql` — nomor usulan; `0010_message_hidden.sql` sudah ada, pakai nomor pertama yang bebas setelah `0010` saat eksekusi (butuh izin skema):
 
 ```sql
 ALTER TABLE contacts ADD COLUMN IF NOT EXISTS notes text;
@@ -137,4 +137,4 @@ CREATE TABLE contact_custom_values (
 
 - Nomor tanpa country code saat impor — wajib E.164/Normalisasi + laporan error jelas.
 - Impor besar membebani DB — wajib stream + chunk, bukan insert satu per satu.
-- Koordinasi penomoran migrasi dengan WIP avatar (`0009`).
+- Koordinasi penomoran migrasi dengan migrasi avatar (`0009`, sudah ter-commit) dan `0010_message_hidden.sql`.

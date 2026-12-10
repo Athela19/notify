@@ -5,7 +5,7 @@
 | Modul | MUT |
 | Prioritas | P1 (prasyarat Multi-CS) |
 | Status | Belum diimplementasikan |
-| Dokumen acuan | [PRD](../PRD.md) · [22-multi-user-tenant](../plan/22-multi-user-tenant.md) |
+| Dokumen acuan | [PRD](../PRD.md) · [15-multi-user-tenant](../plan/15-multi-user-tenant.md) |
 
 ## Tujuan
 
@@ -13,23 +13,24 @@ Mengelola banyak user dalam satu tenant: anggota, undangan (email), peran (owner
 
 ## Yang Sudah Ada di Kode Hari Ini
 
-- Skema `users` mendukung `role` (termasuk `super_admin`); saat ini tenant efektif 1:1 dengan user (MVP).
+- Modul `internal/tenant` **ada**, tetapi hanya workspace settings single-user: `GET/PATCH /api/v1/tenant` (`internal/tenant/routes.go`, field nama/status/timezone/kode negara), dipakai via `frontend/src/services/tenant.ts`, `frontend/src/hooks/useTenant.ts`, dan `WorkspaceForm` di halaman Settings. Ini bukan membership/undangan/role.
+- Skema `users.role` hanya mengizinkan `'user'` dan `'super_admin'` (`backend/migrations/0001_auth.sql`); peran `owner`/`admin`/`member` belum ada di skema.
 - Session management sudah ada (buat/cabut sesi) — dipakai untuk isolasi sesi anggota.
-- Tidak ada tabel undangan/membership, tidak ada UI anggota, tidak ada penetapan role.
+- Tidak ada tabel undangan/membership di migrasi 0001–0010, tidak ada endpoint/UI anggota, tidak ada penetapan role.
 
 ## Requirement (ringkas)
 
 - FR-MUT-001 Daftar anggota + peran; FR-MUT-002 undang via email (token, kedaluwarsa) ; FR-MUT-003 ubah/cabut peran; FR-MUT-004 keluarkan anggota.
-- FR-MUT-005 Ownership transfer bila owner dihapus (koordinasi plan 21/22).
-- FR-MUT-006 Batas perangkat/key/webhook tetap per tenant (plan 16).
+- FR-MUT-005 Ownership transfer bila owner dihapus (koordinasi plan 20/15).
+- FR-MUT-006 Batas perangkat/key/webhook tetap per tenant (plan 03).
 
-Detail ada di plan 22.
+Detail ada di plan 15.
 
 ## Acceptance Criteria
 
-- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 22 tuntas.
+- [ ] Tidak ada satu pun di atas yang diklaim selesai sampai plan 15 tuntas.
 
 ## Catatan Implementasi
 
-- Prasyarat untuk Multi-CS (plan 26) dan kebijakan role `super_admin` (plan 17).
-- Seed role pertama: pembuat tenant = `owner`.
+- Prasyarat untuk Multi-CS (plan 16) dan kebijakan role `super_admin` (plan 05).
+- Peran `owner`/`admin`/`member` dan seed pembuat tenant belum ada di skema saat ini (hanya `user`/`super_admin`); bila diadopsi, perlu migrasi dan keputusan produk baru.

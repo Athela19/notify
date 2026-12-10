@@ -4,7 +4,7 @@
 |---|---|
 | Modul | QUEUE |
 | Prioritas | P0 |
-| Status | Selesai untuk `send_message` MVP + job retensi worker + observability |
+| Status | Selesai untuk `send_message` MVP + job retensi worker + observability; pengiriman webhook ditangani proses terpisah `cmd/dispatcher` |
 | Dokumen acuan | [PRD](../PRD.md) · [TRD §3.4–3.9](../TRD.md) · [ERD §3.12](../ERD.md) |
 
 ## Tujuan
@@ -29,13 +29,14 @@ Worker klaim job → `stage=dispatching` → publish command ke `device_bus_even
 | Backpressure 1000 queued/tenant | Selesai |
 | Klasifikasi error FR-QUEUE-003 | Selesai dasar |
 | Tenant suspend enforcement di worker | Selesai (plan 05) |
+| Webhook delivery (outbox) | Selesai — proses terpisah `cmd/dispatcher` (`webhook.NewDispatcher(...).Run`), bukan tipe job di tabel `jobs` |
 
 ## Catatan Implementasi
 
 - Paket `internal/queue`, binary `cmd/worker`.
 - Hanya tipe job `send_message` di MVP.
 - Hapus device membatalkan job `queued`/`processing` untuk `payload.device_id` tersebut; worker menghentikan poll bila status jadi `cancelled`.
-- Webhook delivery jobs: belum (dispatcher masih placeholder). Outbox webhook ditangani `cmd/dispatcher` pada plan 10.
+- Webhook delivery jobs: **sudah berjalan** sebagai proses terpisah `cmd/dispatcher` (`backend/cmd/dispatcher/main.go` menjalankan `webhook.NewDispatcher(webhookSvc, log).Run(ctx)`). Dispatcher mengklaim baris `webhook_deliveries` dari outbox dengan `FOR UPDATE SKIP LOCKED` (lihat [06-WEBHOOK](./06-WEBHOOK.md)) — bukan sebagai tipe job `send_message` di tabel `jobs` yang diproses `cmd/worker`. Klaim lama "dispatcher masih placeholder" sudah tidak berlaku.
 - Retensi data (plan 12): `internal/retention` berjalan sebagai goroutine di `cmd/worker`, default tiap 6 jam, batch 1000, dan mendukung `RETENTION_DRY_RUN`. Data yang dibersihkan: pesan + status event (cascade) + file media, delivery/event webhook, job terminal, idempotency key kedaluwarsa, audit 12 bulan, sesi auth, dan token auth.
 - Pembersihan batch memakai `FOR UPDATE SKIP LOCKED`/`LIMIT`; pesan yang dihapus memperbarui `conversations.last_message_id` ke pesan terbaru yang tersisa (atau NULL). File media hanya dihapus di dalam direktori tenant.
 - Siklus retensi mencatat ringkasan per tabel: kandidat, terhapus, media berhasil/gagal, durasi, `dry_run`.

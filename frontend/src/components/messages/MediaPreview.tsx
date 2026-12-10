@@ -19,7 +19,7 @@ export default function MediaPreview({ message, className }: Props) {
 
   if (failed || !content.media_path) {
     return (
-      <p className={cn('mb-1 text-[12px] opacity-80', className)}>
+      <p className={cn('mb-1 text-[0.75rem] opacity-80', className)}>
         {content.media_error ? 'Media gagal diproses.' : 'Media tidak tersedia.'}
       </p>
     )
@@ -70,7 +70,7 @@ export default function MediaPreview({ message, className }: Props) {
       download={name}
       onClick={(event) => event.stopPropagation()}
       className={cn(
-        'mb-1 flex items-center gap-2 text-[13px] underline underline-offset-2',
+        'mb-1 flex items-center gap-2 text-[0.8125rem] underline underline-offset-2',
         className,
       )}
     >

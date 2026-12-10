@@ -107,13 +107,13 @@ export default function SessionsCard() {
                   </span>
                   {session.current && <Badge tone="success">Sesi ini</Badge>}
                 </div>
-                <p className="mt-0.5 truncate text-[12px] text-neutral-500">
+                <p className="mt-0.5 truncate text-[0.75rem] text-neutral-500">
                   {session.ip || 'IP tidak tersedia'}
                 </p>
               </div>
-              <div className="min-w-0 text-[13px] text-neutral-600" role="cell">
+              <div className="min-w-0 text-[0.8125rem] text-neutral-600" role="cell">
                 <p className="truncate">{formatDateTime(session.last_used_at)}</p>
-                <p className="truncate text-[12px] text-neutral-400">
+                <p className="truncate text-[0.75rem] text-neutral-400">
                   Masuk {formatDateTime(session.created_at)}
                 </p>
               </div>
@@ -142,7 +142,7 @@ export default function SessionsCard() {
                     </p>
                     {session.current && <Badge tone="success">Sesi ini</Badge>}
                   </div>
-                  <p className="mt-0.5 text-[13px] text-neutral-500">
+                  <p className="mt-0.5 text-[0.8125rem] text-neutral-500">
                     {session.ip || 'IP tidak tersedia'}
                   </p>
                 </div>
@@ -158,9 +158,9 @@ export default function SessionsCard() {
                   ]}
                 />
               </div>
-              <div className="text-[13px] text-neutral-600">
+              <div className="text-[0.8125rem] text-neutral-600">
                 <p>Terakhir dipakai {formatDateTime(session.last_used_at)}</p>
-                <p className="text-[12px] text-neutral-400">
+                <p className="text-[0.75rem] text-neutral-400">
                   Masuk {formatDateTime(session.created_at)}
                 </p>
               </div>
@@ -184,7 +184,7 @@ export default function SessionsCard() {
           {pending && (
             <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm text-neutral-700">
               <p className="font-medium text-neutral-900">{deviceLabel(pending.user_agent)}</p>
-              <p className="text-[13px] text-neutral-500">
+              <p className="text-[0.8125rem] text-neutral-500">
                 {pending.ip || 'IP tidak tersedia'} · Masuk {formatDateTime(pending.created_at)}
               </p>
             </div>

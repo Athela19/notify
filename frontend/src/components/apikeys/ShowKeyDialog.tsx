@@ -45,7 +45,7 @@ export default function ShowKeyDialog({ result, onClose }: Props) {
           label="Kunci API"
           value={result.key}
           readOnly
-          className="font-mono text-[13px]"
+          className="font-mono text-[0.8125rem]"
           onFocus={(event) => event.currentTarget.select()}
         />
 

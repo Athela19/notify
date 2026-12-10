@@ -60,6 +60,41 @@ func (r *Repo) InsertRecipient(ctx context.Context, tx pgx.Tx, rec Recipient) (R
 	return rec, err
 }
 
+func (r *Repo) InsertRecipients(ctx context.Context, tx pgx.Tx, recs []Recipient) error {
+	if len(recs) == 0 {
+		return nil
+	}
+	const chunk = 100
+	for start := 0; start < len(recs); start += chunk {
+		end := start + chunk
+		if end > len(recs) {
+			end = len(recs)
+		}
+		batch := recs[start:end]
+		b := &pgx.Batch{}
+		for _, rec := range batch {
+			b.Queue(`
+				INSERT INTO broadcast_recipients (
+					broadcast_id, tenant_id, phone_number, message_id, status, failure_code, failure_reason
+				) VALUES ($1::uuid, $2::uuid, $3, $4::uuid, $5, $6, $7)`,
+				rec.BroadcastID, rec.TenantID, rec.PhoneNumber, rec.MessageID, rec.Status,
+				rec.FailureCode, rec.FailureReason,
+			)
+		}
+		br := tx.SendBatch(ctx, b)
+		for range batch {
+			if _, err := br.Exec(); err != nil {
+				_ = br.Close()
+				return err
+			}
+		}
+		if err := br.Close(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r *Repo) UpdateCounts(ctx context.Context, tx pgx.Tx, id string, total, queued, sent, failed, skipped int, status string) error {
 	_, err := tx.Exec(ctx, `
 		UPDATE broadcasts

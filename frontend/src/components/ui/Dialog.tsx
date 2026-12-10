@@ -19,6 +19,8 @@ export default function Dialog({ open, title, description, header, onClose, chil
   const descriptionId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   useEffect(() => {
     if (!open) {
@@ -26,26 +28,60 @@ export default function Dialog({ open, title, description, header, onClose, chil
     }
     const previous = document.activeElement as HTMLElement | null
     const body = bodyRef.current
+    const panel = panelRef.current
+    const selector =
+      'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
     const focusable =
-      body?.querySelector<HTMLElement>(
-        'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
-      ) ??
-      panelRef.current?.querySelector<HTMLElement>(
-        'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      body?.querySelector<HTMLElement>(selector) ??
+      panel?.querySelector<HTMLElement>(selector)
+    ;(focusable ?? panel)?.focus()
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    function getFocusable(): HTMLElement[] {
+      if (!panel) {
+        return []
+      }
+      return Array.from(panel.querySelectorAll<HTMLElement>(selector)).filter(
+        (element) =>
+          element.getClientRects().length > 0 && element.getAttribute('aria-hidden') !== 'true',
       )
-    focusable?.focus()
+    }
 
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        onClose()
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab' || !panel) {
+        return
+      }
+      const items = getFocusable()
+      if (items.length === 0) {
+        event.preventDefault()
+        panel.focus()
+        return
+      }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      const inside = active instanceof Node && panel.contains(active)
+      if (event.shiftKey && (active === first || !inside)) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (active === last || !inside)) {
+        event.preventDefault()
+        first.focus()
       }
     }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = previousOverflow
       previous?.focus()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) {
     return null
@@ -58,6 +94,7 @@ export default function Dialog({ open, title, description, header, onClose, chil
         variant="unstyled"
         size="none"
         className="absolute inset-0 bg-neutral-900/40"
+        tabIndex={-1}
         onClick={onClose}
       />
       <div
@@ -66,8 +103,9 @@ export default function Dialog({ open, title, description, header, onClose, chil
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
+        tabIndex={-1}
         className={cn(
-          'relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown',
+          'relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-[30rem] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown focus:outline-none',
           className,
         )}
       >

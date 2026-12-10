@@ -2,16 +2,17 @@ FROM golang:1.26-alpine AS build
 
 WORKDIR /src
 ENV CGO_ENABLED=0 GOOS=linux
+ARG GOPROXY=https://goproxy.io,https://proxy.golang.org,direct
+ENV GOPROXY=${GOPROXY}
 
 COPY go.mod go.sum ./
-RUN go mod download
-
+COPY vendor ./vendor
 COPY . .
-RUN go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api \
- && go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker \
- && go build -trimpath -ldflags="-s -w" -o /out/engine ./cmd/engine \
- && go build -trimpath -ldflags="-s -w" -o /out/dispatcher ./cmd/dispatcher \
- && go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
+RUN go build -mod=vendor -trimpath -ldflags="-s -w" -o /out/api ./cmd/api \
+ && go build -mod=vendor -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker \
+ && go build -mod=vendor -trimpath -ldflags="-s -w" -o /out/engine ./cmd/engine \
+ && go build -mod=vendor -trimpath -ldflags="-s -w" -o /out/dispatcher ./cmd/dispatcher \
+ && go build -mod=vendor -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
 
 FROM alpine:3.22
 

@@ -22,14 +22,14 @@ export default function UserMenu({ name, onLogout }: Props) {
           size="none"
           justify="start"
           className={cn(
-            'h-10 max-w-[240px] gap-2 rounded-md px-1.5',
+            'h-10 max-w-[15rem] gap-2 rounded-md px-1.5',
             open && 'bg-neutral-100',
           )}
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-600">
             {initials(name)}
           </span>
-          <span className="hidden truncate text-[13px] font-medium text-neutral-800 sm:block">
+          <span className="hidden truncate text-[0.8125rem] font-medium text-neutral-800 sm:block">
             {name}
           </span>
         </Button>

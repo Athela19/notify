@@ -92,13 +92,20 @@ func (s *Store) InsertMessage(ctx context.Context, tx txish, m Message) (Message
 }
 
 func (s *Store) BumpUsage(ctx context.Context, tx txish, tenantID, direction string) error {
+	return s.BumpUsageN(ctx, tx, tenantID, direction, 1)
+}
+
+func (s *Store) BumpUsageN(ctx context.Context, tx txish, tenantID, direction string, n int) error {
+	if n <= 0 {
+		return nil
+	}
 	outbound := 0
 	inbound := 0
 	switch direction {
 	case "outbound":
-		outbound = 1
+		outbound = n
 	case "inbound":
-		inbound = 1
+		inbound = n
 	default:
 		return nil
 	}

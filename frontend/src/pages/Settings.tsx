@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ScrollText, UserRound } from 'lucide-react'
+
 import { useEffect, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
@@ -15,14 +15,13 @@ import SessionsCard from '../components/settings/SessionsCard.tsx'
 import WorkspaceForm from '../components/settings/WorkspaceForm.tsx'
 import AuditCard from '../components/settings/AuditCard.tsx'
 import { authKeys, useMe } from '../hooks/useMe.ts'
-import { cn } from '../lib/cn.ts'
+
 import { errorMessage, fieldErrors } from '../lib/errors.ts'
 import { authApi } from '../services/auth.ts'
 import type { User } from '../types/auth.ts'
 
 export default function Settings() {
   const { data, isLoading } = useMe()
-  const [tab, setTab] = useState<'general' | 'audit'>('general')
 
   if (isLoading && !data) {
     return (
@@ -50,61 +49,31 @@ export default function Settings() {
     <section className="max-w-4xl space-y-6">
       <PageHeader title="Pengaturan" />
 
-      <div
-        className="inline-flex rounded-lg border border-neutral-200 bg-white p-1"
-        role="tablist"
-        aria-label="Bagian settings"
-      >
-        <TabButton active={tab === 'general'} onClick={() => setTab('general')}>
-          <UserRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          Umum
-        </TabButton>
-        <TabButton active={tab === 'audit'} onClick={() => setTab('audit')}>
-          <ScrollText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          Audit
-        </TabButton>
-      </div>
-
-      {tab === 'general' ? (
-        <>
+      <Card>
+        <SectionHeader
+          title="Profil"
+          description="Profil akun, keamanan, dan pengaturan workspace."
+          className="mb-6"
+        />
+        <div className="space-y-6">
           <ProfileSection user={data.user} />
           <EmailSection user={data.user} />
           <PasswordSection />
           <WorkspaceForm />
-          <SessionsCard />
-        </>
-      ) : (
-        <AuditCard />
-      )}
-    </section>
-  )
-}
+        </div>
+      </Card>
 
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <Button
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      variant="ghost"
-      size="sm"
-      className={cn(
-        'h-auto rounded-md px-3 py-2',
-        active
-          ? 'bg-brand-50 text-brand-700 hover:bg-brand-50'
-          : 'text-neutral-500 hover:bg-neutral-50 hover:text-neutral-700',
-      )}
-    >
-      {children}
-    </Button>
+      <SessionsCard />
+
+      <Card>
+        <SectionHeader
+          title="Log"
+          description="Jejak aksi penting di workspace, terbaru lebih dulu."
+          className="mb-6"
+        />
+        <AuditCard />
+      </Card>
+    </section>
   )
 }
 
@@ -142,11 +111,11 @@ function ProfileSection({ user }: { user: User }) {
   }
 
   return (
-    <Card>
+    <>
       <SectionHeader
-        title="Profil"
+        title="Nama"
         description="Nama ini tampil pada dashboard dan email notifikasi."
-        className="mb-5"
+        className="mb-6"
       />
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -168,7 +137,7 @@ function ProfileSection({ user }: { user: User }) {
           </Button>
         </div>
       </form>
-    </Card>
+    </>
   )
 }
 
@@ -207,11 +176,11 @@ function EmailSection({ user }: { user: User }) {
   const pending = user.pending_email
 
   return (
-    <Card>
+    <>
       <SectionHeader
         title="Email"
         description="Email baru baru aktif setelah kode verifikasi dikonfirmasi."
-        className="mb-5"
+        className="mb-6"
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2.5">
@@ -268,7 +237,7 @@ function EmailSection({ user }: { user: User }) {
           </Button>
         </div>
       </form>
-    </Card>
+    </>
   )
 }
 
@@ -311,7 +280,7 @@ function PasswordSection() {
       <SectionHeader
         title="Password"
         description="Setelah password diubah, semua sesi lain otomatis dikeluarkan."
-        className="mb-5"
+        className="mb-6"
       />
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Input

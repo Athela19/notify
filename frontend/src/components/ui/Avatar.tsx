@@ -9,15 +9,15 @@ type Props = {
   className?: string
 }
 
-const palette: Array<{ bg: string; fg: string }> = [
-  { bg: '#DBEAFE', fg: '#1E40AF' },
-  { bg: '#DCFCE7', fg: '#166534' },
-  { bg: '#FEF3C7', fg: '#92400E' },
-  { bg: '#FEE2E2', fg: '#991B1B' },
-  { bg: '#EDE9FE', fg: '#5B21B6' },
-  { bg: '#CFFAFE', fg: '#155E75' },
-  { bg: '#FFE4E6', fg: '#9F1239' },
-  { bg: '#ECFCCB', fg: '#3F6212' },
+const palette = [
+  'bg-brand-100 text-brand-800',
+  'bg-success-bg text-success',
+  'bg-warning-bg text-warning',
+  'bg-danger-bg text-danger',
+  'bg-info-bg text-info',
+  'bg-neutral-100 text-neutral-600',
+  'bg-brand-50 text-brand-700',
+  'bg-neutral-200 text-neutral-700',
 ]
 
 function hash(value: string): number {
@@ -55,10 +55,10 @@ export default function Avatar({ name, src, className }: Props) {
 
   const label = name.trim()
   const hasLetters = /[a-zA-Z]/.test(label)
-  const colors = palette[hash(label || '?') % palette.length]
+  const color = palette[hash(label || '?') % palette.length]
 
   return (
-    <span aria-hidden="true" className={base} style={{ backgroundColor: colors.bg, color: colors.fg }}>
+    <span aria-hidden="true" className={cn(base, color)}>
       {hasLetters ? initials(label) : <User className="h-5 w-5" strokeWidth={1.75} />}
     </span>
   )

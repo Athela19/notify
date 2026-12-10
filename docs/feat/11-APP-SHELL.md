@@ -4,7 +4,7 @@
 |---|---|
 | Modul | SHELL |
 | Prioritas | P1 |
-| Status | Selesai — shell `components/layout`, list state, skeleton, empty/error, status badge, dan row actions shared |
+| Status | Selesai — shell `components/layout`, list state, skeleton, empty/error, status badge, row actions shared, dan audit UI/UX DESIGN (2026-11-22) |
 | Dokumen acuan | [DESIGN](../DESIGN.md) · [02-DASHBOARD](./02-DASHBOARD.md) · [03-DEVICE](./03-DEVICE.md) |
 
 Menyelaraskan shell aplikasi (sidebar, header, token, komponen `ui/*`) dengan [DESIGN.md](../DESIGN.md), dan mencatat backlog fitur yang masih UI placeholder atau belum dikerjakan.
@@ -17,7 +17,7 @@ Menyelaraskan shell aplikasi (sidebar, header, token, komponen `ui/*`) dengan [D
 - Header 72px: **notifikasi placeholder** + `UserMenu` (tanpa search global di header). Profil hanya menampilkan nama (tanpa role). Di mobile: logo kiri; notifikasi placeholder + tombol burger kanan; profil hanya tampil di desktop.
 - Layout content bg `#F7F8FA`; max content 1600px.
 - Shell shared di `components/layout`: `Layout`, `Header`, `Sidebar`, `UserMenu`, `Logo`. Header memakai `DropdownMenu` shared untuk notifikasi dan menu akun.
-- Primitive shared di `components/ui`: `PageHeader`, `PageTitle`, `SectionHeader`, `SearchInput`, `FilterSelect`, `SearchFilterBar`, `ListToolbar`, `Button`, `ButtonLink`, `IconButton`, `MenuItem`, `DropdownMenu`, `RowActionsMenu`, `ListRow`, `ListRowButton`, `Pressable`, `DataList`, `ResponsiveDataList`, `DataTable`, `EmptyState`, `ListEmptyState`, `ListErrorState`, `Input`, `Select`, `Textarea`, `FileInput`, `Card`, `Dialog`, `Toast`, `Badge`, `StatusBadge`, `Pagination`, `Skeleton`, `DataListSkeleton`.
+- Primitive shared di `components/ui`: `PageHeader`, `PageTitle`, `SectionHeader`, `SearchInput`, `FilterSelect`, `SearchFilterBar`, `ListToolbar`, `Button`, `ButtonLink`, `IconButton`, `MenuItem`, `DropdownMenu`, `RowActionsMenu`, `ListRow`, `ListRowButton`, `Pressable`, `DataList`, `ResponsiveDataList`, `DataTable`, `EmptyState`, `ListEmptyState`, `ListErrorState`, `Input`, `Select`, `Textarea`, `Checkbox`, `FileInput`, `Card`, `StatCard`, `Dialog`, `Toast`, `Badge`, `StatusBadge`, `Pagination`, `Skeleton`, `DataListSkeleton`.
 - State list shared di `hooks/useListState.ts`: debounce search 300ms, filter, reset page, dan akumulasi baris mobile.
 - Standar halaman (baru):
   1. Judul halaman + `actions` berada **di luar card**, di atas card search/filter.
@@ -27,6 +27,47 @@ Menyelaraskan shell aplikasi (sidebar, header, token, komponen `ui/*`) dengan [D
   5. Semua kolom aksi memakai `RowActionsMenu` dengan ikon tiga titik **vertikal** (`MoreVertical`), termasuk Webhooks, Sesi aktif, Audit, dan dialog delivery.
 - Shell `h-full`: main mengisi sisa viewport setelah header; Devices datagrid `flex-1` + skeleton/empty + pagination footer.
 - **Aturan wajib:** semua halaman/dialog memakai komponen shared di atas. Search/filter halaman berada di `PageHeader` (card search/filter) atau `ListToolbar variant="header"`; tidak boleh di dalam card/body data list. Dialog dengan list memakai slot `header` untuk search/filter. Detail di [DESIGN §6.0](../DESIGN.md).
+
+## Checklist audit UI/UX (2026-11-22)
+
+Checklist berikut sudah diverifikasi lewat inspeksi kode dan build frontend. Verifikasi visual akhir di viewport 375/768/1024/1440 tetap dilakukan saat review QA.
+
+### Primitif dan token
+
+- [x] `Checkbox` shared ditambahkan dan dipakai di `WebhookFormDialog`; tidak ada `<input type="checkbox">` mentah di komponen fitur.
+- [x] `StatCard` shared dipakai untuk empat KPI Ringkasan (label, ikon bertone, nilai 1.875rem, hint, loading).
+- [x] `ListRowButton` menggantikan `<button>` mentah pada kartu mobile Riwayat Pesan.
+- [x] Tidak ada `<button>`, `<input>`, `<select>`, `<textarea>`, atau `<table>` mentah di luar `components/ui` (grep case-sensitive).
+- [x] `MessageStatusIcon` memakai `brand-300`; `Avatar` memakai kelas token, bukan palet hex inline.
+- [x] Scrollbar chat memakai `var(--color-border-strong)`. Hex tersisa hanya logo Google (brand pihak ketiga) dan QR hitam/putih (kebutuhan kontras).
+- [x] Jarak section utama halaman daftar, Messages, dan Ringkasan diseragamkan ke `gap-6` (1.5rem); jarak internal tetap skala 0.25rem.
+
+### State, dialog, dan aksesibilitas
+
+- [x] Ringkasan punya skeleton, empty, dan error + Coba lagi untuk KPI, statistik periode, dan aktivitas.
+- [x] Dialog shared: center, `max-w-[30rem]`, `max-h-[calc(100dvh-2rem)]`, padding 1.5rem, overlay, close button, scroll body terkunci.
+- [x] Fokus dialog terperangkap (`Tab`/`Shift+Tab`), `Escape` menutup, dan fokus kembali ke pemicu saat ditutup.
+- [x] Tab Settings memakai `Button` shared dengan dukungan Arrow/Home/End serta `aria-controls` dan `tabpanel`.
+- [x] Status memakai `StatusBadge`/`Badge` dengan teks, bukan hanya warna.
+- [x] Feedback aksi memakai `Toast`; tombol aksi memakai state `loading` dan disabled saat proses.
+
+### Tipografi dan halaman
+
+- [x] Teks informatif 10/11px dinaikkan ke caption 12px (`text-xs`); 11px tersisa hanya untuk metadata teknis/mono, label grup sidebar, axis grafik, dan avatar kecil.
+- [x] Judul section memakai 1.25rem/1.75rem (`PageTitle size="section"`).
+- [x] Layout baru memakai `rem`/`dvh`/persentase; tidak ada ukuran `px` di source UI.
+- [x] Halaman daftar mengikuti pola Devices: `PageHeader` di luar kartu, `ResponsiveDataList`, pagination 10 desktop, infinite scroll 10 mobile, dan `RowActionsMenu`.
+- [x] Pencarian/filter halaman berada di `PageHeader`; dialog daftar menaruh filter di slot `header`.
+- [x] Pengecualian didokumentasikan: pencarian Percakapan berada di panel percakapan (layout chat), bukan `PageHeader`.
+
+### Verifikasi
+
+```bash
+cd frontend
+npm run build
+```
+
+Catatan: repo belum memiliki script `npm run lint`; `npm run build` menjalankan `tsc --noEmit && vite build`. Build lulus 2026-11-22.
 
 ## Backlog — belum dibuat
 
@@ -87,6 +128,9 @@ Centang saat fitur benar-benar selesai (UI + perilaku/API bila relevan).
 | `components/ui/DataTable.tsx` | Header dialog `h-11`, `text-xs font-semibold text-neutral-500` |
 | `Logo.tsx` | Variant `dark` untuk sidebar (invert) |
 | `components/ui/Input.tsx` | Field teks standar (`hideLabel`, `leading`) |
+| `components/ui/Checkbox.tsx` | Checkbox shared: label, deskripsi, hint/error, disabled, focus ring |
+| `components/ui/StatCard.tsx` | Kartu KPI shared: ikon tone token, label, nilai 1.875rem, hint, loading |
+| `components/ui/Dialog.tsx` | Dialog shared: center, max 30rem, scroll body terkunci, focus trap Tab/Shift+Tab |
 | `components/ui/Select.tsx` | Select standar (bukan native default styling) |
 | `components/ui/*` | Primitive standar — jangan buat tampilan one-off |
 

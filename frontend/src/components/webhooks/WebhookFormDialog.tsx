@@ -2,6 +2,7 @@ import { Info } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Alert from '../ui/Alert.tsx'
 import Button from '../ui/Button.tsx'
+import Checkbox from '../ui/Checkbox.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import Input from '../ui/Input.tsx'
 import Select from '../ui/Select.tsx'
@@ -124,26 +125,20 @@ export default function WebhookFormDialog({
             {webhookEvents.map((event) => {
               const checked = events.includes(event.value)
               return (
-                <label
+                <Checkbox
                   key={event.value}
-                  className={cn(
-                    'flex cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm transition',
+                  checked={checked}
+                  onChange={() => toggleEvent(event.value)}
+                  label={event.label}
+                  description={<span className="font-mono">{event.value}</span>}
+                  containerClassName="min-w-0"
+                  labelClassName={cn(
+                    'h-full w-full rounded-md border px-3 py-2 transition',
                     checked
-                      ? 'border-brand-500 bg-brand-50 text-neutral-900'
-                      : 'border-neutral-200 text-neutral-700 hover:border-neutral-300',
+                      ? 'border-brand-500 bg-brand-50'
+                      : 'border-neutral-200 hover:border-neutral-300',
                   )}
-                >
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 accent-brand-600"
-                    checked={checked}
-                    onChange={() => toggleEvent(event.value)}
-                  />
-                  <span>
-                    <span className="block font-medium">{event.label}</span>
-                    <span className="block font-mono text-[11px] text-neutral-500">{event.value}</span>
-                  </span>
-                </label>
+                />
               )
             })}
           </div>

@@ -8,7 +8,7 @@ type Props = {
 export default function GoogleSignInButton({ label = 'Masuk dengan Google' }: Props) {
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3 text-[12px] uppercase tracking-wide text-neutral-400">
+      <div className="flex items-center gap-3 text-[0.75rem] uppercase tracking-wide text-neutral-400">
         <span className="h-px flex-1 bg-neutral-200" />
         atau
         <span className="h-px flex-1 bg-neutral-200" />

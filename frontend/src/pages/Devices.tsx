@@ -191,7 +191,7 @@ export default function Devices() {
   ) : null
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4">
+    <section className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Perangkat"
         search={
@@ -288,7 +288,7 @@ export default function Devices() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold text-neutral-900">{device.name}</p>
-                <p className="mt-0.5 text-[13px] text-neutral-500">
+                <p className="mt-0.5 text-[0.8125rem] text-neutral-500">
                   {device.phone_number ?? '—'}
                 </p>
               </div>
@@ -299,8 +299,8 @@ export default function Devices() {
                 <DeviceActionsMenu device={device} {...menuProps} />
               </div>
             </div>
-            <div className="text-[13px]">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-400">
+            <div className="text-[0.8125rem]">
+              <p className="text-xs font-medium uppercase tracking-wide text-neutral-400">
                 Terakhir terhubung
               </p>
               <p className="text-neutral-700">{formatDateTime(device.last_connected_at)}</p>

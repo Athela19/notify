@@ -32,7 +32,7 @@ export default function Alert({ tone = 'info', title, children, className }: Pro
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn('flex gap-3 rounded-md border p-3 text-sm', tones[tone], className)}
     >
-      <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+      <Icon className="mt-0.5 h-[1.125rem] w-[1.125rem] shrink-0" strokeWidth={1.75} aria-hidden="true" />
       <div className="space-y-0.5">
         {title && <p className="font-semibold">{title}</p>}
         <div className="leading-relaxed">{children}</div>

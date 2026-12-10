@@ -48,7 +48,7 @@ const sections: { label: string; items: NavItem[] }[] = [
 
 function itemClass(active: boolean) {
   return cn(
-    'flex h-[42px] items-center gap-3 rounded-nav px-3 text-sm font-medium transition duration-hover',
+    'flex h-[2.625rem] items-center gap-3 rounded-nav px-3 text-sm font-medium transition duration-hover',
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-0',
     active
       ? 'bg-brand-500 text-white'
@@ -65,7 +65,7 @@ type Props = {
 export default function Sidebar({ onNavigate, onClose, className }: Props) {
   return (
     <aside className={cn('flex h-full w-full flex-col bg-sidebar', className)}>
-      <div className="relative flex h-[76px] shrink-0 items-center justify-center px-4">
+      <div className="relative flex h-[4.75rem] shrink-0 items-center justify-center px-4">
         <Logo variant="dark" className="justify-center" />
         {onClose && (
           <IconButton
@@ -75,7 +75,7 @@ export default function Sidebar({ onNavigate, onClose, className }: Props) {
             onClick={onClose}
             className="absolute right-3 text-white/70 hover:bg-sidebar-hover hover:text-white focus-visible:ring-brand-400 md:hidden"
           >
-            <X className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+            <X className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
           </IconButton>
         )}
       </div>
@@ -83,7 +83,7 @@ export default function Sidebar({ onNavigate, onClose, className }: Props) {
       <nav className="flex-1 overflow-y-auto px-4 py-4" aria-label="Navigasi utama">
         {sections.map((section) => (
           <div key={section.label} className="mb-6 last:mb-0">
-            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-white/40">
+            <p className="mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-wider text-white/40">
               {section.label}
             </p>
             <div className="space-y-1">
@@ -95,7 +95,7 @@ export default function Sidebar({ onNavigate, onClose, className }: Props) {
                   onClick={onNavigate}
                   className={({ isActive }) => itemClass(isActive)}
                 >
-                  <item.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <item.icon className="h-[1.125rem] w-[1.125rem] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span className="truncate">{item.label}</span>
                 </NavLink>
               ))}

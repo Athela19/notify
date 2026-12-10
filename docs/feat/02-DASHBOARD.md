@@ -29,6 +29,8 @@ Device connected/disconnected, message sent/received/failed.
 
 - Navigasi utama: Ringkasan, Perangkat, Percakapan, Riwayat Pesan, Siaran, Pengembang (Kunci API, Webhook), Pengaturan.
 - Ringkasan UI: Total Perangkat, Pesan Gagal, Pesan Diterima, Total Pengeluaran (placeholder), statistik periode, aktivitas terbaru (judul + waktu, scroll internal + infinite scroll).
+- KPI memakai `StatCard` shared; jarak section 1.5rem (`gap-6`), jarak internal 1–1.25rem.
+- KPI, statistik periode, dan aktivitas masing-masing memiliki skeleton, empty state, serta error state dengan tombol Coba lagi.
 - Banner peringatan Ringkasan sengaja tidak ditampilkan (menyusul di notifikasi).
 - Light/dark mode (P1).
 
@@ -83,7 +85,8 @@ Definisi: Connected = `status = connected`; Disconnected = `status = disconnecte
 - Modul backend: `backend/internal/dashboard` (repo agregasi tenant-scoped).
 - Migrasi: `0005_usage_counters.sql`. Counter dinaikkan atomik saat insert pesan outbound/inbound di `messaging` (`BumpUsage`).
 - Limit outbound harian hardcode 500 (TRD §3.15). **Dibatalkan (revisi 2026-11-18):** tidak ada enforce `429 DAILY_LIMIT_EXCEEDED`; counter dipakai untuk perhitungan Rp.500/pesan (lihat [08-RATE-LIMIT](./08-RATE-LIMIT.md) dan plan 23).
-- Frontend: `Overview.tsx` + `services/dashboard.ts` + `hooks/useDashboard.ts`; UI memakai shared `PageHeader`, `SectionHeader`, `Card`, `Badge`, `Button`, `FilterSelect`, `EmptyState`, `ListRow`. Jangan membuat card/title/filter one-off.
+- Frontend: `Overview.tsx` + `services/dashboard.ts` + `hooks/useDashboard.ts`; UI memakai shared `PageHeader`, `SectionHeader`, `Card`, `StatCard`, `Badge`, `Button`, `FilterSelect`, `EmptyState`, `ListEmptyState`, `ListErrorState`, `ListRow`. Jangan membuat card/title/filter one-off.
+- KPI memakai `StatCard` (ikon bertone token, nilai 1.875rem, hint); overview, stats, dan activities memakai `ListErrorState` dengan `refetch()` masing-masing.
 - Aktivitas terbaru: headline saja (judul + waktu), tanpa badge/deskripsi/tombol "Lihat semua"; `useInfiniteQuery` memakai `limit=20` + `offset` (dedup by `id`), scroll di dalam card (`.card-content-scroll`) dengan sentinel `IntersectionObserver` untuk memuat halaman berikutnya.
 - Halaman Ringkasan tanpa scroll halaman; scroll hanya di card aktivitas.
 - Grafik periode: bar SVG/CSS tanpa library chart baru; tinggi tetap `h-48 sm:h-56 xl:h-72 2xl:h-80` agar diagram batang selalu punya ruang.

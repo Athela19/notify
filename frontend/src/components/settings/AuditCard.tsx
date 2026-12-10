@@ -114,7 +114,7 @@ export default function AuditCard() {
         className="mb-0"
       />
 
-      <ListToolbar variant="grid">
+      <ListToolbar variant="grid" className="lg:grid-cols-3">
         <Select
           label="Aksi"
           value={action}
@@ -133,22 +133,20 @@ export default function AuditCard() {
           onValueChange={(value) => setActorType(value as '' | AuditActorType)}
           options={actorOptions}
         />
-        <div className="grid grid-cols-2 gap-2 sm:col-span-2">
-          <Input
-            label="Dari"
-            type="datetime-local"
-            value={from}
-            onChange={(event) => setFrom(event.target.value)}
-          />
-          <Input
-            label="Sampai"
-            type="datetime-local"
-            value={to}
-            onChange={(event) => setTo(event.target.value)}
-          />
-        </div>
+        <Input
+          label="Dari"
+          type="datetime-local"
+          value={from}
+          onChange={(event) => setFrom(event.target.value)}
+        />
+        <Input
+          label="Sampai"
+          type="datetime-local"
+          value={to}
+          onChange={(event) => setTo(event.target.value)}
+        />
         {hasFilter && (
-          <div className="flex items-end justify-end sm:col-span-2">
+          <div className="flex items-end justify-end">
             <Button size="sm" variant="outline" onClick={reset}>
               Reset filter
             </Button>
@@ -185,7 +183,7 @@ export default function AuditCard() {
                 key: 'time',
                 header: 'Waktu',
                 cell: (row) => (
-                  <span className="whitespace-nowrap text-[13px] text-neutral-600">
+                  <span className="whitespace-nowrap text-[0.8125rem] text-neutral-600">
                     {formatDateTime(row.created_at)}
                   </span>
                 ),
@@ -196,7 +194,7 @@ export default function AuditCard() {
                 cell: (row) => (
                   <div className="min-w-0 space-y-0.5">
                     <p className="font-medium text-neutral-900">{auditActionLabel(row.action)}</p>
-                    <p className="font-mono text-[11px] text-neutral-500">{row.action}</p>
+                    <p className="font-mono text-[0.6875rem] text-neutral-500">{row.action}</p>
                   </div>
                 ),
               },
@@ -209,7 +207,7 @@ export default function AuditCard() {
                       {auditActorLabels[row.actor_type] ?? row.actor_type}
                     </Badge>
                     {row.actor_id && (
-                      <p className="font-mono text-[11px] text-neutral-500" title={row.actor_id}>
+                      <p className="font-mono text-[0.6875rem] text-neutral-500" title={row.actor_id}>
                         {shortID(row.actor_id)}
                       </p>
                     )}
@@ -221,11 +219,11 @@ export default function AuditCard() {
                 header: 'Resource',
                 cell: (row) => (
                   <div className="space-y-0.5">
-                    <p className="text-[13px] text-neutral-700">
+                    <p className="text-[0.8125rem] text-neutral-700">
                       {auditResourceLabel(row.resource_type)}
                     </p>
                     {row.resource_id && (
-                      <p className="font-mono text-[11px] text-neutral-500" title={row.resource_id}>
+                      <p className="font-mono text-[0.6875rem] text-neutral-500" title={row.resource_id}>
                         {shortID(row.resource_id)}
                       </p>
                     )}
@@ -236,7 +234,7 @@ export default function AuditCard() {
                 key: 'ip',
                 header: 'IP',
                 cell: (row) => (
-                  <span className="font-mono text-[11px] text-neutral-500">{row.ip || '—'}</span>
+                  <span className="font-mono text-[0.6875rem] text-neutral-500">{row.ip || '—'}</span>
                 ),
               },
               {
@@ -258,7 +256,7 @@ export default function AuditCard() {
 
       {!query.isError && (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[12px] text-neutral-500">
+          <p className="text-[0.75rem] text-neutral-500">
             {loaded > 0 ? `${loaded} log dimuat` : 'Tidak ada log'}
           </p>
           {query.hasNextPage && (

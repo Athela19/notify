@@ -116,7 +116,7 @@ export default function VerifyEmail() {
           required
         />
 
-        <p className="text-sm leading-[22px] text-neutral-500">
+        <p className="text-sm leading-[1.375rem] text-neutral-500">
           {hasEmail
             ? `Masukkan 6 digit kode yang kami kirim ke email ${email}.`
             : 'Masukkan 6 digit kode yang kami kirim ke email Anda.'}

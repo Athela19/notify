@@ -118,19 +118,21 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 
 	queued, sent, failed, skipped := 0, 0, 0, 0
 	seenPhone := map[string]struct{}{}
+	validPhones := make([]string, 0, len(raw))
+	recipients := make([]Recipient, 0, len(raw))
+	invalidCode := "INVALID_PHONE"
+	invalidReason := "Nomor tidak valid."
 
 	for _, rawPhone := range raw {
 		phone, nerr := messaging.NormalizePhone(rawPhone, country)
 		if nerr != nil {
-			code := "INVALID_PHONE"
-			reason := "Nomor tidak valid."
-			_, _ = s.repo.InsertRecipient(ctx, tx, Recipient{
+			recipients = append(recipients, Recipient{
 				BroadcastID:   b.ID,
 				TenantID:      tenant.ID,
 				PhoneNumber:   strings.TrimSpace(rawPhone),
 				Status:        "skipped",
-				FailureCode:   &code,
-				FailureReason: &reason,
+				FailureCode:   &invalidCode,
+				FailureReason: &invalidReason,
 			})
 			skipped++
 			continue
@@ -139,46 +141,44 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 			continue
 		}
 		seenPhone[phone] = struct{}{}
+		validPhones = append(validPhones, phone)
+	}
 
-		msg, eerr := s.msg.EnqueueInTx(ctx, tx, tenant.ID, country, messaging.SendInput{
+	if len(validPhones) > 0 {
+		msgs, eerr := s.msg.EnqueueManyInTx(ctx, tx, tenant.ID, country, messaging.SendInput{
 			DeviceID:  in.DeviceID,
-			To:        phone,
 			Text:      text,
 			MediaPath: in.MediaPath,
 			MediaMIME: in.MediaMIME,
 			MediaName: in.MediaName,
 			MsgType:   msgType,
 			RequestID: in.RequestID,
-		})
+		}, validPhones)
 		if eerr != nil {
 			if errors.Is(eerr, messaging.ErrQueueLimit) {
 				return Broadcast{}, ErrQueueLimit
 			}
-			code := "ENQUEUE_FAILED"
-			reason := "Gagal memasukkan ke antrean."
-			_, _ = s.repo.InsertRecipient(ctx, tx, Recipient{
-				BroadcastID:   b.ID,
-				TenantID:      tenant.ID,
-				PhoneNumber:   phone,
-				Status:        "skipped",
-				FailureCode:   &code,
-				FailureReason: &reason,
+			return Broadcast{}, eerr
+		}
+		for _, msg := range msgs {
+			phone := ""
+			if msg.To != nil {
+				phone = *msg.To
+			}
+			mid := msg.ID
+			recipients = append(recipients, Recipient{
+				BroadcastID: b.ID,
+				TenantID:    tenant.ID,
+				PhoneNumber: phone,
+				MessageID:   &mid,
+				Status:      "queued",
 			})
-			skipped++
-			continue
+			queued++
 		}
-		mid := msg.ID
-		_, err = s.repo.InsertRecipient(ctx, tx, Recipient{
-			BroadcastID: b.ID,
-			TenantID:    tenant.ID,
-			PhoneNumber: phone,
-			MessageID:   &mid,
-			Status:      "queued",
-		})
-		if err != nil {
-			return Broadcast{}, err
-		}
-		queued++
+	}
+
+	if err := s.repo.InsertRecipients(ctx, tx, recipients); err != nil {
+		return Broadcast{}, err
 	}
 
 	total := queued + skipped

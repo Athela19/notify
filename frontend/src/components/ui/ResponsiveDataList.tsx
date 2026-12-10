@@ -27,6 +27,7 @@ type Props<T> = {
   empty: ReactNode
   error?: ReactNode
   footer?: ReactNode
+  header?: ReactNode
   loading?: boolean
   busy?: boolean
   ariaLabel: string
@@ -45,6 +46,7 @@ export default function ResponsiveDataList<T>({
   empty,
   error,
   footer,
+  header,
   loading = false,
   busy,
   ariaLabel,
@@ -73,7 +75,7 @@ export default function ResponsiveDataList<T>({
           mobile.onLoadMore()
         }
       },
-      { rootMargin: '150px', threshold: 0 },
+      { rootMargin: '20%', threshold: 0 },
     )
     observer.observe(element)
     return () => observer.disconnect()
@@ -83,7 +85,12 @@ export default function ResponsiveDataList<T>({
     <>
       <DataList
         className="hidden md:flex"
-        header={<DataListHeader gridCols={gridCols} columns={columns} />}
+        header={
+          <>
+            {header}
+            <DataListHeader gridCols={gridCols} columns={columns} />
+          </>
+        }
         footer={footer}
         busy={isBusy}
         role="rowgroup"
@@ -104,6 +111,7 @@ export default function ResponsiveDataList<T>({
 
       <div className="flex min-h-0 flex-1 flex-col md:hidden">
         <DataList
+          header={header}
           bodyClassName={cn('space-y-3 p-4', mobileBodyClassName)}
           footer={mobile ? undefined : footer}
           busy={mobileBusy}
@@ -120,7 +128,7 @@ export default function ResponsiveDataList<T>({
           {!hasError && mobile?.hasMore && (
             <div
               ref={sentinelRef}
-              className="flex items-center justify-center py-2 text-[12px] text-neutral-400"
+              className="flex items-center justify-center py-2 text-[0.75rem] text-neutral-400"
             >
               {mobile.loadingMore ? 'Memuat…' : ''}
             </div>

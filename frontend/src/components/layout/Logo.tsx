@@ -29,7 +29,7 @@ export default function Logo({
         alt=""
         className={cn(
           'object-contain object-center',
-          compact ? 'h-8 w-auto max-w-[40px]' : 'h-9 w-auto max-w-[148px]',
+          compact ? 'h-8 w-auto max-w-[2.5rem]' : 'h-9 w-auto max-w-[9.25rem]',
           variant === 'dark' && 'brightness-0 invert',
         )}
       />

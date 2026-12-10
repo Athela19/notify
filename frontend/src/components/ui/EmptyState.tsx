@@ -16,7 +16,7 @@ export default function EmptyState({ icon: Icon, title, description, action, cla
       {Icon && <Icon className="h-8 w-8 text-neutral-300" strokeWidth={1.5} aria-hidden="true" />}
       <p className="mt-3 text-sm font-medium text-neutral-700">{title}</p>
       {description && (
-        <p className="mt-1 max-w-sm text-[13px] text-neutral-500">{description}</p>
+        <p className="mt-1 max-w-sm text-[0.8125rem] text-neutral-500">{description}</p>
       )}
       {action && <div className="mt-4">{action}</div>}
     </div>

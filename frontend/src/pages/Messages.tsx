@@ -126,7 +126,7 @@ export default function Messages() {
           void fetchNextPage()
         }
       },
-      { rootMargin: '160px 0px 160px 0px' },
+      { rootMargin: '20% 0% 20% 0%' },
     )
     observer.observe(node)
     return () => observer.disconnect()
@@ -225,7 +225,7 @@ export default function Messages() {
   }
 
   return (
-    <section className="flex h-[calc(100vh-7rem)] flex-col gap-4">
+    <section className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Percakapan"
         className="gap-4"
@@ -262,7 +262,7 @@ export default function Messages() {
           </Card>
           <Card padding="sm" className="hidden min-h-0 flex-col gap-3 lg:flex">
             <Skeleton className="h-5 w-40" />
-            <Skeleton className="min-h-[200px] w-full flex-1" />
+            <Skeleton className="min-h-[12.5rem] w-full flex-1" />
             <Skeleton className="h-10 w-full" />
           </Card>
         </div>
@@ -270,7 +270,7 @@ export default function Messages() {
         <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
           <DataList
             className={cn('min-h-0', selected && 'hidden lg:flex')}
-            bodyClassName="[scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]"
+            bodyClassName="[scrollbar-width:thin] [scrollbar-color:var(--color-border-strong)_transparent]"
             header={
               <div className="flex shrink-0 flex-col gap-2 border-b border-neutral-200 p-3">
                 <div className="min-w-0">
@@ -349,13 +349,13 @@ export default function Messages() {
                         {label}
                       </span>
                       {c.last_message_at && (
-                        <span className="shrink-0 text-[11px] text-neutral-400">
+                        <span className="shrink-0 text-xs text-neutral-400">
                           {formatListTime(c.last_message_at, timeZone)}
                         </span>
                       )}
                     </div>
                     <div className="mt-0.5 flex items-center justify-between gap-2">
-                      <p className="truncate text-[13px] text-neutral-500">
+                      <p className="truncate text-[0.8125rem] text-neutral-500">
                         {c.preview || '—'}
                       </p>
                       {c.unread_count > 0 && <Badge tone="info">{c.unread_count}</Badge>}
@@ -367,7 +367,7 @@ export default function Messages() {
             {!convs.isPlaceholderData && hasNextPage && (
               <div
                 ref={sentinelRef}
-                className="flex items-center justify-center gap-2 px-4 py-3 text-[12px] text-neutral-400"
+                className="flex items-center justify-center gap-2 px-4 py-3 text-[0.75rem] text-neutral-400"
               >
                 {isFetchingNextPage && (
                   <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
@@ -408,7 +408,7 @@ export default function Messages() {
                   <Avatar
                     name={active ? contactLabel(active) : 'Percakapan'}
                     src={active?.avatar_url}
-                    className="h-9 w-9 text-[11px]"
+                    className="h-9 w-9 text-[0.6875rem]"
                   />
                   <p className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-900">
                     {active ? contactLabel(active) : 'Percakapan'}
@@ -416,14 +416,14 @@ export default function Messages() {
                 </header>
 
                 {!connected && (
-                  <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-[13px] text-neutral-600">
+                  <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2 text-[0.8125rem] text-neutral-600">
                     Perangkat belum terhubung. Composer dinonaktifkan sampai status terhubung.
                   </div>
                 )}
 
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 [scrollbar-width:thin] [scrollbar-color:var(--color-border-strong)_transparent]">
                   {thread.isLoading && (
-                    <div className="flex h-full min-h-[160px] items-center justify-center">
+                    <div className="flex h-full min-h-[10rem] items-center justify-center">
                       <Loader2 className="h-6 w-6 animate-spin text-brand-500" aria-hidden="true" />
                       <span className="sr-only">Memuat pesan…</span>
                     </div>
@@ -471,7 +471,7 @@ export default function Messages() {
                         )}
                         <div
                           className={cn(
-                            'mt-1 flex items-center justify-end gap-1 text-[11px]',
+                            'mt-1 flex items-center justify-end gap-1 text-xs',
                             m.direction === 'outbound' ? 'text-white/70' : 'text-neutral-400',
                           )}
                         >
@@ -479,7 +479,7 @@ export default function Messages() {
                           {m.direction === 'outbound' && <MessageStatusIcon status={m.status} />}
                         </div>
                         {m.direction === 'outbound' && m.status === 'failed' && m.failure_reason && (
-                          <p className="mt-1 text-[11px] text-white/80">{m.failure_reason}</p>
+                          <p className="mt-1 text-xs text-white/80">{m.failure_reason}</p>
                         )}
                       </Pressable>
                     )
@@ -488,7 +488,7 @@ export default function Messages() {
 
                 <footer className="border-t border-neutral-200">
                   {file && (
-                    <div className="flex items-center gap-2 border-b border-neutral-100 px-3 py-2 text-[13px] text-neutral-600">
+                    <div className="flex items-center gap-2 border-b border-neutral-100 px-3 py-2 text-[0.8125rem] text-neutral-600">
                       {filePreview ? (
                         <img
                           src={filePreview}

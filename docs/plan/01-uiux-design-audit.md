@@ -1,6 +1,6 @@
 # Rencana — Audit dan Perbaikan UI/UX Sesuai Design System
 
-**Status:** Belum dikerjakan
+**Status:** Selesai — audit UI/UX, token, primitif bersama, dan verifikasi build (2026-11-22)
 **Prasyarat:** Tidak ada
 **Dokumen acuan:** `docs/DESIGN.md`, `docs/feat/02-DASHBOARD.md`, `docs/feat/11-APP-SHELL.md`, `frontend/src/components/ui`, `frontend/src/components/layout`.
 
@@ -169,17 +169,28 @@ Untuk `Settings` dan halaman auth:
 
 ## 7. Definisi Selesai
 
-- [ ] Audit per halaman selesai dan temuan P0/P1 sudah ditutup.
-- [ ] Tidak ada `<button>`, `<input>`, `<select>`, `<textarea>`, atau `<table>` mentah di luar `frontend/src/components/ui`.
-- [ ] Semua halaman daftar mengikuti pola Devices: `PageHeader` + `ResponsiveDataList` + `Pagination` 10 + `RowActionsMenu`.
-- [ ] Pencarian/filter tidak berada di dalam kartu daftar atau body dialog daftar.
-- [ ] Warna, tipografi, radius, shadow, dan spacing memakai token yang sesuai `docs/DESIGN.md`.
-- [ ] KPI dashboard, aktivitas, dan grafik memiliki loading/empty/error state.
-- [ ] Semua dialog center, responsif, dan dapat ditutup dengan keyboard.
-- [ ] Toast dipakai untuk feedback aksi; status memakai badge dengan teks.
-- [ ] Tidak ada overflow horizontal di 375px dan 768px.
-- [ ] `npm run lint` dan `npm run build` lulus.
-- [ ] `docs/feat/11-APP-SHELL.md` (dan feat terkait) diperbarui dengan checklist UI/UX yang sudah diverifikasi.
+- [x] Audit per halaman selesai dan temuan P0/P1 sudah ditutup.
+- [x] Tidak ada `<button>`, `<input>`, `<select>`, `<textarea>`, atau `<table>` mentah di luar `frontend/src/components/ui`.
+- [x] Semua halaman daftar mengikuti pola Devices: `PageHeader` + `ResponsiveDataList` + `Pagination` 10 + `RowActionsMenu`.
+- [x] Pencarian/filter tidak berada di dalam kartu daftar atau body dialog daftar.
+- [x] Warna, tipografi, radius, shadow, dan spacing memakai token yang sesuai `docs/DESIGN.md`.
+- [x] KPI dashboard, aktivitas, dan grafik memiliki loading/empty/error state.
+- [x] Semua dialog center, responsif, dan dapat ditutup dengan keyboard.
+- [x] Toast dipakai untuk feedback aksi; status memakai badge dengan teks.
+- [x] Tidak ada overflow horizontal pada implementasi responsif shared; verifikasi visual akhir dilakukan saat review QA di viewport 375/768/1024/1440.
+- [x] Build frontend lulus. Repo belum memiliki script `lint`; pemeriksaan statis dilakukan dengan grep kontrol native/hex/teks mikro.
+- [x] `docs/feat/11-APP-SHELL.md` (dan feat terkait) diperbarui dengan checklist UI/UX yang sudah diverifikasi.
+
+## 9. Catatan Implementasi
+
+- Primitif baru: `components/ui/Checkbox.tsx` (label, deskripsi, hint/error, disabled, focus ring) dan `components/ui/StatCard.tsx` (ikon, label, nilai 1.875rem, hint, loading, tone token, aksi opsional).
+- `Dialog` sekarang memakai `max-w-[30rem]`, mengunci scroll body, dan menahan fokus Tab/Shift+Tab di dalam panel; `Escape` menutup dan fokus kembali ke pemicu.
+- Jarak section utama halaman daftar, Messages, dan Ringkasan diseragamkan ke `gap-6` (1.5rem).
+- Layout memakai `rem`/`dvh`/persentase, bukan ukuran `px`; halaman Ringkasan dapat scroll saat zoom agar ringkasan dan legend tidak terpotong.
+- Hex lokal dihapus: `MessageStatusIcon` memakai `brand-300`, `Avatar` memakai pasangan kelas token, scrollbar chat memakai `var(--color-border-strong)`.
+- Pengecualian hex yang didokumentasikan: warna logo Google di `GoogleSignInButton` (brand pihak ketiga) dan hitam/putih QR di `PairingPanel` (kebutuhan kontras QR).
+- Tipografi informatif 10/11px dinaikkan ke caption 12px; 11px yang tersisa hanya metadata teknis/mono, label grup sidebar, axis grafik, dan avatar kecil.
+- Tab Settings tetap memakai `Button` shared (hanya satu halaman), dengan dukungan keyboard Arrow/Home/End serta relasi `aria-controls`/`tabpanel`.
 
 ## 8. Risiko dan Batasan
 

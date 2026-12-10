@@ -39,7 +39,7 @@ export default function MessageStatusIcon({ status, className }: Props) {
         strokeWidth={2}
         className={cn(
           'h-3.5 w-3.5 shrink-0',
-          status === 'read' && 'text-[#93C5FD]',
+          status === 'read' && 'text-brand-300',
           className,
         )}
       />

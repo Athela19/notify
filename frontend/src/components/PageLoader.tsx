@@ -12,7 +12,7 @@ export default function PageLoader({ label = 'Memuat', className }: Props) {
       role="status"
       aria-live="polite"
       className={cn(
-        'flex min-h-[240px] w-full flex-1 items-center justify-center self-stretch',
+        'flex min-h-[15rem] w-full flex-1 items-center justify-center self-stretch',
         className,
       )}
     >

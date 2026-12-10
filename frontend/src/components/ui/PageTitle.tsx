@@ -14,9 +14,9 @@ type Props = {
 }
 
 const sizes: Record<Size, string> = {
-  page: 'text-[28px] font-bold leading-9',
-  section: 'text-[18px] font-semibold leading-[26px]',
-  auth: 'text-[22px] font-semibold leading-[30px]',
+  page: 'text-[1.75rem] font-bold leading-9',
+  section: 'text-[1.25rem] font-semibold leading-7',
+  auth: 'text-[1.375rem] font-semibold leading-[1.875rem]',
 }
 
 export default function PageTitle({
@@ -32,7 +32,7 @@ export default function PageTitle({
     <div className={cn('min-w-0 space-y-1', className)}>
       <Tag className={cn(sizes[size], 'text-neutral-900', titleClassName)}>{title}</Tag>
       {description && (
-        <p className={cn('text-[13px] leading-5 text-neutral-500', descriptionClassName)}>
+        <p className={cn('text-[0.8125rem] leading-5 text-neutral-500', descriptionClassName)}>
           {description}
         </p>
       )}

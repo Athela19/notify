@@ -177,7 +177,7 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
                       <p className="font-medium text-neutral-900">
                         {eventLabels[row.event_type] ?? row.event_type}
                       </p>
-                      <p className="font-mono text-[11px] text-neutral-500">{row.event_type}</p>
+                      <p className="font-mono text-xs text-neutral-500">{row.event_type}</p>
                     </div>
                   ),
                 },
@@ -189,7 +189,7 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
                       <StatusBadge tone={deliveryStatusTone(row.status)}>
                         {deliveryStatusLabels[row.status]}
                       </StatusBadge>
-                      <p className="text-[11px] text-neutral-500">Percobaan {row.attempt}</p>
+                      <p className="text-xs text-neutral-500">Percobaan {row.attempt}</p>
                     </div>
                   ),
                 },
@@ -197,13 +197,13 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
                   key: 'response',
                   header: 'Respons',
                   cell: (row) => (
-                    <div className="max-w-[24rem] space-y-0.5 text-[13px]">
+                    <div className="max-w-[24rem] space-y-0.5 text-[0.8125rem]">
                       <p className="text-neutral-700">
                         {row.http_status ? `HTTP ${row.http_status}` : 'Tidak ada respons HTTP'}
                         {row.response_ms != null ? ` · ${row.response_ms} ms` : ''}
                       </p>
                       {row.response_snippet && (
-                        <p className="truncate text-[11px] text-neutral-500" title={row.response_snippet}>
+                        <p className="truncate text-xs text-neutral-500" title={row.response_snippet}>
                           {row.response_snippet}
                         </p>
                       )}
@@ -214,10 +214,10 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
                   key: 'created',
                   header: 'Dibuat',
                   cell: (row) => (
-                    <div className="space-y-0.5 text-[13px] text-neutral-600">
+                    <div className="space-y-0.5 text-[0.8125rem] text-neutral-600">
                       <p>{formatDateTime(row.created_at)}</p>
                       {row.next_attempt_at && row.status === 'failed' && (
-                        <p className="text-[11px] text-warning">
+                        <p className="text-xs text-warning">
                           Berikutnya {formatDateTime(row.next_attempt_at)}
                         </p>
                       )}

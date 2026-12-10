@@ -162,7 +162,7 @@ export default function SelectRecipientDialog({
       <div className="space-y-4">
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Sudah ada chat</p>
-          <div className="max-h-52 space-y-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
+          <div className="max-h-52 space-y-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--color-border-strong)_transparent]">
             {loading && <p className="px-2 py-3 text-sm text-neutral-500">Memuat nomor…</p>}
             {!loading && withChat.length === 0 && (
               <EmptyState
@@ -191,7 +191,7 @@ export default function SelectRecipientDialog({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-neutral-900">{title}</span>
-                      <span className="block truncate text-[13px] text-neutral-500">
+                      <span className="block truncate text-[0.8125rem] text-neutral-500">
                         {phoneLabel}
                         {conversation.device_name ? ` · ${conversation.device_name}` : ''}
                       </span>
@@ -225,7 +225,7 @@ export default function SelectRecipientDialog({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-neutral-900">{trimmed}</span>
-                <span className="block truncate text-[13px] text-neutral-500">
+                <span className="block truncate text-[0.8125rem] text-neutral-500">
                   {!deviceId
                     ? 'Pilih satu perangkat terlebih dahulu'
                     : !deviceReady

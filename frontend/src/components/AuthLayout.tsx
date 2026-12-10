@@ -11,7 +11,7 @@ type Props = {
 export default function AuthLayout({ title, children, footer }: Props) {
   return (
     <div className="flex min-h-full items-center justify-center bg-neutral-50 px-4 py-10">
-      <div className="w-full max-w-[420px]">
+      <div className="w-full max-w-[26.25rem]">
         <Card padding="none" className="border-neutral-200 p-6 shadow-sm sm:p-8">
           <PageTitle
             as="h1"

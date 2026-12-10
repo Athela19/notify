@@ -191,7 +191,7 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
               setCsv(next)
             }}
           />
-          {csv && <p className="text-[13px] text-neutral-500">{csv.name}</p>}
+          {csv && <p className="text-[0.8125rem] text-neutral-500">{csv.name}</p>}
 
           <div className="flex justify-end gap-2 pt-1">
             <Button type="button" variant="outline" onClick={onClose}>
@@ -255,8 +255,8 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
             </DetailRow>
             <hr className="border-neutral-200" />
             <div className="space-y-2">
-              <dt className="text-[12px] text-neutral-500">Pesan</dt>
-              <dd className="break-words text-[13px] text-neutral-800 whitespace-pre-wrap">
+              <dt className="text-[0.75rem] text-neutral-500">Pesan</dt>
+              <dd className="break-words text-[0.8125rem] text-neutral-800 whitespace-pre-wrap">
                 {text.trim() || '—'}
               </dd>
             </div>
@@ -264,7 +264,7 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
               <>
                 <hr className="border-neutral-200" />
                 <div className="space-y-2">
-                  <dt className="text-[12px] text-neutral-500">File</dt>
+                  <dt className="text-[0.75rem] text-neutral-500">File</dt>
                   <dd>
                     <div className="flex items-center gap-3 rounded-lg border border-neutral-200 p-2">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-500">
@@ -272,12 +272,12 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
                       </span>
                       <span className="min-w-0 flex-1">
                         <span
-                          className="block truncate text-[13px] font-medium text-neutral-800"
+                          className="block truncate text-[0.8125rem] font-medium text-neutral-800"
                           title={file.name}
                         >
                           {file.name}
                         </span>
-                        <span className="block text-[11px] text-neutral-500">
+                        <span className="block text-xs text-neutral-500">
                           {attachmentTypeLabel(file)}
                         </span>
                       </span>

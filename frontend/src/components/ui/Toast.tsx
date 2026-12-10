@@ -70,7 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={value}>
       {children}
       <div
-        className="pointer-events-none fixed right-4 top-4 z-[80] flex w-[min(100%-2rem,360px)] flex-col gap-2 sm:bottom-4 sm:top-auto"
+        className="pointer-events-none fixed right-4 top-4 z-[80] flex w-[calc(100%_-_2rem)] max-w-[22.5rem] flex-col gap-2 sm:bottom-4 sm:top-auto"
         aria-live="polite"
       >
         {items.map((item) => {
@@ -79,7 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={item.id}
               className={cn(
-                'pointer-events-auto flex gap-3 rounded-[12px] border bg-white p-3 shadow-md',
+                'pointer-events-auto flex gap-3 rounded-[0.75rem] border bg-white p-3 shadow-md',
                 item.tone === 'success' && 'border-success/20',
                 item.tone === 'error' && 'border-danger/20',
                 item.tone === 'warning' && 'border-warning/20',
@@ -99,9 +99,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-neutral-900">{item.title}</p>
+                <p className="text-[0.8125rem] font-semibold text-neutral-900">{item.title}</p>
                 {item.message ? (
-                  <p className="mt-0.5 text-[12px] leading-5 text-neutral-500">{item.message}</p>
+                  <p className="mt-0.5 text-[0.75rem] leading-5 text-neutral-500">{item.message}</p>
                 ) : null}
               </div>
               <IconButton

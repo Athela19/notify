@@ -261,7 +261,7 @@ export default function Webhooks() {
   ) : null
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4">
+    <section className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Webhooks"
         search={
@@ -358,7 +358,7 @@ export default function Webhooks() {
               <div className="shrink-0">{actions(endpoint)}</div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-2 text-[13px] text-neutral-500">
+            <dl className="grid grid-cols-2 gap-2 text-[0.8125rem] text-neutral-500">
               <div>
                 <dt>Status</dt>
                 <dd className="mt-1">

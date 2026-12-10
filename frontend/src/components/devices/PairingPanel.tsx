@@ -186,7 +186,7 @@ export default function PairingPanel({
           <img
             src={qrImage!}
             alt="Kode QR WhatsApp"
-            className={cn('h-[240px] w-[240px]', phase === 'expired' && 'opacity-40')}
+            className={cn('h-[15rem] w-[15rem]', phase === 'expired' && 'opacity-40')}
           />
         </div>
       ) : loading ? (

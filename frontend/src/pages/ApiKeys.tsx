@@ -153,7 +153,7 @@ export default function ApiKeys() {
   ) : null
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4">
+    <section className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Kunci API"
         search={
@@ -258,7 +258,7 @@ export default function ApiKeys() {
               </div>
             </div>
 
-            <dl className="grid grid-cols-2 gap-2 text-[13px] text-neutral-500">
+            <dl className="grid grid-cols-2 gap-2 text-[0.8125rem] text-neutral-500">
               <div>
                 <dt>Dibuat</dt>
                 <dd className="text-neutral-700">{formatDateTime(key.created_at)}</dd>

@@ -127,7 +127,7 @@ export default function BroadcastPage() {
   ) : null
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4">
+    <section className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Siaran"
         search={
@@ -250,7 +250,7 @@ export default function BroadcastPage() {
                 <p className="font-semibold text-neutral-900">
                   {broadcast.name || 'Siaran'}
                 </p>
-                <p className="mt-0.5 text-[13px] text-neutral-500">
+                <p className="mt-0.5 text-[0.8125rem] text-neutral-500">
                   {broadcast.device_name ?? broadcast.device_id}
                 </p>
               </div>
@@ -261,7 +261,7 @@ export default function BroadcastPage() {
                 <BroadcastActionsMenu broadcast={broadcast} {...menuProps} />
               </div>
             </div>
-            <dl className="grid grid-cols-2 gap-2 text-[13px] text-neutral-500">
+            <dl className="grid grid-cols-2 gap-2 text-[0.8125rem] text-neutral-500">
               <div>
                 <dt>Progress</dt>
                 <dd className="text-neutral-700">

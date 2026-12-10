@@ -8,6 +8,7 @@ import NewMessageButton from '../components/messages/NewMessageButton.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import ListEmptyState from '../components/ui/ListEmptyState.tsx'
 import ListErrorState from '../components/ui/ListErrorState.tsx'
+import ListRowButton from '../components/ui/ListRowButton.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import Pagination from '../components/ui/Pagination.tsx'
 import ResponsiveDataList from '../components/ui/ResponsiveDataList.tsx'
@@ -197,7 +198,7 @@ export default function MessageHistoryPage() {
   ) : null
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4">
+    <section className="flex min-h-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Riwayat Pesan"
         search={
@@ -351,25 +352,24 @@ export default function MessageHistoryPage() {
           return (
             <>
               <div className="flex items-start justify-between gap-3">
-                <button
-                  type="button"
+                <ListRowButton
                   onClick={() => setDetailId(message.id)}
-                  className="min-w-0 flex-1 text-left focus-visible:outline-none"
+                  className="min-w-0 flex-1 rounded-md p-0 hover:bg-transparent"
                 >
                   <p className="truncate font-semibold text-neutral-900">
                     {message.to || 'Kontak'}
                   </p>
                   <p
-                    className={`mt-0.5 truncate text-[13px] ${
+                    className={`mt-0.5 truncate text-[0.8125rem] ${
                       previewText.danger ? 'text-danger' : 'text-neutral-600'
                     }`}
                   >
                     {previewText.text}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-neutral-400">
+                  <p className="mt-0.5 text-xs text-neutral-400">
                     {message.device_name ?? '—'}
                   </p>
-                </button>
+                </ListRowButton>
                 <div className="flex shrink-0 items-center gap-2">
                   <StatusBadge tone={statusTone(message.status)}>
                     {statusLabel(message.status)}
@@ -377,15 +377,15 @@ export default function MessageHistoryPage() {
                   <MessageActionsMenu message={message} {...menuProps} />
                 </div>
               </div>
-              <div className="space-y-1 text-[13px]">
+              <div className="space-y-1 text-[0.8125rem]">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-neutral-400">
+                  <span className="text-xs font-medium uppercase tracking-wide text-neutral-400">
                     Job dibuat
                   </span>
                   <span className="text-neutral-700">{formatDateTime(message.created_at)}</span>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-neutral-400">
+                  <span className="text-xs font-medium uppercase tracking-wide text-neutral-400">
                     Pengiriman
                   </span>
                   <span className="text-neutral-700">

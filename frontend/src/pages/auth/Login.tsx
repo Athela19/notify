@@ -116,7 +116,7 @@ export default function Login() {
           <div className="text-right">
             <Link
               to="/forgot-password"
-              className="text-[13px] font-medium text-brand-600 hover:text-brand-700"
+              className="text-[0.8125rem] font-medium text-brand-600 hover:text-brand-700"
             >
               Lupa password?
             </Link>

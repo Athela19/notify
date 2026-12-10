@@ -54,7 +54,7 @@ const FileInput = forwardRef<HTMLInputElement, FileInputProps>(function FileInpu
         {...rest}
       />
       {message && (
-        <p id={messageId} className={cn('text-[13px]', error ? 'text-danger' : 'text-neutral-500')}>
+        <p id={messageId} className={cn('text-[0.8125rem]', error ? 'text-danger' : 'text-neutral-500')}>
           {message}
         </p>
       )}

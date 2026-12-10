@@ -133,8 +133,8 @@ export default function MessageDetailDialog({ messageId, onClose }: { messageId:
           </DetailRow>
           <hr className="border-neutral-200" />
           <div className="space-y-2">
-            <dt className="text-[12px] text-neutral-500">Pesan</dt>
-            <dd className="break-words text-[13px] text-neutral-800 whitespace-pre-wrap">
+            <dt className="text-[0.75rem] text-neutral-500">Pesan</dt>
+            <dd className="break-words text-[0.8125rem] text-neutral-800 whitespace-pre-wrap">
               {message.content?.text?.trim() || '—'}
             </dd>
           </div>
@@ -142,17 +142,17 @@ export default function MessageDetailDialog({ messageId, onClose }: { messageId:
             <>
               <hr className="border-neutral-200" />
               <div className="space-y-2">
-                <dt className="text-[12px] text-neutral-500">Lampiran</dt>
+                <dt className="text-[0.75rem] text-neutral-500">Lampiran</dt>
                 <dd>
                   <div className="flex items-center gap-3 rounded-lg border border-neutral-200 p-2">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-500">
                       <AttachmentIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium text-neutral-800" title={attachmentName}>
+                      <span className="block truncate text-[0.8125rem] font-medium text-neutral-800" title={attachmentName}>
                         {attachmentName}
                       </span>
-                      <span className="block text-[11px] text-neutral-500">
+                      <span className="block text-xs text-neutral-500">
                         {fileTypeLabel(message)}
                       </span>
                     </span>
@@ -171,7 +171,7 @@ export default function MessageDetailDialog({ messageId, onClose }: { messageId:
                     </IconButton>
                   </div>
                   {content?.media_error && (
-                    <p className="mt-1 text-[11px] text-neutral-500">
+                    <p className="mt-1 text-xs text-neutral-500">
                       Media gagal diproses di server.
                     </p>
                   )}

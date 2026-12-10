@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import Button from '../ui/Button.tsx'
-import Card from '../ui/Card.tsx'
 import Input from '../ui/Input.tsx'
 import SectionHeader from '../ui/SectionHeader.tsx'
 import Select from '../ui/Select.tsx'
@@ -76,11 +75,11 @@ export default function WorkspaceForm() {
   }
 
   return (
-    <Card>
+    <>
       <SectionHeader
         title="Workspace"
         description="Nama, zona waktu, dan kode negara yang dipakai di seluruh workspace."
-        className="mb-5"
+        className="mb-6"
       />
 
       {tenant.isLoading && !tenant.data ? (
@@ -141,6 +140,6 @@ export default function WorkspaceForm() {
           </div>
         </form>
       )}
-    </Card>
+    </>
   )
 }

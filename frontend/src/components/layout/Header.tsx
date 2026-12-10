@@ -37,7 +37,7 @@ export default function Header({ name, onOpenNav, onLogout }: Props) {
           <div className="border-b border-neutral-200 px-4 py-3">
             <p className="text-sm font-semibold text-neutral-900">Notifikasi</p>
           </div>
-          <p className="px-4 py-8 text-center text-[13px] text-neutral-500">
+          <p className="px-4 py-8 text-center text-[0.8125rem] text-neutral-500">
             Belum ada notifikasi
           </p>
         </DropdownMenu>

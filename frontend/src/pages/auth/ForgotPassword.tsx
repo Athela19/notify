@@ -50,7 +50,7 @@ export default function ForgotPassword() {
         }
       >
         <div className="space-y-4">
-          <p className="text-sm leading-[22px] text-neutral-500">{forgot.data.message}</p>
+          <p className="text-sm leading-[1.375rem] text-neutral-500">{forgot.data.message}</p>
           <Button
             size="lg"
             className="w-full"
@@ -85,7 +85,7 @@ export default function ForgotPassword() {
           required
         />
 
-        <p className="text-sm leading-[22px] text-neutral-500">
+        <p className="text-sm leading-[1.375rem] text-neutral-500">
           Masukkan email akun Anda dan kami akan mengirim kode reset password.
         </p>
 

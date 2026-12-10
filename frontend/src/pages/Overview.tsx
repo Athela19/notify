@@ -10,10 +10,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Card from '../components/ui/Card.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import ListEmptyState from '../components/ui/ListEmptyState.tsx'
+import ListErrorState from '../components/ui/ListErrorState.tsx'
 import ListRow from '../components/ui/ListRow.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import SectionHeader from '../components/ui/SectionHeader.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
+import StatCard, { type StatTone } from '../components/ui/StatCard.tsx'
 import {
   useDashboardActivities,
   useDashboardStats,
@@ -54,7 +56,7 @@ function PeriodChart({
 
   if (loading) {
     return (
-      <div className="flex h-full min-h-[140px] items-end gap-2 px-1">
+      <div className="flex h-full items-end gap-2 px-1">
         {Array.from({ length: 7 }).map((_, i) => (
           <div key={i} className="flex flex-1 flex-col items-center gap-1">
             <div className="h-20 w-full animate-pulse rounded bg-neutral-100" />
@@ -67,10 +69,10 @@ function PeriodChart({
 
   if (series.length === 0) {
     return (
-      <div className="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 text-center">
+      <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
         <MessageSquare className="h-8 w-8 text-neutral-300" strokeWidth={1.5} aria-hidden="true" />
         <p className="text-sm font-medium text-neutral-700">Belum ada data periode ini</p>
-        <p className="max-w-sm text-[13px] text-neutral-500">
+        <p className="max-w-sm text-[0.8125rem] text-neutral-500">
           Grafik akan terisi setelah pesan mulai dikirim atau diterima.
         </p>
       </div>
@@ -106,23 +108,23 @@ function PeriodChart({
                   style={{ height: `${Math.max(receivedH, row.received > 0 ? 4 : 0)}%` }}
                 />
               </div>
-              <span className="h-3 shrink-0 truncate text-[10px] text-neutral-400">
+              <span className="h-3 shrink-0 truncate text-[0.6875rem] text-neutral-400">
                 {showLabel ? row.date.slice(5) : ''}
               </span>
             </div>
           )
         })}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-4 text-[12px] text-neutral-500">
-        <span className="inline-flex items-center gap-1.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 text-xs text-neutral-500">
+        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           <span className="h-2 w-2 rounded-sm bg-brand-500" aria-hidden="true" />
           Terkirim
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           <span className="h-2 w-2 rounded-sm bg-danger" aria-hidden="true" />
           Gagal
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           <span className="h-2 w-2 rounded-sm bg-success" aria-hidden="true" />
           Diterima
         </span>
@@ -136,7 +138,7 @@ function ActivityRow({ item }: { item: Activity }) {
   return (
     <ListRow className="px-5 py-3">
       <p className="min-w-0 truncate text-sm font-medium text-neutral-800">{item.title}</p>
-      <time className="shrink-0 text-[12px] text-neutral-400" dateTime={item.occurred_at}>
+      <time className="shrink-0 text-xs text-neutral-400" dateTime={item.occurred_at}>
         {formatDateTime(item.occurred_at)}
       </time>
     </ListRow>
@@ -151,11 +153,35 @@ export default function Overview() {
   const activities = useDashboardActivities()
 
   const o = overview.data
-  const kpi = [
-    { label: 'Total Perangkat', value: o?.total_devices, empty: false as const, icon: Smartphone },
-    { label: 'Pesan Gagal', value: o?.failed_messages, empty: false as const, icon: AlertCircle },
-    { label: 'Pesan Diterima', value: o?.received_messages, empty: false as const, icon: Inbox },
-    { label: 'Total Pengeluaran', value: undefined, empty: true as const, icon: Wallet },
+  const kpi: Array<{
+    label: string
+    value?: number
+    empty: boolean
+    icon: typeof Smartphone
+    tone: StatTone
+  }> = [
+    {
+      label: 'Total Perangkat',
+      value: o?.total_devices,
+      empty: false,
+      icon: Smartphone,
+      tone: 'brand',
+    },
+    {
+      label: 'Pesan Gagal',
+      value: o?.failed_messages,
+      empty: false,
+      icon: AlertCircle,
+      tone: 'danger',
+    },
+    {
+      label: 'Pesan Diterima',
+      value: o?.received_messages,
+      empty: false,
+      icon: Inbox,
+      tone: 'success',
+    },
+    { label: 'Total Pengeluaran', value: undefined, empty: true, icon: Wallet, tone: 'neutral' },
   ]
 
   const flatActivities = useMemo(() => {
@@ -182,45 +208,44 @@ export default function Overview() {
           activities.fetchNextPage()
         }
       },
-      { rootMargin: '100px', threshold: 0 },
+      { rootMargin: '10%', threshold: 0 },
     )
     if (sentinelRef.current) observer.observe(sentinelRef.current)
     return () => observer.disconnect()
   }, [activities.hasNextPage, activities.isFetchingNextPage])
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-4">
+    <section className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
       <PageHeader title="Ringkasan" className="shrink-0" />
 
-      <div className="grid shrink-0 grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        {kpi.map((item) => (
-          <Card key={item.label}>
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-[13px] font-medium text-neutral-500">{item.label}</p>
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-neutral-50">
-                <item.icon className="h-5 w-5 text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
-              </span>
-            </div>
-            {item.empty ? (
-              <>
-                <p className="tabular mt-3 text-[30px] font-bold leading-9 text-neutral-900">—</p>
-                <p className="mt-1 text-xs text-neutral-400">Belum tersedia</p>
-              </>
-            ) : overview.isLoading && !o ? (
-              <Skeleton className="mt-3 h-8 w-20" />
-            ) : (
-              <p className="tabular mt-3 text-[30px] font-bold leading-9 text-neutral-900">
-                {formatCount(item.value)}
-              </p>
-            )}
-          </Card>
-        ))}
-      </div>
+      {overview.isError ? (
+        <Card className="shrink-0">
+          <ListErrorState
+            message="Ringkasan dashboard gagal dimuat. Periksa koneksi Anda, lalu coba lagi."
+            onRetry={() => void overview.refetch()}
+            className="py-6"
+          />
+        </Card>
+      ) : (
+        <div className="grid shrink-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {kpi.map((item) => (
+            <StatCard
+              key={item.label}
+              label={item.label}
+              value={item.empty ? '—' : formatCount(item.value)}
+              hint={item.empty ? 'Belum tersedia' : undefined}
+              icon={item.icon}
+              tone={item.tone}
+              loading={!item.empty && overview.isLoading && !o}
+            />
+          ))}
+        </div>
+      )}
 
-      <div className="grid gap-4 xl:grid-cols-3 xl:flex-1 xl:min-h-0">
+      <div className="grid min-h-72 flex-1 gap-4 lg:grid-cols-3">
         <Card
           padding="none"
-          className="flex flex-col overflow-hidden xl:min-h-0 xl:col-span-2 sm:mx-0"
+          className="flex min-h-0 flex-col overflow-hidden lg:col-span-2"
         >
           <SectionHeader
             title="Statistik Periode"
@@ -235,24 +260,32 @@ export default function Overview() {
             }
             className="items-center border-b border-neutral-200 px-5 py-4 shrink-0"
           />
-          <div className="flex-1 min-h-0 px-5 py-4">
-            <div className="h-48 sm:h-56 xl:h-72 2xl:h-80">
-              <PeriodChart
-                series={stats.data?.series ?? []}
-                loading={stats.isLoading && !stats.data}
+          <div className="flex min-h-0 flex-1 flex-col px-5 py-4">
+            {stats.isError ? (
+              <ListErrorState
+                message="Statistik periode gagal dimuat."
+                onRetry={() => void stats.refetch()}
+                className="py-6"
               />
-            </div>
-            {stats.data && (
-              <div className="mt-3 flex shrink-0 flex-wrap gap-4 border-t border-neutral-100 pt-3 text-[13px] text-neutral-600">
-                <span>
+            ) : (
+              <div className="min-h-0 flex-1">
+                <PeriodChart
+                  series={stats.data?.series ?? []}
+                  loading={stats.isLoading && !stats.data}
+                />
+              </div>
+            )}
+            {stats.data && !stats.isError && (
+              <div className="mt-3 flex shrink-0 flex-wrap gap-x-4 gap-y-2 border-t border-neutral-100 pt-3 text-sm text-neutral-600">
+                <span className="whitespace-nowrap">
                   Terkirim{' '}
                   <strong className="tabular text-neutral-900">{formatCount(stats.data.sent)}</strong>
                 </span>
-                <span>
+                <span className="whitespace-nowrap">
                   Gagal{' '}
                   <strong className="tabular text-neutral-900">{formatCount(stats.data.failed)}</strong>
                 </span>
-                <span>
+                <span className="whitespace-nowrap">
                   Diterima{' '}
                   <strong className="tabular text-neutral-900">
                     {formatCount(stats.data.received)}
@@ -263,18 +296,24 @@ export default function Overview() {
           </div>
         </Card>
 
-        <Card padding="none" className="flex flex-col overflow-hidden xl:min-h-0 mb-5 md:mb-0">
+        <Card padding="none" className="flex min-h-0 flex-col overflow-hidden">
           <SectionHeader
             title="Aktivitas terbaru"
             className="border-b border-neutral-200 px-5 py-4 shrink-0"
           />
-          <div className="flex-1 min-h-0 card-content-scroll pb-4">
+          <div className="ui-scroll min-h-0 flex-1 overflow-y-auto pb-4">
             {activities.isLoading && !activities.data ? (
               <div className="space-y-3 py-5 mx-5">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
+            ) : activities.isError ? (
+              <ListErrorState
+                message="Aktivitas terbaru gagal dimuat."
+                onRetry={() => void activities.refetch()}
+                className="py-8"
+              />
             ) : flatActivities.length > 0 ? (
               <>
                 <ul>

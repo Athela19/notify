@@ -53,7 +53,7 @@ export default function ResetPassword() {
     return (
       <AuthLayout title="Password diubah">
         <div className="space-y-4">
-          <p className="text-sm leading-[22px] text-neutral-500">{reset.data.message}</p>
+          <p className="text-sm leading-[1.375rem] text-neutral-500">{reset.data.message}</p>
           <ButtonLink
             to="/login"
             state={{ notice: reset.data.message }}
@@ -124,7 +124,7 @@ export default function ResetPassword() {
           required
         />
 
-        <p className="text-sm leading-[22px] text-neutral-500">
+        <p className="text-sm leading-[1.375rem] text-neutral-500">
           Masukkan kode reset yang dikirim ke email Anda, lalu buat password baru.
         </p>
 

@@ -44,7 +44,7 @@ export default function ShowSecretDialog({
           label="Webhook secret"
           value={secret}
           readOnly
-          className="font-mono text-[13px]"
+          className="font-mono text-[0.8125rem]"
           onFocus={(event) => event.currentTarget.select()}
         />
 

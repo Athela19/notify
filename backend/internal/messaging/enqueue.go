@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -11,83 +12,161 @@ import (
 )
 
 func (s *Service) EnqueueInTx(ctx context.Context, tx pgx.Tx, tenantID, country string, in SendInput) (Message, error) {
+	msgs, err := s.EnqueueManyInTx(ctx, tx, tenantID, country, in, []string{in.To})
+	if err != nil {
+		return Message{}, err
+	}
+	if len(msgs) == 0 {
+		return Message{}, invalid("to", "Nomor tujuan wajib diisi.")
+	}
+	return msgs[0], nil
+}
+
+// EnqueueManyInTx enqueues one outbound message per phone using a single SQL
+// round-trip per recipient (instead of ~8), checks queue depth once, and bumps
+// usage once for the whole batch.
+func (s *Service) EnqueueManyInTx(ctx context.Context, tx pgx.Tx, tenantID, country string, in SendInput, phones []string) ([]Message, error) {
 	hasMedia := strings.TrimSpace(in.MediaPath) != ""
 	text := strings.TrimSpace(in.Text)
 	if !hasMedia {
 		var err error
 		text, err = normalizeText(in.Text, maxTextLen)
 		if err != nil {
-			return Message{}, err
+			return nil, err
 		}
 	} else if len([]rune(text)) > maxTextLen {
-		return Message{}, ErrMessageTooLong
+		return nil, ErrMessageTooLong
 	}
 
-	phone, err := normalizePhone(in.To, country)
-	if err != nil {
-		return Message{}, err
+	normalized := make([]string, 0, len(phones))
+	seen := map[string]struct{}{}
+	for _, raw := range phones {
+		phone, err := normalizePhone(raw, country)
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := seen[phone]; ok {
+			continue
+		}
+		seen[phone] = struct{}{}
+		normalized = append(normalized, phone)
+	}
+	if len(normalized) == 0 {
+		return nil, invalid("to", "Nomor tujuan wajib diisi.")
 	}
 
 	depth, err := s.store.QueueDepth(ctx, tx, tenantID)
 	if err != nil {
-		return Message{}, err
+		return nil, err
 	}
-	if depth >= queueLimit {
-		return Message{}, ErrQueueLimit
-	}
-
-	jid := phoneJID(phone)
-	phoneCopy := phone
-	contact, err := s.store.UpsertContact(ctx, tx, tenantID, in.DeviceID, jid, &phoneCopy, nil, nil)
-	if err != nil {
-		return Message{}, err
-	}
-	conv, err := s.store.UpsertConversation(ctx, tx, tenantID, in.DeviceID, contact.ID)
-	if err != nil {
-		return Message{}, err
+	if depth+len(normalized) > queueLimit {
+		return nil, ErrQueueLimit
 	}
 
-	var ref *string
-	if strings.TrimSpace(in.ClientReference) != "" {
-		v := strings.TrimSpace(in.ClientReference)
-		ref = &v
-	}
 	msgType := "text"
 	content := textContent(text)
 	if hasMedia {
 		msgType = mediaType(in.MsgType, in.MediaMIME)
 		content = mediaContent(text, in.MediaPath, in.MediaMIME, in.MediaName)
 	}
-	msg, err := s.store.InsertMessage(ctx, tx, Message{
-		TenantID:        tenantID,
-		DeviceID:        in.DeviceID,
-		ConversationID:  conv.ID,
-		Direction:       "outbound",
-		Type:            msgType,
-		Content:         content,
-		Status:          "queued",
-		ClientReference: ref,
-		Source:          "platform",
-	})
+	contentStr := string(content)
+
+	out := make([]Message, 0, len(normalized))
+	for _, phone := range normalized {
+		msg, err := s.enqueueOneCTE(ctx, tx, tenantID, phone, text, msgType, contentStr, in)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, msg)
+	}
+
+	if err := s.store.BumpUsageN(ctx, tx, tenantID, "outbound", len(out)); err != nil {
+		return nil, err
+	}
+	for range out {
+		metrics.Inc("notify_messages_enqueued_total", map[string]string{"type": msgType})
+	}
+	return out, nil
+}
+
+func (s *Service) enqueueOneCTE(ctx context.Context, tx pgx.Tx, tenantID, phone, text, msgType, content string, in SendInput) (Message, error) {
+	jid := phoneJID(phone)
+	mediaPath := ""
+	mediaMIME := ""
+	mediaName := ""
+	if hasMediaPath(in.MediaPath) {
+		mediaPath = media.Abs(in.MediaPath)
+		mediaMIME = in.MediaMIME
+		mediaName = in.MediaName
+	}
+
+	var msg Message
+	err := tx.QueryRow(ctx, `
+		WITH contact AS (
+			INSERT INTO contacts (tenant_id, device_id, jid, lid, phone_number, display_name)
+			VALUES ($1::uuid, $2::uuid, $3, NULL, $4, NULL)
+			ON CONFLICT (device_id, jid) DO UPDATE SET
+				phone_number = COALESCE(EXCLUDED.phone_number, contacts.phone_number),
+				updated_at = now()
+			RETURNING id
+		),
+		conv AS (
+			INSERT INTO conversations (tenant_id, device_id, contact_id)
+			SELECT $1::uuid, $2::uuid, id FROM contact
+			ON CONFLICT (tenant_id, device_id, contact_id) DO UPDATE
+				SET updated_at = conversations.updated_at
+			RETURNING id
+		),
+		msg AS (
+			INSERT INTO messages (
+				tenant_id, device_id, conversation_id, direction, type, content, status, source
+			)
+			SELECT $1::uuid, $2::uuid, id, 'outbound', $5, $6::jsonb, 'queued', 'platform'
+			FROM conv
+			RETURNING id, conversation_id, created_at
+		),
+		status_ins AS (
+			INSERT INTO message_status_events (message_id, status, occurred_at)
+			SELECT id, 'queued', created_at FROM msg
+		),
+		touch AS (
+			UPDATE conversations c
+			SET last_message_id = m.id,
+			    last_message_at = m.created_at,
+			    updated_at = now()
+			FROM msg m
+			WHERE c.id = m.conversation_id
+		),
+		job AS (
+			INSERT INTO jobs (tenant_id, type, payload)
+			SELECT $1::uuid, 'send_message', jsonb_strip_nulls(jsonb_build_object(
+				'message_id', m.id::text,
+				'device_id', $2::text,
+				'to', $4::text,
+				'text', $7::text,
+				'msg_type', $5::text,
+				'request_id', NULLIF($8::text, ''),
+				'media_path', NULLIF($9::text, ''),
+				'media_mime', NULLIF($10::text, ''),
+				'media_name', NULLIF($11::text, '')
+			))
+			FROM msg m
+		)
+		SELECT id::text, conversation_id::text, created_at FROM msg`,
+		tenantID, in.DeviceID, jid, phone, msgType, content, text, in.RequestID, mediaPath, mediaMIME, mediaName,
+	).Scan(&msg.ID, &msg.ConversationID, &msg.CreatedAt)
 	if err != nil {
 		return Message{}, err
 	}
-	if err := s.store.BumpUsage(ctx, tx, tenantID, "outbound"); err != nil {
-		return Message{}, err
-	}
-	now := msg.CreatedAt
-	if err := s.store.AppendStatus(ctx, tx, msg.ID, "queued", now, nil); err != nil {
-		return Message{}, err
-	}
-	if err := s.store.TouchConversation(ctx, tx, conv.ID, msg.ID, now, 0); err != nil {
-		return Message{}, err
-	}
-	jobPayload := sendJobPayload(msg.ID, phone, text, msgType, in)
-	if _, err := s.store.InsertJob(ctx, tx, tenantID, "send_message", jobPayload); err != nil {
-		return Message{}, err
-	}
-	metrics.Inc("notify_messages_enqueued_total", map[string]string{"type": msgType})
-	msg.To = &phone
+	msg.TenantID = tenantID
+	msg.DeviceID = in.DeviceID
+	msg.Direction = "outbound"
+	msg.Type = msgType
+	msg.Content = json.RawMessage(content)
+	msg.Status = "queued"
+	msg.Source = "platform"
+	phoneCopy := phone
+	msg.To = &phoneCopy
 	return msg, nil
 }
 

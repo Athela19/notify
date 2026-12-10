@@ -80,15 +80,15 @@ export default function Input({
             className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-neutral-400 transition duration-hover hover:text-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             {visible ? (
-              <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              <EyeOff className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <Eye className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              <Eye className="h-[1.125rem] w-[1.125rem]" strokeWidth={1.75} aria-hidden="true" />
             )}
           </IconButton>
         )}
       </div>
       {message && (
-        <p id={messageId} className={cn('text-[13px]', error ? 'text-danger' : 'text-neutral-500')}>
+        <p id={messageId} className={cn('text-[0.8125rem]', error ? 'text-danger' : 'text-neutral-500')}>
           {message}
         </p>
       )}

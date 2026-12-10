@@ -136,8 +136,8 @@ export default function BroadcastDetailDialog({
           <>
             <hr className="border-neutral-200" />
             <div className="space-y-2">
-              <dt className="text-[12px] text-neutral-500">Pesan</dt>
-              <dd className="break-words text-[13px] text-neutral-800 whitespace-pre-wrap">
+              <dt className="text-[0.75rem] text-neutral-500">Pesan</dt>
+              <dd className="break-words text-[0.8125rem] text-neutral-800 whitespace-pre-wrap">
                 {broadcast.content.text}
               </dd>
             </div>
@@ -147,7 +147,7 @@ export default function BroadcastDetailDialog({
           <>
             <hr className="border-neutral-200" />
             <div className="space-y-2">
-              <dt className="text-[12px] text-neutral-500">File</dt>
+              <dt className="text-[0.75rem] text-neutral-500">File</dt>
               <dd>
                 <div className="flex items-center gap-3 rounded-lg border border-neutral-200 p-2">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-neutral-100 text-neutral-500">
@@ -155,12 +155,12 @@ export default function BroadcastDetailDialog({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span
-                      className="block truncate text-[13px] font-medium text-neutral-800"
+                      className="block truncate text-[0.8125rem] font-medium text-neutral-800"
                       title={fileName}
                     >
                       {fileName ?? 'Lampiran'}
                     </span>
-                    <span className="block text-[11px] text-neutral-500">{fileLabel}</span>
+                    <span className="block text-xs text-neutral-500">{fileLabel}</span>
                   </span>
                 </div>
               </dd>

@@ -35,6 +35,7 @@ type Config struct {
 	WAStoreDSN         string
 	EngineInstanceID   string
 	EngineLeaseTTL     time.Duration
+	EnginePollInterval time.Duration
 	EngineSmokeDevices []string
 	PairingTimeout     time.Duration
 
@@ -115,6 +116,7 @@ func Load() (Config, error) {
 		WAStoreDSN:         env("WA_STORE_DSN", ""),
 		EngineInstanceID:   env("ENGINE_INSTANCE_ID", ""),
 		EngineLeaseTTL:     duration("ENGINE_LEASE_TTL", "60s"),
+		EnginePollInterval: duration("ENGINE_POLL_INTERVAL", "1s"),
 		EngineSmokeDevices: split(env("ENGINE_SMOKE_DEVICE_IDS", "")),
 		PairingTimeout:     duration("PAIRING_TIMEOUT", "5m"),
 		WebhookSecretKey:   env("WEBHOOK_SECRET_KEY", ""),
@@ -138,6 +140,9 @@ func Load() (Config, error) {
 	}
 	if strings.EqualFold(cfg.Env, "production") && len(cfg.EngineSmokeDevices) > 0 {
 		return Config{}, fmt.Errorf("ENGINE_SMOKE_DEVICE_IDS tidak diizinkan saat APP_ENV=production")
+	}
+	if cfg.EnginePollInterval < 100*time.Millisecond || cfg.EnginePollInterval > 30*time.Second {
+		return Config{}, fmt.Errorf("ENGINE_POLL_INTERVAL harus antara 100ms dan 30s")
 	}
 	if cfg.Google.RedirectURL == "" && cfg.AppBaseURL != "" {
 		cfg.Google.RedirectURL = strings.TrimRight(cfg.AppBaseURL, "/") + "/api/v1/auth/google/callback"

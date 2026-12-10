@@ -49,14 +49,15 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}
 
 	eng, err := whatsapp.New(ctx, pool, whatsapp.Options{
-		DSN:            dsn,
-		AppName:        cfg.AppName,
-		InstanceID:     cfg.EngineInstanceID,
-		LeaseTTL:       ttl,
-		PollEvery:      5 * time.Second,
-		PairingTimeout: pairTimeout,
-		SmokeIDs:       cfg.EngineSmokeDevices,
-		Events:         webhookSvc,
+		DSN:              dsn,
+		AppName:          cfg.AppName,
+		InstanceID:       cfg.EngineInstanceID,
+		LeaseTTL:         ttl,
+		PollEvery:        5 * time.Second,
+		CommandPollEvery: cfg.EnginePollInterval,
+		PairingTimeout:   pairTimeout,
+		SmokeIDs:         cfg.EngineSmokeDevices,
+		Events:           webhookSvc,
 	}, log)
 	if err != nil {
 		return err

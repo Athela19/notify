@@ -171,3 +171,14 @@ Manual: api + engine → Connect/scan; Disconnect → Reconnect/Connect tanpa QR
 ### Audit UI � response feedback (toast)
 
 - Panel pairing QR: error HTTP connect, event socket `error`, dan QR gagal render kini tampil sebagai toast; panel tetap menampilkan status generik + tombol "Coba lagi". State `message` di PairingPanel dihapus.
+
+### Latency pengiriman: loop command engine terpisah + cache cek WA (2026-12-10)
+
+Analisis DB batch 40+ pesan (2026-12-10) menunjukkan jeda antar `sent_at` 23–42 detik/pesan dengan fase `processing → sent` 15–30 detik. Perbaikan Fase 0–2 dari planning optimasi latency:
+
+- **Loop engine dipisah**: `processCommands` kini berjalan di goroutine sendiri dengan ticker `ENGINE_POLL_INTERVAL` (default `1s`, rentang 100ms–30s, divalidasi di `internal/platform/config`), terpisah dari loop maintenance `step()` 5 detik (lease/pairing/reconnect/purge). `cmdCursor` hanya disentuh loop command.
+- **Cache `IsOnWhatsApp`**: hasil positif di-cache in-memory per `(device_id, nomor)` selama 1 jam (maks. 4096 entri, stdlib saja); hasil negatif tidak di-cache. Entri dibuang saat client device di-drop (`Clients.Drop`/`DropExcept` → callback `onDrop`), termasuk jalur logout/purge.
+- **Instrumentasi**: `handleSend` mencatat durasi `pickup_ms` (dari `device_bus_events.occurred_at`), `tenant_ms`, `ensure_ms`, `isonwa_ms`, `wa_cache_hit`, `build_ms`, `send_ms`, `finish_ms`, plus `DebugTimings` whatsmeow (`wa_lid_ms`, `wa_queue_ms`, `wa_devices_ms`, `wa_send_ms`, `wa_resp_ms`, `wa_retry_ms`). Tidak ada nomor telepon/isi pesan di log baru.
+- Tidak ada perubahan skema DB, kontrak API, payload job, atau dependency Go (vendor tidak berubah).
+- Guard in-flight: `handleSend` menandai device sebagai sedang mengirim; loop maintenance menunda disconnect/lease-free/`DropExcept` untuk device tersebut, dan `purgeSession` menunggu send selesai (maks. 30 detik) sebelum logout/hapus sesi. Shutdown engine menunggu command loop maks. 15 detik sebelum melepas lease.
+- Verifikasi (Docker di WSL, `golang:1.26-alpine`, `-mod=vendor`): `gofmt -l` bersih; `go vet` whatsapp/config/cmd/engine lolos; `go test ./internal/... ./cmd/...` lolos (termasuk test unit cache, tracking send, dan batas `ENGINE_POLL_INTERVAL`); `go test -race -vet=off -p=1 ./internal/whatsapp/` lolos (vet bawaan mode race kehabisan memori di container saat mengompilasi proto whatsmeow). Integration test `backend/tests/` dan soak kirim 40 pesan ke nomor nyata **belum dijalankan** — dicek mandiri oleh pemilik. Detail planning: `.opencode/plan/perbaikan-lambat-pengiriman-wa.md`.

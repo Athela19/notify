@@ -16,16 +16,18 @@ type Clients struct {
 	store   *Store
 	log     *slog.Logger
 	onEvent func(deviceID string, evt any)
+	onDrop  func(deviceID string)
 	mu      sync.Mutex
 	byID    map[string]*whatsmeow.Client
 	closing map[string]struct{}
 }
 
-func newClients(store *Store, log *slog.Logger, onEvent func(deviceID string, evt any)) *Clients {
+func newClients(store *Store, log *slog.Logger, onEvent func(deviceID string, evt any), onDrop func(deviceID string)) *Clients {
 	return &Clients{
 		store:   store,
 		log:     log,
 		onEvent: onEvent,
+		onDrop:  onDrop,
 		byID:    map[string]*whatsmeow.Client{},
 		closing: map[string]struct{}{},
 	}
@@ -86,6 +88,9 @@ func (c *Clients) Drop(deviceID string) {
 	c.mu.Lock()
 	delete(c.closing, deviceID)
 	c.mu.Unlock()
+	if c.onDrop != nil {
+		c.onDrop(deviceID)
+	}
 	c.log.Info("whatsapp client dropped", "device_id", deviceID)
 }
 
@@ -188,6 +193,9 @@ func (c *Clients) DropExcept(keep map[string]struct{}) {
 		c.mu.Lock()
 		delete(c.closing, dropIDs[i])
 		c.mu.Unlock()
+		if c.onDrop != nil {
+			c.onDrop(dropIDs[i])
+		}
 		c.log.Info("whatsapp client dropped", "device_id", dropIDs[i])
 	}
 }

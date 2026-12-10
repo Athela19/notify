@@ -115,6 +115,7 @@ docker compose down
 | `MEDIA_DIR` | `data/media` (Compose `/app/data/media`) | Direktori media keluar/masuk; **harus sama** untuk api, worker, engine |
 | `ENGINE_INSTANCE_ID` | hostname-pid | Identitas instance engine untuk lease device |
 | `ENGINE_LEASE_TTL` | `60s` | Umur lease sebelum bisa diklaim ulang |
+| `ENGINE_POLL_INTERVAL` | `1s` | Interval engine mempoll command kirim dari `device_bus_events` (100ms–30s); loop maintenance/lease/pairing tetap 5s |
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | UUID device untuk smoke claim (tanpa `connect` API); ditolak jika `APP_ENV=production` |
 | `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing QR sebelum kembali `pending` |
 | `WEBHOOK_SECRET_KEY` | — | Wajib untuk API/dispatcher/worker/engine; AES-256-GCM 32 byte hex (64 karakter) |

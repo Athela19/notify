@@ -28,6 +28,10 @@ func (e *Engine) onClientEvent(deviceID string, evt any) {
 }
 
 func (e *Engine) purgeSession(ctx context.Context, deviceID string) {
+	if !e.waitSendIdle(ctx, deviceID) {
+		e.log.Warn("purge session deferred: send still in flight", "device_id", deviceID)
+		return
+	}
 	if cli, ok := e.clients.Get(deviceID); ok {
 		if cli.IsLoggedIn() {
 			_ = cli.Logout(ctx)
@@ -345,7 +349,7 @@ func (e *Engine) purgeOrphans(ctx context.Context) {
 
 func (e *Engine) processCommands(ctx context.Context) {
 	rows, err := e.pool.Query(ctx, `
-		SELECT id, device_id::text, payload
+		SELECT id, device_id::text, payload, occurred_at
 		FROM device_bus_events
 		WHERE type = 'command' AND id > $1
 		ORDER BY id ASC
@@ -359,13 +363,14 @@ func (e *Engine) processCommands(ctx context.Context) {
 	for rows.Next() {
 		var id int64
 		var deviceID, payload string
-		if err := rows.Scan(&id, &deviceID, &payload); err != nil {
+		var occurredAt time.Time
+		if err := rows.Scan(&id, &deviceID, &payload, &occurredAt); err != nil {
 			e.log.Warn("scan device command failed", "error", err)
 			continue
 		}
 		e.cmdCursor = id
 		if cmd, ok := parseSendCmd(payload); ok {
-			e.handleSend(ctx, deviceID, cmd)
+			e.handleSend(ctx, deviceID, cmd, occurredAt)
 			continue
 		}
 		if cmd, ok := parseAvatarCmd(payload); ok {

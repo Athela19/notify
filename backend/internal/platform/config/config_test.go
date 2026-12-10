@@ -58,3 +58,36 @@ func TestSwaggerCanBeEnabled(t *testing.T) {
 		t.Fatal("SWAGGER_ENABLED=true tidak terbaca")
 	}
 }
+
+func TestEnginePollIntervalDefaultAndBounds(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://u:p@localhost:5432/db?sslmode=disable")
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("ENGINE_POLL_INTERVAL", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.EnginePollInterval.String() != "1s" {
+		t.Fatalf("ENGINE_POLL_INTERVAL default = %v, ingin 1s", cfg.EnginePollInterval)
+	}
+
+	t.Setenv("ENGINE_POLL_INTERVAL", "250ms")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.EnginePollInterval.String() != "250ms" {
+		t.Fatalf("ENGINE_POLL_INTERVAL = %v, ingin 250ms", cfg.EnginePollInterval)
+	}
+
+	t.Setenv("ENGINE_POLL_INTERVAL", "50ms")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "ENGINE_POLL_INTERVAL") {
+		t.Fatalf("want ENGINE_POLL_INTERVAL lower bound rejection, got %v", err)
+	}
+
+	t.Setenv("ENGINE_POLL_INTERVAL", "2m")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "ENGINE_POLL_INTERVAL") {
+		t.Fatalf("want ENGINE_POLL_INTERVAL upper bound rejection, got %v", err)
+	}
+}

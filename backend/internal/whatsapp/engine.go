@@ -15,14 +15,15 @@ import (
 )
 
 type Options struct {
-	DSN            string
-	AppName        string
-	InstanceID     string
-	LeaseTTL       time.Duration
-	PollEvery      time.Duration
-	PairingTimeout time.Duration
-	SmokeIDs       []string
-	Events         EventSink
+	DSN              string
+	AppName          string
+	InstanceID       string
+	LeaseTTL         time.Duration
+	PollEvery        time.Duration
+	CommandPollEvery time.Duration
+	PairingTimeout   time.Duration
+	SmokeIDs         []string
+	Events           EventSink
 }
 
 type EventSink interface {
@@ -39,6 +40,10 @@ type Engine struct {
 	lease   *Lease
 	clients *Clients
 	events  EventSink
+	waCheck *waCheckCache
+
+	sendMu  sync.Mutex
+	sending map[string]int
 
 	pairMu    sync.Mutex
 	pairing   map[string]*pairJob
@@ -69,6 +74,9 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 	if opts.PollEvery <= 0 {
 		opts.PollEvery = 5 * time.Second
 	}
+	if opts.CommandPollEvery <= 0 {
+		opts.CommandPollEvery = time.Second
+	}
 	if opts.PairingTimeout <= 0 {
 		opts.PairingTimeout = 5 * time.Minute
 	}
@@ -90,11 +98,15 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 		fails:   map[string]int{},
 		reconn:  map[string]*reconnState{},
 		events:  opts.Events,
+		waCheck: newWACheckCache(),
+		sending: map[string]int{},
 	}
 	if opts.Events != nil {
 		eng.msg.SetEventSink(opts.Events)
 	}
-	eng.clients = newClients(store, log, eng.onClientEvent)
+	eng.clients = newClients(store, log, eng.onClientEvent, func(deviceID string) {
+		eng.waCheck.dropDevice(deviceID)
+	})
 	eng.initCommandCursor(ctx)
 	return eng, nil
 }
@@ -115,9 +127,17 @@ func (e *Engine) Run(ctx context.Context) error {
 		"instance_id", e.opts.InstanceID,
 		"lease_ttl", e.opts.LeaseTTL.String(),
 		"pairing_timeout", e.opts.PairingTimeout.String(),
+		"command_poll", e.opts.CommandPollEvery.String(),
+		"maintenance_poll", e.opts.PollEvery.String(),
 		"smoke", len(e.opts.SmokeIDs),
 	)
 	e.healLoggedOutDevices(ctx)
+
+	cmdDone := make(chan struct{})
+	go func() {
+		defer close(cmdDone)
+		e.commandLoop(ctx)
+	}()
 
 	tick := time.NewTicker(e.opts.PollEvery)
 	defer tick.Stop()
@@ -130,6 +150,11 @@ func (e *Engine) Run(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 			e.log.Info("engine closing")
+			select {
+			case <-cmdDone:
+			case <-time.After(15 * time.Second):
+				e.log.Warn("command loop did not stop within grace period")
+			}
 			stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			_ = e.lease.FreeAll(stop)
@@ -142,8 +167,75 @@ func (e *Engine) Run(ctx context.Context) error {
 	}
 }
 
-func (e *Engine) step(ctx context.Context) error {
+func (e *Engine) commandLoop(ctx context.Context) {
 	e.processCommands(ctx)
+	tick := time.NewTicker(e.opts.CommandPollEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			e.processCommands(ctx)
+		}
+	}
+}
+
+func (e *Engine) beginSend(deviceID string) {
+	e.sendMu.Lock()
+	defer e.sendMu.Unlock()
+	if e.sending == nil {
+		e.sending = map[string]int{}
+	}
+	e.sending[deviceID]++
+}
+
+func (e *Engine) endSend(deviceID string) {
+	e.sendMu.Lock()
+	defer e.sendMu.Unlock()
+	if e.sending[deviceID] <= 1 {
+		delete(e.sending, deviceID)
+		return
+	}
+	e.sending[deviceID]--
+}
+
+func (e *Engine) sendActive(deviceID string) bool {
+	e.sendMu.Lock()
+	defer e.sendMu.Unlock()
+	return e.sending[deviceID] > 0
+}
+
+func (e *Engine) sendingSnapshot() map[string]struct{} {
+	e.sendMu.Lock()
+	defer e.sendMu.Unlock()
+	out := make(map[string]struct{}, len(e.sending))
+	for deviceID := range e.sending {
+		out[deviceID] = struct{}{}
+	}
+	return out
+}
+
+func (e *Engine) waitSendIdle(ctx context.Context, deviceID string) bool {
+	timer := time.NewTimer(30 * time.Second)
+	defer timer.Stop()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if !e.sendActive(deviceID) {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-timer.C:
+			return false
+		case <-ticker.C:
+		}
+	}
+}
+
+func (e *Engine) step(ctx context.Context) error {
 	e.purgeOrphans(ctx)
 
 	if _, err := e.lease.Renew(ctx); err != nil {
@@ -156,6 +248,10 @@ func (e *Engine) step(ctx context.Context) error {
 	}
 	for _, d := range held {
 		if d.TenantStatus == "suspended" {
+			if e.sendActive(d.ID) {
+				e.log.Info("defer releasing held device while send in flight", "device_id", d.ID)
+				continue
+			}
 			e.log.Info("releasing held device for suspended tenant", "device_id", d.ID)
 			e.clearReconn(d.ID)
 			if cli, ok := e.clients.Get(d.ID); ok {
@@ -172,6 +268,10 @@ func (e *Engine) step(ctx context.Context) error {
 		case "disconnected":
 			e.autoReconnect(ctx, d)
 		case "suspended", "logged_out":
+			if e.sendActive(d.ID) {
+				e.log.Info("defer freeing lease while send in flight", "device_id", d.ID)
+				break
+			}
 			e.clearReconn(d.ID)
 			_ = e.lease.Free(ctx, d.ID)
 		default:
@@ -211,6 +311,9 @@ func (e *Engine) step(ctx context.Context) error {
 		case "connecting", "qr_pending", "connected", "pending", "disconnected":
 			keep[d.ID] = struct{}{}
 		}
+	}
+	for deviceID := range e.sendingSnapshot() {
+		keep[deviceID] = struct{}{}
 	}
 	e.stopPairingExcept(keep)
 	e.clients.DropExcept(keep)

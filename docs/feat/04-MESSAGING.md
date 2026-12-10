@@ -155,3 +155,16 @@ Identifier teknis **tidak berubah**: tabel `broadcasts`/`broadcast_recipients`, 
 - Blok `Pesan` tetap dt/dd bertumpuk (isi multi-line); blok `File` tampil bila `content.media_name`/`media_path` terisi (kartu ikon per tipe mime + nama + label ekstensi, pola sama seperti langkah Konfirmasi). Belum ada tombol unduh — backend tidak mengekspos endpoint media per-broadcast.
 - Tabel & filter penerima serta footer "Menampilkan x–y dari n penerima" dihapus dari modal ini; `useBroadcastRecipients` tidak lagi dipakai (hook dibiarkan di `useBroadcasts.ts`).
 - Verifikasi: `npm run build` lolos (`tsc --noEmit` + `vite build`).
+
+## Latency Pengiriman Broadcast (2026-12-10)
+
+Batch broadcast 40+ pesan terukur di DB dengan jeda antar `sent_at` 23–42 detik/pesan (fase `processing → sent` 15–30 detik), penyebabnya kombinasi worker serial, polling command engine 5 detik, dan beberapa round-trip WhatsApp per penerima baru (`IsOnWhatsApp` tanpa cache + fetch LID/device list di `SendMessage`).
+
+Perbaikan yang diterapkan (Fase 0–2 planning optimasi latency):
+
+- Engine: loop command terpisah dari loop maintenance, interval command `ENGINE_POLL_INTERVAL` default `1s` (100ms–30s).
+- Cache hasil positif `IsOnWhatsApp` per `(device_id, nomor)` 1 jam di memori engine; negatif tidak di-cache; invalidasi saat client device di-drop.
+- Logging durasi per fase di `handleSend` (termasuk `DebugTimings` whatsmeow dan `pickup_ms`), tanpa nomor/isi pesan.
+- Worker, pace 1,5 detik, format payload job, skema DB, dan kontrak API **tidak berubah**. Pengiriman per client WhatsApp tetap serial oleh `messageSendLock` whatsmeow — target realistis ±5–10 detik/pesan untuk penerima baru.
+- Guard in-flight: maintenance engine menunda disconnect/lease-free/drop client untuk device yang sedang mengirim, dan `purgeSession` menunggu send selesai (maks. 30 detik) sebelum membersihkan sesi.
+- Verifikasi (Docker di WSL, `-mod=vendor`): gofmt bersih, `go vet` package terkait lolos, `go test ./internal/... ./cmd/...` lolos termasuk race test whatsapp (`-vet=off -p=1`). Integration test `backend/tests/` dan soak kirim ulang 40 pesan belum dijalankan (dicek mandiri pemilik).

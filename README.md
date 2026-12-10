@@ -521,6 +521,7 @@ Tabel berikut merangkum variabel yang dibaca backend/frontend. Default mengikuti
 | `WA_STORE_DSN` | kosong | tidak | DSN khusus session store WhatsApp. Kosong = pakai `DATABASE_URL` + skema `wa_store`. |
 | `ENGINE_INSTANCE_ID` | kosong | tidak | Identitas instance engine; kosong = dibuat otomatis. |
 | `ENGINE_LEASE_TTL` | `60s` | tidak | Lease device agar tidak diklaim dua engine. |
+| `ENGINE_POLL_INTERVAL` | `1s` | tidak | Interval engine mempoll command kirim dari `device_bus_events` (100ms–30s). Loop maintenance/lease/pairing engine tetap 5s. |
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | tidak | UUID device untuk smoke test development; ditolak saat `APP_ENV=production`. |
 | `PAIRING_TIMEOUT` | `5m` | tidak | Batas total sesi pairing QR sebelum kembali `pending`. |
 | `MEDIA_DIR` | `data/media` | tidak | Direktori media. Compose memakai `/app/data/media`; **semua service harus memakai path yang sama**. |

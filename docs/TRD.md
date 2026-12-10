@@ -84,6 +84,8 @@ type WhatsAppGateway interface {
 
 Engine mengelola: QR pairing, session persistence, connection lifecycle, pengiriman, event masuk, receipt, dan reconnect. Versi `whatsmeow` di-*pin*; pembaruan hanya melalui proses pengujian integrasi.
 
+Loop engine terpisah dua: loop command mempoll `device_bus_events` untuk command kirim dengan interval `ENGINE_POLL_INTERVAL` (default `1s`, rentang 100ms–30s), sedangkan loop maintenance (lease, pairing, reconnect, purge) tetap 5 detik. Command ditangani serial oleh loop command; pengiriman untuk satu client WhatsApp memang diserialkan oleh `messageSendLock` di whatsmeow. Setiap pengiriman mencatat durasi per fase (`pickup_ms`, `tenant_ms`, `ensure_ms`, `isonwa_ms`, `build_ms`, `send_ms`, `finish_ms`, dan `DebugTimings` whatsmeow) ke log terstruktur tanpa nomor telepon/isi pesan. Hasil `IsOnWhatsApp` positif di-cache in-memory per `(device_id, nomor)` selama 1 jam (maksimum 4096 entri, dibuang saat client device di-drop); hasil negatif tidak di-cache.
+
 Batasan produk: integrasi tidak resmi, tidak boleh mengklaim sebagai layanan resmi Meta, dan tidak menjamin akun bebas pembatasan.
 
 ### 1.5 Isolasi Multi-Tenant

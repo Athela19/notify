@@ -1,7 +1,7 @@
 # Rencana — Message Reports & Export
 
-**Status:** Belum dikerjakan
-**Revisi:** 2026-11-18
+**Status:** Dicabut — sempat selesai dikerjakan, lalu dihapus atas keputusan pemilik (2026-12-10) karena Ringkasan dinilai cukup
+**Revisi:** 2026-12-10
 **Prasyarat:** Tidak ada. Data dasar sudah ada (`messages`, `message_status_events`, `usage_counters`).
 
 Dokumen acuan: `docs/feat/16-REPORTS.md`, `docs/feat/04-MESSAGING.md`, `docs/feat/02-DASHBOARD.md`, `docs/TRD.md`.
@@ -68,7 +68,15 @@ Halaman laporan terpadu: sent / incoming / outgoing / delivered / read / failed 
 - [ ] Halaman konsisten dengan desain shared components.
 - [ ] Dokumentasi `docs/feat/16-REPORTS.md` diperbarui penuh.
 
+Semua kriteria di atas sempat terpenuhi saat implementasi selesai, lalu tidak lagi berlaku setelah fitur dicabut (lihat §10).
+
 ## 9. Risiko
 
 - Query mahal pada data besar — index `(tenant_id, created_at)` sudah ada; pantau EXPLAIN untuk status filter.
 - Definisi delivered/read bergantung receipt device — dokumentasikan batasan ini di UI ("delivered/read hanya untuk WhatsApp modern").
+
+## 10. Hasil Implementasi dan Pencabutan (2026-12-10)
+
+- Sempat diimplementasikan penuh: backend `internal/reports` (model/query/repo/service/handler/routes + limiter) dengan wiring di `internal/platform/httpapi` + `cmd/api`, OpenAPI, halaman frontend `/reports`, serta unit dan integration test. Keputusan §4 diterima dengan penajaman: status akhir dibaca dari `messages.status`; delivered bersifat kumulatif (`delivered`/`read`); rentang tanggal maks. 366 hari; rate limit ekspor 5/jam/tenant in-memory per proses.
+- Atas keputusan pemilik, fitur ini kemudian dicabut total karena Ringkasan dinilai sudah memenuhi kebutuhan pantauan: menu sidebar **Laporan**, rute dan halaman `/reports` beserta service/hook/types frontend, modul backend `internal/reports`, wiring route, dokumentasi OpenAPI reports, dan integration test reports dihapus. Tidak ada lagi endpoint `/api/v1/reports*` maupun halaman `/reports` di codebase.
+- Detail lihat `docs/feat/16-REPORTS.md`. Plan ini dipertahankan sebagai referensi definisi bila kebutuhan laporan/ekspor muncul lagi.

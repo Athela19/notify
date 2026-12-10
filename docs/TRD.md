@@ -636,8 +636,9 @@ Proteksi SSRF:
 
 | Cakupan | Batas awal |
 |---|---|
-| `POST /messages` per API Key | 60 request/menit |
+| Per API Key (tulis) | 120 request/menit |
 | Endpoint baca per API Key | 300 request/menit |
+| Endpoint publik per IP | 300 request/menit |
 | Login per IP + email | 5 gagal / 15 menit |
 | Registrasi per IP | 10 / jam |
 | Verifikasi OTP per IP | 30 / 15 menit |
@@ -645,12 +646,17 @@ Proteksi SSRF:
 | Ubah email per user | 5 / jam |
 | Lupa password per IP / email | 10 / jam / 3 per jam |
 | Reset password per IP | 20 / 15 menit |
-| Harga pesan outbound | Rp500 per pesan — keputusan produk 2026-11-18 (dapat diubah via konfigurasi); implementasi pricing belum terverifikasi berjalan di kode |
+| Device per tenant | 10 |
+| API key aktif per tenant | 5 |
+| Endpoint webhook aktif per tenant | 3 |
+| Harga pesan outbound | Rp500 per pesan (`price_per_message_idr`) |
 
-- Rate limit autentikasi saat ini in-memory per proses (`backend/internal/auth/ratelimit.go`).
-- **Revisi 2026-11-18:** kuota harian outbound (500/hari) dibatalkan secara keputusan produk (plan 03/04). Tidak ada `DAILY_LIMIT_EXCEEDED`. Pemakaian dihitung sebagai biaya Rp500 per pesan outbound; counter di `usage_counters` menjadi basis metering. Catatan status: kode pricing Rp500/pesan belum terverifikasi ada — bedakan "keputusan produk" dari "sudah diimplementasikan".
-- Rate limit per IP untuk endpoint publik dan per API Key untuk endpoint terautentikasi.
-- Rate limit autentikasi mengirim `Retry-After` pada `429`. Header `X-RateLimit-*` belum diterapkan.
+- Limit dan harga disimpan di `system_settings` (global) dengan override per tenant di `tenant_settings` (migrasi `0011_limits.sql`), diresolusi oleh `internal/limits` (cache 30 detik per proses). Perubahan berlaku tanpa deploy; endpoint admin pada `GET/PATCH /api/v1/admin/settings` dan `PATCH /api/v1/admin/tenants/:id/settings` khusus role `super_admin` (mutasi wajib CSRF; UI admin menyusul plan 05).
+- Limit paket ditegakkan di service device/API key/webhook sebelum insert; melebihi batas → `422 LIMIT_REACHED` dengan pesan berisi batas dan cara menghapus data lama.
+- Rate limit terdistribusi: fixed window di PostgreSQL (`rate_limit_counters`, upsert atomik) lewat `internal/limits.RateLimiter`, dipakai untuk auth, API key (bucket `apikey:<id>` tulis, `apikey:<id>:read` baca), dan IP publik (bucket `ip:<ip>`). Bucket login memakai sliding window 15 menit berbasis sub-bucket per menit. Fail-open hanya saat database limiter error (log `warn`).
+- Respons limit menyertakan `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, dan `Retry-After` pada `429`. Frontend menampilkan waktu tunggu dari `Retry-After`.
+- Kuota harian outbound (§revisi 2026-11-18) dibatalkan secara keputusan produk (plan 03/04). Tidak ada `DAILY_LIMIT_EXCEEDED`; `GET /usage` tidak lagi mengembalikan `outbound_limit`/`outbound_remaining`, melainkan `price_per_message_idr`. Counter di `usage_counters` tetap menjadi basis metering biaya (plan 04).
+- `rate_limit_counters` dibersihkan job retensi (jendela lebih lama dari 24 jam).
 
 ### 3.16 Normalisasi Nomor
 
@@ -888,8 +894,8 @@ Integration test WhatsApp memakai akun uji terpisah; test yang memerlukan protok
 
 **Rate Limit**
 
-- [ ] Rate limit API ditegakkan dengan header `X-RateLimit-*` yang benar. *(Header belum diterapkan; kuota harian outbound sudah dibatalkan 2026-11-18, diganti keputusan metering Rp500/pesan yang implementasinya belum terverifikasi.)*
-- [ ] Limit dapat diubah lewat konfigurasi tanpa deploy.
+- [x] Rate limit API ditegakkan dengan header `X-RateLimit-*` yang benar, terdistribusi via PostgreSQL (§3.15).
+- [x] Limit dapat diubah lewat konfigurasi tanpa deploy (`system_settings`/`tenant_settings`).
 
 **Reliability**
 

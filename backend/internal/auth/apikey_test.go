@@ -24,8 +24,8 @@ func (f *fakeKeyAuth) AuthenticateAPIKey(context.Context, string) (APIKeyActor, 
 	return f.actor, f.err
 }
 
-func (f *fakeKeyAuth) TakeAPIKeyLimit(string) (bool, int, int, time.Duration) {
-	return f.allowed, f.limit, f.remaining, f.reset
+func (f *fakeKeyAuth) TakeAPIKeyLimit(context.Context, string, string, bool) (bool, int, int, time.Duration, error) {
+	return f.allowed, f.limit, f.remaining, f.reset, nil
 }
 
 func testGuard() *Guard {

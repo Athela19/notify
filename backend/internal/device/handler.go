@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"notifwa/internal/auth"
+	"notifwa/internal/limits"
 	"notifwa/internal/platform/httpapi"
 	"notifwa/internal/platform/realtime"
 )
@@ -211,6 +212,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		for _, f := range validation.Fields {
 			details = append(details, f)
 		}
+	case errors.Is(err, limits.ErrLimitReached):
+		status, code, message = http.StatusUnprocessableEntity, "LIMIT_REACHED", err.Error()
 	case errors.Is(err, ErrEmailNotVerified):
 		status, code, message = http.StatusForbidden, "EMAIL_NOT_VERIFIED", "Email Anda belum diverifikasi. Verifikasi dulu ya."
 	case errors.Is(err, ErrAlreadyConnected):

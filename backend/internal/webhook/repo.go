@@ -110,15 +110,30 @@ func (r *Repo) Get(ctx context.Context, tenantID, id string) (Endpoint, error) {
 }
 
 func (r *Repo) Create(ctx context.Context, e Endpoint, secret []byte) (Endpoint, error) {
-	return scanEndpoint(r.pool.QueryRow(ctx, `
+	return r.CreateTx(ctx, r.pool, e, secret)
+}
+
+func (r *Repo) CreateTx(ctx context.Context, db DBTX, e Endpoint, secret []byte) (Endpoint, error) {
+	return scanEndpoint(db.QueryRow(ctx, `
 		INSERT INTO webhook_endpoints (tenant_id, url, events, status, secret_encrypted)
 		VALUES ($1::uuid, $2, $3, $4, $5)
 		RETURNING `+endpointColumns,
 		e.TenantID, e.URL, e.Events, e.Status, secret))
 }
 
+func (r *Repo) CountActive(ctx context.Context, db DBTX, tenantID string) (int, error) {
+	var n int
+	err := db.QueryRow(ctx, `
+		SELECT COUNT(*)::int FROM webhook_endpoints WHERE tenant_id = $1::uuid AND status = 'active'`, tenantID).Scan(&n)
+	return n, err
+}
+
 func (r *Repo) Update(ctx context.Context, tenantID, id, url string, events []string, status string) (Endpoint, error) {
-	return scanEndpoint(r.pool.QueryRow(ctx, `
+	return r.UpdateTx(ctx, r.pool, tenantID, id, url, events, status)
+}
+
+func (r *Repo) UpdateTx(ctx context.Context, db DBTX, tenantID, id, url string, events []string, status string) (Endpoint, error) {
+	return scanEndpoint(db.QueryRow(ctx, `
 		WITH updated AS (
 			UPDATE webhook_endpoints
 			SET url = $3,

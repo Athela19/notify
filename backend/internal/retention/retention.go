@@ -119,6 +119,7 @@ func (r *Runner) RunOnce(ctx context.Context) error {
 		{"audit_logs", r.cleanupAudit},
 		{"auth_sessions", r.cleanupSessions},
 		{"auth_tokens", r.cleanupTokens},
+		{"rate_limit_counters", r.cleanupRateLimitCounters},
 	}
 	for _, step := range steps {
 		if ctx.Err() != nil {

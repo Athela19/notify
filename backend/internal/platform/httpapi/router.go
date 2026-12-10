@@ -30,6 +30,7 @@ type Deps struct {
 	Webhooks      http.Handler
 	AuditLogs     http.Handler
 	Docs          http.Handler
+	Admin         http.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -77,6 +78,9 @@ func New(d Deps) http.Handler {
 	}
 	if d.Docs != nil {
 		mux.Handle("/swagger/", d.Docs)
+	}
+	if d.Admin != nil {
+		mux.Handle("/api/v1/admin/", d.Admin)
 	}
 
 	metricsHTTP := &metricsEndpoint{deps: d}

@@ -19,14 +19,27 @@ export class ApiError extends Error {
   code: string
   status: number
   fields: Record<string, string>
+  retryAfter?: number
 
-  constructor(message: string, code: string, status: number, fields: Record<string, string> = {}) {
+  constructor(
+    message: string,
+    code: string,
+    status: number,
+    fields: Record<string, string> = {},
+    retryAfter?: number,
+  ) {
     super(message)
     this.name = 'ApiError'
     this.code = code
     this.status = status
     this.fields = fields
+    this.retryAfter = retryAfter
   }
+}
+
+function formatRetryAfter(seconds: number): string {
+  if (seconds < 60) return `${seconds} detik`
+  return `${Math.ceil(seconds / 60)} menit`
 }
 
 type Options = {
@@ -60,7 +73,7 @@ async function refreshSession(): Promise<boolean> {
   return refreshing
 }
 
-function toApiError(status: number, payload: unknown): ApiError {
+function toApiError(status: number, payload: unknown, headers?: Headers): ApiError {
   const envelope = payload as ErrorEnvelope | null
   const fields: Record<string, string> = {}
   for (const detail of envelope?.error?.details ?? []) {
@@ -76,12 +89,13 @@ function toApiError(status: number, payload: unknown): ApiError {
       fields,
     )
   }
-  return new ApiError(
-    envelope?.error?.message ?? `Permintaan gagal (${status}).`,
-    envelope?.error?.code ?? 'UNKNOWN',
-    status,
-    fields,
-  )
+  const retryRaw = Number(headers?.get('Retry-After'))
+  const retryAfter = status === 429 && Number.isFinite(retryRaw) && retryRaw > 0 ? retryRaw : undefined
+  let message = envelope?.error?.message ?? `Permintaan gagal (${status}).`
+  if (retryAfter) {
+    message = `${message} Coba lagi dalam ${formatRetryAfter(retryAfter)}.`
+  }
+  return new ApiError(message, envelope?.error?.code ?? 'UNKNOWN', status, fields, retryAfter)
 }
 
 export async function apiRequest<T>(path: string, options: Options = {}): Promise<T> {
@@ -123,7 +137,7 @@ export async function apiRequest<T>(path: string, options: Options = {}): Promis
 
   const payload = await res.json().catch(() => null)
   if (!res.ok) {
-    throw toApiError(res.status, payload)
+    throw toApiError(res.status, payload, res.headers)
   }
   return (payload as SuccessEnvelope<T>).data
 }
@@ -163,7 +177,7 @@ export async function apiRequestWithMeta<T, M = unknown>(
 
   const payload = await res.json().catch(() => null)
   if (!res.ok) {
-    throw toApiError(res.status, payload)
+    throw toApiError(res.status, payload, res.headers)
   }
   const envelope = payload as SuccessEnvelope<T, M>
   return { data: envelope.data, meta: envelope.meta ?? null }

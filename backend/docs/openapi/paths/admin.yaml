@@ -1,0 +1,92 @@
+settings:
+  get:
+    tags: [Admin]
+    summary: Baca konfigurasi limit dan harga global
+    operationId: getAdminSettings
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Konfigurasi global efektif.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AdminSettingsSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  patch:
+    tags: [Admin]
+    summary: Ubah konfigurasi limit dan harga global
+    description: Khusus role super_admin. Wajib CSRF.
+    operationId: patchAdminSettings
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/SystemSettingsUpdateInput'
+    responses:
+      '200':
+        description: Konfigurasi global setelah perubahan.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AdminSettingsSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+tenantSettings:
+  patch:
+    tags: [Admin]
+    summary: Ubah override limit dan harga per tenant
+    description: Khusus role super_admin. Wajib CSRF.
+    operationId: patchAdminTenantSettings
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/SystemSettingsUpdateInput'
+    responses:
+      '200':
+        description: Konfigurasi efektif tenant setelah perubahan.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AdminSettingsSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

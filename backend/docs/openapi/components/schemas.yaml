@@ -982,7 +982,7 @@ DashboardActivity:
 
 DashboardUsage:
   type: object
-  required: [date, timezone, outbound_count, inbound_count, outbound_limit, outbound_remaining]
+  required: [date, timezone, outbound_count, inbound_count, price_per_message_idr]
   properties:
     date:
       type: string
@@ -995,13 +995,61 @@ DashboardUsage:
     inbound_count:
       type: integer
       format: int64
-    outbound_limit:
+    price_per_message_idr:
       type: integer
       format: int64
-      description: Kuota harian informasi saat ini 500 pesan.
-    outbound_remaining:
+      description: Harga per pesan outbound dalam IDR (default 500, dari system_settings).
+
+SystemSettings:
+  type: object
+  required: [price_per_message_idr, apikey_rate_limit_per_minute, apikey_read_rate_limit_per_minute, public_rate_limit_per_minute, device_limit, apikey_active_limit, webhook_endpoint_limit]
+  properties:
+    price_per_message_idr:
       type: integer
       format: int64
+    apikey_rate_limit_per_minute:
+      type: integer
+      format: int64
+    apikey_read_rate_limit_per_minute:
+      type: integer
+      format: int64
+    public_rate_limit_per_minute:
+      type: integer
+      format: int64
+    device_limit:
+      type: integer
+      format: int64
+    apikey_active_limit:
+      type: integer
+      format: int64
+    webhook_endpoint_limit:
+      type: integer
+      format: int64
+
+SystemSettingsUpdateInput:
+  type: object
+  required: [values]
+  properties:
+    values:
+      type: object
+      additionalProperties:
+        type: integer
+        format: int64
+      description: Nilai baru per kunci pengaturan (price_per_message_idr, apikey_rate_limit_per_minute, apikey_read_rate_limit_per_minute, public_rate_limit_per_minute, device_limit, apikey_active_limit, webhook_endpoint_limit).
+
+AdminSettingsSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [settings]
+          properties:
+            settings:
+              $ref: '#/SystemSettings'
+        meta:
+          type: 'null'
 
 AuditLog:
   type: object

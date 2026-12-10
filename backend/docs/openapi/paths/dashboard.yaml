@@ -90,12 +90,11 @@ activities:
 usage:
   get:
     tags: [Dashboard]
-    summary: Pemakaian kuota pesan hari ini
+    summary: Pemakaian pesan hari ini
     description: |
-      Mengembalikan kontrak pemakaian yang saat ini aktif. Kuota keluar
-      dihitung per hari timezone tenant dan limit informasi saat ini 500.
-      Plan 16/23 belum mengubah field ini, jadi `outbound_limit` dan
-      `outbound_remaining` tetap menjadi kontrak resmi sampai migrasi berikutnya.
+      Mengembalikan counter pesan hari ini per timezone tenant beserta
+      `price_per_message_idr` (default 500) dari konfigurasi limit.
+      Kuota harian outbound tidak berlaku.
     operationId: dashboardUsage
     security:
       - sessionCookie: []

@@ -45,7 +45,7 @@ func (s *Service) LoginWithGoogle(ctx context.Context, code string, meta Meta) (
 	if strings.TrimSpace(code) == "" {
 		return Result{}, ErrSSOFailed
 	}
-	if err := s.checkLimit("google:"+meta.IP, 20, 15*time.Minute); err != nil {
+	if err := s.checkLimit(ctx, "google:"+meta.IP, 20, 15*time.Minute); err != nil {
 		return Result{}, err
 	}
 

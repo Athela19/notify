@@ -15,6 +15,7 @@ import (
 
 	"notifwa/internal/audit"
 	"notifwa/internal/auth/mailer"
+	"notifwa/internal/limits"
 )
 
 type Options struct {
@@ -40,7 +41,7 @@ type Service struct {
 	pool    *pgxpool.Pool
 	mail    mailer.Mailer
 	opts    Options
-	limiter *limiter
+	limiter *limits.RateLimiter
 	log     *slog.Logger
 	dummy   string
 }
@@ -71,7 +72,7 @@ func New(pool *pgxpool.Pool, m mailer.Mailer, opts Options, log *slog.Logger) (*
 		pool:    pool,
 		mail:    m,
 		opts:    opts,
-		limiter: newLimiter(),
+		limiter: limits.NewRateLimiter(pool, log),
 		log:     log,
 		dummy:   dummy,
 	}, nil
@@ -107,7 +108,7 @@ type UpdateInput struct {
 }
 
 func (s *Service) Register(ctx context.Context, in RegisterInput, meta Meta) (User, error) {
-	if err := s.checkLimit("register:"+meta.IP, 10, time.Hour); err != nil {
+	if err := s.checkLimit(ctx, "register:"+meta.IP, 10, time.Hour); err != nil {
 		return User{}, err
 	}
 
@@ -196,7 +197,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, meta Meta) (Us
 }
 
 func (s *Service) VerifyEmail(ctx context.Context, in VerifyInput, meta Meta) (Result, error) {
-	if err := s.checkLimit("otp:"+meta.IP, 30, 15*time.Minute); err != nil {
+	if err := s.checkLimit(ctx, "otp:"+meta.IP, 30, 15*time.Minute); err != nil {
 		return Result{}, err
 	}
 
@@ -275,7 +276,7 @@ func (s *Service) ResendVerification(ctx context.Context, rawEmail string, meta 
 	if err != nil {
 		return err
 	}
-	if err := s.checkLimit("resend-ip:"+meta.IP, 5, time.Hour); err != nil {
+	if err := s.checkLimit(ctx, "resend-ip:"+meta.IP, 5, time.Hour); err != nil {
 		return err
 	}
 
@@ -337,14 +338,16 @@ func (s *Service) Login(ctx context.Context, in LoginInput, meta Meta) (Result, 
 	}
 
 	key := "login:" + meta.IP + "|" + email
-	if s.limiter.count(key, 15*time.Minute) >= 5 {
+	if count, err := s.limiter.SlidingCount(ctx, key, 15*time.Minute); err != nil {
+		s.log.Warn("auth login rate limit gagal, fail-open", "error", err)
+	} else if count >= 5 {
 		return Result{}, RateLimitError{RetryAfter: 15 * time.Minute, Limit: 5, Remaining: 0}
 	}
 
 	acc, err := findAccountByEmail(ctx, s.pool, email)
 	if errors.Is(err, pgx.ErrNoRows) {
 		VerifyPassword(s.dummy, in.Password)
-		_, _, _ = s.limiter.hit(key, 5, 15*time.Minute)
+		_ = s.limiter.RecordHit(ctx, key)
 		return Result{}, ErrInvalidCredentials
 	}
 	if err != nil {
@@ -352,7 +355,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput, meta Meta) (Result, 
 	}
 
 	if !VerifyPassword(acc.PasswordHash, in.Password) {
-		_, _, _ = s.limiter.hit(key, 5, 15*time.Minute)
+		_ = s.limiter.RecordHit(ctx, key)
 		return Result{}, ErrInvalidCredentials
 	}
 	if err := statusError(acc); err != nil {
@@ -361,7 +364,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput, meta Meta) (Result, 
 	if acc.User.Status == "unverified" || acc.User.EmailVerifiedAt == nil {
 		return Result{}, ErrEmailNotVerified
 	}
-	s.limiter.reset(key)
+	_ = s.limiter.ResetBucket(ctx, key)
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -564,7 +567,7 @@ func (s *Service) UpdateProfile(ctx context.Context, session Session, in UpdateI
 		if taken {
 			return User{}, false, ErrEmailUsed
 		}
-		if err := s.checkLimit("email-change:"+acc.User.ID, 5, time.Hour); err != nil {
+		if err := s.checkLimit(ctx, "email-change:"+acc.User.ID, 5, time.Hour); err != nil {
 			return User{}, false, err
 		}
 	}
@@ -637,10 +640,10 @@ func (s *Service) ForgotPassword(ctx context.Context, rawEmail string, meta Meta
 	if err != nil {
 		return err
 	}
-	if err := s.checkLimit("forgot-ip:"+meta.IP, 10, time.Hour); err != nil {
+	if err := s.checkLimit(ctx, "forgot-ip:"+meta.IP, 10, time.Hour); err != nil {
 		return err
 	}
-	if err := s.checkLimit("forgot:"+email, 3, time.Hour); err != nil {
+	if err := s.checkLimit(ctx, "forgot:"+email, 3, time.Hour); err != nil {
 		return err
 	}
 
@@ -688,7 +691,7 @@ func (s *Service) ResetPassword(ctx context.Context, in ResetInput, meta Meta) e
 	if !validCode(in.Code) {
 		return invalid("otp", "Kode OTP harus 6 digit.")
 	}
-	if err := s.checkLimit("reset:"+meta.IP, 20, 15*time.Minute); err != nil {
+	if err := s.checkLimit(ctx, "reset:"+meta.IP, 20, 15*time.Minute); err != nil {
 		return err
 	}
 
@@ -809,12 +812,16 @@ func (s *Service) sendOTP(ctx context.Context, to, code string, purpose Purpose)
 	return s.mail.SendOTP(sendCtx, to, code, kind, s.opts.OTPTTL)
 }
 
-func (s *Service) checkLimit(key string, limit int, window time.Duration) error {
-	ok, remaining, retry := s.limiter.hit(key, limit, window)
-	if ok {
+func (s *Service) checkLimit(ctx context.Context, key string, limit int, window time.Duration) error {
+	res, err := s.limiter.Take(ctx, key, limit, window)
+	if err != nil {
+		s.log.Warn("auth rate limit gagal, fail-open", "key", key, "error", err)
 		return nil
 	}
-	return RateLimitError{RetryAfter: retry, Limit: limit, Remaining: remaining}
+	if res.Allowed {
+		return nil
+	}
+	return RateLimitError{RetryAfter: res.Reset, Limit: limit, Remaining: res.Remaining}
 }
 
 func (s *Service) audit(ctx context.Context, db DBTX, tenantID, actorID, action, resourceType, resourceID string, meta Meta, reason string) {

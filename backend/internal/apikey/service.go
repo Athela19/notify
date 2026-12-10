@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ import (
 
 	"notifwa/internal/audit"
 	"notifwa/internal/auth"
+	"notifwa/internal/limits"
 )
 
 const (
@@ -31,18 +33,32 @@ const (
 var defaultScopes = []string{"messages:send", "messages:read"}
 
 type Service struct {
-	repo    *Repo
-	pool    *pgxpool.Pool
-	log     *slog.Logger
-	limiter *keyLimiter
+	repo      *Repo
+	pool      *pgxpool.Pool
+	log       *slog.Logger
+	limiter   *limits.RateLimiter
+	limitsSvc *limits.Service
 }
 
 func New(pool *pgxpool.Pool, log *slog.Logger) *Service {
+	if log == nil {
+		log = slog.Default()
+	}
 	return &Service{
-		repo:    NewRepo(pool),
-		pool:    pool,
-		log:     log,
-		limiter: newKeyLimiter(120, time.Minute),
+		repo:      NewRepo(pool),
+		pool:      pool,
+		log:       log,
+		limiter:   limits.NewRateLimiter(pool, log),
+		limitsSvc: limits.New(pool, log),
+	}
+}
+
+func (s *Service) SetLimits(svc *limits.Service, limiter *limits.RateLimiter) {
+	if svc != nil {
+		s.limitsSvc = svc
+	}
+	if limiter != nil {
+		s.limiter = limiter
 	}
 }
 
@@ -65,12 +81,34 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenantID string, i
 		return CreateResult{}, invalid("expires_at", "Tanggal kedaluwarsa harus di masa depan.")
 	}
 
+	limit := s.limitsSvc.Effective(ctx, tenantID).APIKeyActiveLimit
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return CreateResult{}, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('apikey_limit:' || $1))`, tenantID); err != nil {
+		return CreateResult{}, err
+	}
+	active, err := s.repo.CountActive(ctx, tx, tenantID)
+	if err != nil {
+		return CreateResult{}, err
+	}
+	if int64(active) >= limit {
+		return CreateResult{}, limits.NewLimitReachedError("api_key", limit,
+			fmt.Sprintf("Batas API key aktif tercapai (maksimal %d). Cabut API key lama untuk membuat yang baru.", limit))
+	}
+
 	for attempt := 0; attempt < 3; attempt++ {
 		prefix, secret, hash, err := generateKey()
 		if err != nil {
 			return CreateResult{}, err
 		}
-		created, err := s.repo.Create(ctx, Key{
+		sp, err := tx.Begin(ctx)
+		if err != nil {
+			return CreateResult{}, err
+		}
+		created, err := s.repo.CreateTx(ctx, sp, Key{
 			TenantID:  tenantID,
 			Name:      name,
 			KeyPrefix: prefix,
@@ -79,12 +117,19 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenantID string, i
 			ExpiresAt: in.ExpiresAt,
 		})
 		if err != nil {
+			_ = sp.Rollback(ctx)
 			if uniqueConstraint(err, "api_keys_tenant_name_uq") {
 				return CreateResult{}, invalid("name", "Nama key sudah digunakan.")
 			}
 			if uniqueConstraint(err, "api_keys_prefix_uq") {
 				continue
 			}
+			return CreateResult{}, err
+		}
+		if err := sp.Commit(ctx); err != nil {
+			return CreateResult{}, err
+		}
+		if err := tx.Commit(ctx); err != nil {
 			return CreateResult{}, err
 		}
 
@@ -200,8 +245,19 @@ func (s *Service) AuthenticateAPIKey(ctx context.Context, raw string) (auth.APIK
 	}, nil
 }
 
-func (s *Service) TakeAPIKeyLimit(keyID string) (allowed bool, limit, remaining int, reset time.Duration) {
-	return s.limiter.take(keyID)
+func (s *Service) TakeAPIKeyLimit(ctx context.Context, tenantID, keyID string, read bool) (bool, int, int, time.Duration, error) {
+	eff := s.limitsSvc.Effective(ctx, tenantID)
+	bucket := "apikey:" + keyID
+	limit := eff.APIKeyRateLimitPerMinute
+	if read {
+		bucket += ":read"
+		limit = eff.APIKeyReadRateLimitPerMinute
+	}
+	res, err := s.limiter.Take(ctx, bucket, int(limit), time.Minute)
+	if err != nil {
+		return false, int(limit), 0, time.Minute, err
+	}
+	return res.Allowed, res.Limit, res.Remaining, res.Reset, nil
 }
 
 func generateKey() (prefix, secret, hash string, err error) {

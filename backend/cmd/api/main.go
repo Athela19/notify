@@ -16,6 +16,7 @@ import (
 	"notifwa/internal/broadcast"
 	"notifwa/internal/dashboard"
 	"notifwa/internal/device"
+	"notifwa/internal/limits"
 	"notifwa/internal/messaging"
 	"notifwa/internal/platform/app"
 	"notifwa/internal/platform/config"
@@ -94,11 +95,26 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}
 	authHandler := auth.NewHandler(svc, authCfg, log)
 	guard := auth.NewGuard(svc, log, origins)
+	limitsSvc := limits.New(pool, log)
+	rateLimiter := limits.NewRateLimiter(pool, log)
 	keySvc := apikey.New(pool, log)
+	keySvc.SetLimits(limitsSvc, rateLimiter)
 	guard.SetAPIKeyAuthenticator(keySvc)
+	publicMW := limits.NewMiddleware(limitsSvc, rateLimiter, log)
+	publicMW.IPFunc = httpapi.ClientIP
+	authHandler = publicMW.PublicIP(authHandler)
+	adminHandler := limits.NewHTTP(limitsSvc, log, func(r *http.Request) (string, string, bool) {
+		user, okUser := auth.UserFrom(r.Context())
+		tenant, okTenant := auth.TenantFrom(r.Context())
+		if !okUser || !okTenant {
+			return "", "", false
+		}
+		return tenant.ID, user.Role, true
+	}, guard.Session, guard.CSRF)
 	webhookSvc, err := webhook.New(pool, log, webhook.Options{
 		SecretKey: cfg.WebhookSecretKey,
 		AllowHTTP: cfg.Env != "production",
+		Limits:    limitsSvc,
 	})
 	if err != nil {
 		return err
@@ -112,7 +128,9 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 			log.Error("realtime hub stopped", "error", err)
 		}
 	}()
-	deviceHandler := device.NewHTTP(device.New(pool, log), guard, hub, origins, log)
+	deviceSvc := device.New(pool, log)
+	deviceSvc.SetLimits(limitsSvc)
+	deviceHandler := device.NewHTTP(deviceSvc, guard, hub, origins, log)
 	tenantHandler := tenant.NewHTTP(tenant.New(pool, log), guard, log)
 	apiKeyHandler := apikey.NewHTTP(keySvc, guard, log)
 	webhookHandler := webhook.NewHTTP(webhookSvc, guard, log)
@@ -121,7 +139,9 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	msgSvc.Store().SetEventSink(webhookSvc)
 	msgHTTP := messaging.NewHTTP(msgSvc, guard, log)
 	broadcastHTTP := broadcast.NewHTTP(broadcast.New(pool, msgSvc), guard, log)
-	dashboardHTTP := dashboard.NewHTTP(dashboard.New(pool), guard, log)
+	dashboardSvc := dashboard.New(pool)
+	dashboardSvc.SetLimits(limitsSvc)
+	dashboardHTTP := dashboard.NewHTTP(dashboardSvc, guard, log)
 	realtimeWS := &realtime.WSHandler{
 		Hub:         hub,
 		OriginHosts: realtime.OriginHosts(origins),
@@ -163,7 +183,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 			Dashboard: dashboardHTTP, APIKeys: apiKeyHandler, Webhooks: webhookHandler, AuditLogs: auditHandler,
 			Realtime: http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
 			Metrics:  metrics.Default, MetricsToken: cfg.MetricsToken, Env: cfg.Env,
-			Docs: docs,
+			Docs: docs, Admin: adminHandler,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0,

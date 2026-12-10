@@ -75,6 +75,13 @@ func (r *Repo) Find(ctx context.Context, tenantID, id string) (Device, error) {
 	return scanDevice(row)
 }
 
+func (r *Repo) CountActive(ctx context.Context, db DBTX, tenantID string) (int, error) {
+	var n int
+	err := db.QueryRow(ctx, `
+		SELECT COUNT(*)::int FROM devices WHERE tenant_id = $1::uuid AND deleted_at IS NULL`, tenantID).Scan(&n)
+	return n, err
+}
+
 func (r *Repo) Create(ctx context.Context, db DBTX, tenantID, name string) (Device, error) {
 	row := db.QueryRow(ctx, `
 		INSERT INTO devices (tenant_id, name, status)

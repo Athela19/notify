@@ -10,14 +10,22 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"notifwa/internal/auth"
+	"notifwa/internal/limits"
 )
 
 type Service struct {
-	repo *Repo
+	repo      *Repo
+	limitsSvc *limits.Service
 }
 
 func New(pool *pgxpool.Pool) *Service {
-	return &Service{repo: NewRepo(pool)}
+	return &Service{repo: NewRepo(pool), limitsSvc: limits.New(pool, nil)}
+}
+
+func (s *Service) SetLimits(svc *limits.Service) {
+	if svc != nil {
+		s.limitsSvc = svc
+	}
 }
 
 func requireVerified(user auth.User) error {
@@ -222,16 +230,15 @@ func (s *Service) Usage(ctx context.Context, user auth.User, tenant auth.Tenant)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return Usage{}, err
 	}
-	remaining := OutboundDailyLimit - outbound
-	if remaining < 0 {
-		remaining = 0
+	price := limits.DefaultPricePerMessageIDR
+	if s.limitsSvc != nil {
+		price = s.limitsSvc.PricePerMessageIDRForTenant(ctx, tenant.ID)
 	}
 	return Usage{
-		Date:              day.Format("2006-01-02"),
-		Timezone:          loc.String(),
-		OutboundCount:     outbound,
-		InboundCount:      inbound,
-		OutboundLimit:     OutboundDailyLimit,
-		OutboundRemaining: remaining,
+		Date:               day.Format("2006-01-02"),
+		Timezone:           loc.String(),
+		OutboundCount:      outbound,
+		InboundCount:       inbound,
+		PricePerMessageIDR: price,
 	}, nil
 }

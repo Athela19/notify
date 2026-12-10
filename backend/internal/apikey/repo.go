@@ -6,8 +6,15 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type DBTX interface {
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
 
 type Repo struct {
 	pool *pgxpool.Pool
@@ -30,11 +37,22 @@ func scanKey(row pgx.Row) (Key, error) {
 }
 
 func (r *Repo) Create(ctx context.Context, k Key) (Key, error) {
-	return scanKey(r.pool.QueryRow(ctx, `
+	return r.CreateTx(ctx, r.pool, k)
+}
+
+func (r *Repo) CreateTx(ctx context.Context, db DBTX, k Key) (Key, error) {
+	return scanKey(db.QueryRow(ctx, `
 		INSERT INTO api_keys (tenant_id, name, key_prefix, key_hash, scopes, expires_at)
 		VALUES ($1::uuid, $2, $3, $4, $5, $6)
 		RETURNING `+keyColumns,
 		k.TenantID, k.Name, k.KeyPrefix, k.KeyHash, k.Scopes, k.ExpiresAt))
+}
+
+func (r *Repo) CountActive(ctx context.Context, db DBTX, tenantID string) (int, error) {
+	var n int
+	err := db.QueryRow(ctx, `
+		SELECT COUNT(*)::int FROM api_keys WHERE tenant_id = $1::uuid AND status = 'active'`, tenantID).Scan(&n)
+	return n, err
 }
 
 func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Key, error) {

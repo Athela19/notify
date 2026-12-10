@@ -1,6 +1,6 @@
 # Rencana — Tarif per Pesan, Limit Paket, dan Rate Limit Terdistribusi
 
-**Status:** Belum dikerjakan
+**Status:** Selesai (2026-12-10)
 **Revisi:** 2026-11-18 (revisi harga: kuota harian dibatalkan, diganti perhitungan Rp.500/pesan di plan 04)
 **Prasyarat:** Tidak ada. Menjadi prasyarat [05-admin-console](./05-admin-console.md) dan [04-dashboard-cost-card](./04-dashboard-cost-card.md).
 
@@ -162,14 +162,14 @@ Jika plan 05 belum dikerjakan, endpoint dapat ditunda; enforce memakai nilai def
 
 ## 9. Acceptance Criteria
 
-- [ ] Limit device, API key aktif, dan webhook ditegakkan.
-- [ ] Limit dapat diubah lewat konfigurasi tanpa deploy.
-- [ ] Harga per pesan tersimpan di `system_settings` dengan default Rp.500.
-- [ ] Counter rate limit tidak dapat dilewati dengan request paralel.
-- [ ] Rate limit konsisten untuk deployment multi-instance.
-- [ ] Header rate limit tersedia pada respons yang relevan.
-- [ ] Tidak ada referensi `DAILY_LIMIT_EXCEEDED` tersisa.
-- [ ] `docs/feat/08-RATE-LIMIT.md` diperbarui penuh (FR baru, acceptance, catatan implementasi).
+- [x] Limit device, API key aktif, dan webhook ditegakkan.
+- [x] Limit dapat diubah lewat konfigurasi tanpa deploy.
+- [x] Harga per pesan tersimpan di `system_settings` dengan default Rp.500.
+- [x] Counter rate limit tidak dapat dilewati dengan request paralel.
+- [x] Rate limit konsisten untuk deployment multi-instance.
+- [x] Header rate limit tersedia pada respons yang relevan.
+- [x] Tidak ada referensi `DAILY_LIMIT_EXCEEDED` tersisa.
+- [x] `docs/feat/08-RATE-LIMIT.md` diperbarui penuh (FR baru, acceptance, catatan implementasi).
 
 ## 10. Risiko
 

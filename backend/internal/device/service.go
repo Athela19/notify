@@ -3,6 +3,7 @@ package device
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"unicode/utf8"
@@ -11,17 +12,28 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"notifwa/internal/auth"
+	"notifwa/internal/limits"
 	"notifwa/internal/platform/realtime"
 )
 
 type Service struct {
-	repo *Repo
-	pool *pgxpool.Pool
-	log  *slog.Logger
+	repo      *Repo
+	pool      *pgxpool.Pool
+	log       *slog.Logger
+	limitsSvc *limits.Service
 }
 
 func New(pool *pgxpool.Pool, log *slog.Logger) *Service {
-	return &Service{repo: NewRepo(pool), pool: pool, log: log}
+	if log == nil {
+		log = slog.Default()
+	}
+	return &Service{repo: NewRepo(pool), pool: pool, log: log, limitsSvc: limits.New(pool, log)}
+}
+
+func (s *Service) SetLimits(svc *limits.Service) {
+	if svc != nil {
+		s.limitsSvc = svc
+	}
 }
 
 func (s *Service) List(ctx context.Context, user auth.User, tenantID string, f ListFilter) (ListResult, error) {
@@ -84,6 +96,19 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 		return Device{}, err
 	}
 	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('device_limit:' || $1))`, tenant.ID); err != nil {
+		return Device{}, err
+	}
+	limit := s.limitsSvc.Effective(ctx, tenant.ID).DeviceLimit
+	active, err := s.repo.CountActive(ctx, tx, tenant.ID)
+	if err != nil {
+		return Device{}, err
+	}
+	if int64(active) >= limit {
+		return Device{}, limits.NewLimitReachedError("device", limit,
+			fmt.Sprintf("Batas device tercapai (maksimal %d). Hapus device lama untuk menambah device baru.", limit))
+	}
 
 	d, err := s.repo.Create(ctx, tx, tenant.ID, name)
 	if err != nil {

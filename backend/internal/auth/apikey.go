@@ -21,7 +21,7 @@ type APIKeyActor struct {
 
 type APIKeyAuthenticator interface {
 	AuthenticateAPIKey(ctx context.Context, raw string) (APIKeyActor, error)
-	TakeAPIKeyLimit(keyID string) (allowed bool, limit, remaining int, reset time.Duration)
+	TakeAPIKeyLimit(ctx context.Context, tenantID, keyID string, read bool) (allowed bool, limit, remaining int, reset time.Duration, err error)
 }
 
 func (g *Guard) SessionOrKey(next http.HandlerFunc) http.HandlerFunc {
@@ -46,19 +46,24 @@ func (g *Guard) SessionOrKey(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		allowed, limit, remaining, reset := g.keys.TakeAPIKeyLimit(keyActor.KeyID)
-		header := w.Header()
-		header.Set("X-RateLimit-Limit", strconv.Itoa(limit))
-		header.Set("X-RateLimit-Remaining", strconv.Itoa(remaining))
-		header.Set("X-RateLimit-Reset", strconv.FormatInt(time.Now().Add(reset).Unix(), 10))
-		if !allowed {
-			retry := int(reset.Seconds())
-			if retry < 1 {
-				retry = 1
+		read := r.Method == http.MethodGet || r.Method == http.MethodHead
+		allowed, limit, remaining, reset, limitErr := g.keys.TakeAPIKeyLimit(r.Context(), keyActor.TenantID, keyActor.KeyID, read)
+		if limitErr != nil {
+			g.log.Warn("api key rate limit gagal, fail-open", "request_id", r.Header.Get("X-Request-Id"), "error", limitErr)
+		} else {
+			header := w.Header()
+			header.Set("X-RateLimit-Limit", strconv.Itoa(limit))
+			header.Set("X-RateLimit-Remaining", strconv.Itoa(remaining))
+			header.Set("X-RateLimit-Reset", strconv.FormatInt(time.Now().Add(reset).Unix(), 10))
+			if !allowed {
+				retry := int(reset.Seconds())
+				if retry < 1 {
+					retry = 1
+				}
+				header.Set("Retry-After", strconv.Itoa(retry))
+				g.failGuard(w, r, http.StatusTooManyRequests, "RATE_LIMITED", "Terlalu banyak permintaan. Coba lagi nanti.", errAPIKeyRateLimited)
+				return
 			}
-			header.Set("Retry-After", strconv.Itoa(retry))
-			g.failGuard(w, r, http.StatusTooManyRequests, "RATE_LIMITED", "Terlalu banyak permintaan. Coba lagi nanti.", errAPIKeyRateLimited)
-			return
 		}
 
 		now := time.Now()

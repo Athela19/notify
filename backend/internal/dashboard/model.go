@@ -2,8 +2,6 @@ package dashboard
 
 import "time"
 
-const OutboundDailyLimit = 500
-
 type Overview struct {
 	TotalDevices        int64 `json:"total_devices"`
 	ConnectedDevices    int64 `json:"connected_devices"`
@@ -50,10 +48,9 @@ type Activity struct {
 }
 
 type Usage struct {
-	Date              string `json:"date"`
-	Timezone          string `json:"timezone"`
-	OutboundCount     int64  `json:"outbound_count"`
-	InboundCount      int64  `json:"inbound_count"`
-	OutboundLimit     int64  `json:"outbound_limit"`
-	OutboundRemaining int64  `json:"outbound_remaining"`
+	Date               string `json:"date"`
+	Timezone           string `json:"timezone"`
+	OutboundCount      int64  `json:"outbound_count"`
+	InboundCount       int64  `json:"inbound_count"`
+	PricePerMessageIDR int64  `json:"price_per_message_idr"`
 }

@@ -208,7 +208,7 @@ func TestAPIKeyHTTPIntegration(t *testing.T) {
 	}
 
 	limited := createKey(cookieA, csrfA, `{"name":"Rate Limit"}`)
-	for i := 0; i < 120; i++ {
+	for i := 0; i < 300; i++ {
 		rec := doBearer(handler, http.MethodGet, "/api/v1/devices", "", limited.Data.Secret)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("request %d status=%d body=%s", i+1, rec.Code, rec.Body.String())
@@ -218,7 +218,7 @@ func TestAPIKeyHTTPIntegration(t *testing.T) {
 	if over.Code != http.StatusTooManyRequests {
 		t.Fatalf("rate limit status=%d body=%s", over.Code, over.Body.String())
 	}
-	if over.Header().Get("X-RateLimit-Limit") != "120" || over.Header().Get("X-RateLimit-Remaining") != "0" || over.Header().Get("Retry-After") == "" {
+	if over.Header().Get("X-RateLimit-Limit") != "300" || over.Header().Get("X-RateLimit-Remaining") != "0" || over.Header().Get("Retry-After") == "" {
 		t.Fatalf("rate headers=%v", over.Header())
 	}
 

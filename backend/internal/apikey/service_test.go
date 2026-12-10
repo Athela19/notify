@@ -1,6 +1,7 @@
 package apikey
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -88,26 +89,16 @@ func TestKeyExpired(t *testing.T) {
 	}
 }
 
-func TestKeyLimiter(t *testing.T) {
+func TestKeyLimiterDelegatesToLimits(t *testing.T) {
 	t.Parallel()
-	limiter := newKeyLimiter(2, time.Minute)
-
-	allowed, limit, remaining, _ := limiter.take("key")
-	if !allowed || limit != 2 || remaining != 1 {
-		t.Fatalf("first take allowed=%v limit=%d remaining=%d", allowed, limit, remaining)
+	svc := New(nil, nil)
+	ctx := context.Background()
+	allowed, limit, remaining, _, err := svc.TakeAPIKeyLimit(ctx, "tenant", "key", false)
+	if err != nil || !allowed || limit != 120 || remaining != 119 {
+		t.Fatalf("write take allowed=%v limit=%d remaining=%d err=%v", allowed, limit, remaining, err)
 	}
-	allowed, _, remaining, _ = limiter.take("key")
-	if !allowed || remaining != 0 {
-		t.Fatalf("second take allowed=%v remaining=%d", allowed, remaining)
-	}
-	allowed, _, remaining, reset := limiter.take("key")
-	if allowed || remaining != 0 || reset <= 0 {
-		t.Fatalf("third take allowed=%v remaining=%d reset=%v", allowed, remaining, reset)
-	}
-
-	limiter.entries["key"].start = time.Now().Add(-2 * time.Minute)
-	allowed, _, remaining, _ = limiter.take("key")
-	if !allowed || remaining != 1 {
-		t.Fatalf("reset window allowed=%v remaining=%d", allowed, remaining)
+	allowed, limit, remaining, _, err = svc.TakeAPIKeyLimit(ctx, "tenant", "key", true)
+	if err != nil || !allowed || limit != 300 || remaining != 299 {
+		t.Fatalf("read take allowed=%v limit=%d remaining=%d err=%v", allowed, limit, remaining, err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sort"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"notifwa/internal/audit"
 	"notifwa/internal/auth"
+	"notifwa/internal/limits"
 )
 
 const (
@@ -47,6 +49,7 @@ var supportedSet = func() map[string]struct{} {
 type Options struct {
 	SecretKey string
 	AllowHTTP bool
+	Limits    *limits.Service
 }
 
 type Service struct {
@@ -55,6 +58,7 @@ type Service struct {
 	log       *slog.Logger
 	key       []byte
 	allowHTTP bool
+	limitsSvc *limits.Service
 }
 
 func New(pool *pgxpool.Pool, log *slog.Logger, opts Options) (*Service, error) {
@@ -62,13 +66,33 @@ func New(pool *pgxpool.Pool, log *slog.Logger, opts Options) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	if log == nil {
+		log = slog.Default()
+	}
+	limitsSvc := opts.Limits
+	if limitsSvc == nil {
+		limitsSvc = limits.New(pool, log)
+	}
 	return &Service{
 		repo:      NewRepo(pool),
 		pool:      pool,
 		log:       log,
 		key:       key,
 		allowHTTP: opts.AllowHTTP,
+		limitsSvc: limitsSvc,
 	}, nil
+}
+
+func (s *Service) SetLimits(svc *limits.Service) {
+	if svc != nil {
+		s.limitsSvc = svc
+	}
+}
+
+func (s *Service) limitReached(tenantID string, ctx context.Context) error {
+	limit := s.limitsSvc.Effective(ctx, tenantID).WebhookEndpointLimit
+	return limits.NewLimitReachedError("webhook", limit,
+		fmt.Sprintf("Batas endpoint webhook aktif tercapai (maksimal %d). Hapus atau nonaktifkan endpoint lama untuk menambah yang baru.", limit))
 }
 
 func requireVerified(user auth.User) error {
@@ -137,13 +161,32 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenantID string, i
 	if err != nil {
 		return CreateResult{}, err
 	}
-	created, err := s.repo.Create(ctx, Endpoint{
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return CreateResult{}, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('webhook_limit:' || $1))`, tenantID); err != nil {
+		return CreateResult{}, err
+	}
+	limit := s.limitsSvc.Effective(ctx, tenantID).WebhookEndpointLimit
+	active, err := s.repo.CountActive(ctx, tx, tenantID)
+	if err != nil {
+		return CreateResult{}, err
+	}
+	if int64(active) >= limit {
+		return CreateResult{}, s.limitReached(tenantID, ctx)
+	}
+	created, err := s.repo.CreateTx(ctx, tx, Endpoint{
 		TenantID: tenantID,
 		URL:      url,
 		Events:   events,
 		Status:   StatusActive,
 	}, encrypted)
 	if err != nil {
+		return CreateResult{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return CreateResult{}, err
 	}
 	audit.BestEffort(ctx, s.log, s.pool, audit.Entry{
@@ -182,12 +225,43 @@ func (s *Service) Update(ctx context.Context, user auth.User, tenantID, id strin
 	if !validStatus(status) {
 		return Endpoint{}, invalid("status", "Status endpoint tidak valid.")
 	}
-	updated, err := s.repo.Update(ctx, tenantID, id, url, events, status)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Endpoint{}, ErrNotFound
-	}
-	if err != nil {
-		return Endpoint{}, err
+	var updated Endpoint
+	if status == StatusActive && current.Status != StatusActive {
+		tx, err := s.pool.Begin(ctx)
+		if err != nil {
+			return Endpoint{}, err
+		}
+		defer tx.Rollback(ctx)
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('webhook_limit:' || $1))`, tenantID); err != nil {
+			return Endpoint{}, err
+		}
+		limit := s.limitsSvc.Effective(ctx, tenantID).WebhookEndpointLimit
+		active, err := s.repo.CountActive(ctx, tx, tenantID)
+		if err != nil {
+			return Endpoint{}, err
+		}
+		if int64(active) >= limit {
+			return Endpoint{}, s.limitReached(tenantID, ctx)
+		}
+		updated, err = s.repo.UpdateTx(ctx, tx, tenantID, id, url, events, status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Endpoint{}, ErrNotFound
+		}
+		if err != nil {
+			return Endpoint{}, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return Endpoint{}, err
+		}
+	} else {
+		var err error
+		updated, err = s.repo.Update(ctx, tenantID, id, url, events, status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Endpoint{}, ErrNotFound
+		}
+		if err != nil {
+			return Endpoint{}, err
+		}
 	}
 	audit.BestEffort(ctx, s.log, s.pool, audit.Entry{
 		TenantID:     tenantID,

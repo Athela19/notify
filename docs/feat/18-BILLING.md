@@ -4,7 +4,7 @@
 |---|---|
 | Modul | BIL |
 | Prioritas | P1 (metering) / P2 (billing penuh) |
-| Status | Belum diimplementasikan (counter pemakaian ada; billing penuh dan harga Rp.500/pesan belum terimplementasi penuh) |
+| Status | Belum diimplementasikan (counter pemakaian + harga Rp.500/pesan terkonfigurasi via plan 03; billing penuh dan tampilan total pengeluaran menyusul plan 04/21) |
 | Dokumen acuan | [PRD](../PRD.md) · [21-billing-subscription](../plan/21-billing-subscription.md) · [03-usage-limits](../plan/03-usage-limits.md) · [04-dashboard-cost-card](../plan/04-dashboard-cost-card.md) |
 
 ## Tujuan
@@ -14,8 +14,8 @@ Paket berlangganan dan pembayaran: subscription plans, my subscription, upgrade,
 ## Yang Sudah Ada di Kode Hari Ini
 
 - `usage_counters` (migrasi `0005_usage_counters.sql`) + `BumpUsage`/`BumpUsageN` di `internal/messaging/store.go` — hanya menghitung jumlah pesan outbound/inbound per tenant per tanggal, bukan nominal rupiah.
-- `dashboard.OutboundDailyLimit = 500` (`internal/dashboard/model.go`) masih ada; `GET /api/v1/usage` masih mengembalikan `outbound_limit`/`outbound_remaining`. Angka 500 di sini adalah batas hitungan pesan, bukan Rp.500.
-- Keputusan produk (2026-11-18): tidak ada kuota harian; **Rp.500 per pesan outbound**. Implementasinya belum terverifikasi penuh di kode: tidak ditemukan perhitungan harga Rp di backend, dan kartu "Total Pengeluaran" di `frontend/src/pages/Overview.tsx` masih placeholder kosong.
+- Harga per pesan disimpan sebagai `price_per_message_idr` (default 500) di `system_settings` (plan 03, migrasi `0011_limits.sql`) dan dikembalikan `GET /api/v1/usage`; konstanta kuota harian lama sudah dihapus.
+- Keputusan produk (2026-11-18): tidak ada kuota harian; **Rp.500 per pesan outbound**. Perhitungan total pengeluaran bulan berjalan dan kartu "Total Pengeluaran" di Ringkasan dikerjakan di plan 04 (masih placeholder).
 - Tidak ada tabel plans/subscriptions/invoices/payments; tidak ada payment gateway.
 
 ## Requirement (ringkas)

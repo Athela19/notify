@@ -84,8 +84,8 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 - [x] Login gagal berulang dibatasi dan respons tidak membocorkan keberadaan email.
 - [x] Akun `unverified` ditolak saat membuat device/API Key. Ditegakkan lewat `requireVerified` di `backend/internal/device/service.go` dan `backend/internal/apikey/service.go` (membalas `403 EMAIL_NOT_VERIFIED`); modul devices/API keys sudah terimplementasi.
 - [x] Reset password mencabut seluruh sesi aktif (P1).
-- [x] Endpoint backend daftar sesi aktif tetap tersedia; UI sesi dihapus dari Settings (keputusan 2026-12-10: Settings hanya profil pengguna).
-- [x] Endpoint backend `GET/PATCH /tenant` tetap tersedia; form workspace dihapus dari Settings (keputusan 2026-12-10).
+- [x] Endpoint sesi aktif dan `POST /auth/logout-all` (cabut semua sesi lain) tetap tersedia di backend; UI sesi dihapus dari Settings (keputusan 2026-12-10).
+- [x] Nama workspace, timezone, dan kode negara dapat diubah dari Settings lewat modal Edit (`GET/PATCH /tenant`).
 
 ## Catatan Implementasi
 
@@ -134,8 +134,8 @@ Error terkait: `VALIDATION_ERROR`, `INVALID_BODY`, `INVALID_CREDENTIALS`, `EMAIL
 - Setelah login/verifikasi berhasil, cache `me` dihapus agar data sesi diambil ulang dari `GET /auth/me`. Perubahan profil memicu refetch `me`, bukan menimpa cache dengan objek buatan frontend.
 - Lupa password memakai alur yang sama: kirim kode OTP ke email, lalu atur password baru di `/reset-password`.
 - `services/http.ts` menangani refresh single-flight, retry 401 sekali, dan header CSRF otomatis.
-- Settings (redesign 2026-12-10) hanya berisi profil pengguna: ubah nama, ubah email (dengan OTP), dan ubah password. Layout lebar penuh (`w-full`, tanpa `max-w-4xl`) dengan semua field 1 kolom bertumpuk dalam Card terpisah per bagian; tidak ada grid 2 kolom dan tidak ada tampilan teknis.
-- Form workspace dan daftar sesi aktif dihapus dari UI Settings beserta komponen pendukungnya (`components/settings/WorkspaceForm.tsx`, `SessionsCard.tsx`, `hooks/useTenant.ts`, `services/tenant.ts`, serta `authApi.listSessions`/`revokeSession`, tipe `SessionInfo`/`TenantUpdateInput`, dan `authKeys.sessions` di frontend). Endpoint backend terkait tidak diubah.
+- Settings (redesign 2026-12-10): satu Card profil lebar penuh (`w-full`) hanya menampilkan 7 baris terpisah: Nama, Email, Password (tersamarkan), Bergabung sejak, Workspace, Zona waktu, dan Kode negara (baris terakhir bergaris bawah). Satu tombol "Edit" biru (`primary`) di pojok kanan bawah Card membuka satu modal (Dialog shared) berisi satu form: Nama, Email, Password baru, Password lama (wajib bila email/password berubah), Nama workspace, Zona waktu, Kode negara — dengan satu tombol "Simpan" (submit gabungan: `PATCH /auth/me` dalam satu payload bila ada perubahan profil, lalu `PATCH /tenant` bila workspace berubah); perubahan hanya lewat modal, tidak ada form simpan inline maupun tombol edit per-field. Scrollbar panel Dialog dibuat tipis.
+- Sesi aktif dan audit log dihapus dari UI Settings beserta pendukung frontend-nya (`SessionsCard`, `AuditCard`, `useAuditLogs`, `services/audit`, `lib/audit`, `types/audit`, `authApi.listSessions/revokeSession/logoutAll`, `SessionInfo`, `authKeys.sessions`). Endpoint backend terkait tidak diubah: `GET/DELETE /auth/sessions`, `POST /api/v1/auth/logout-all` (`revokeOtherSessions` + audit `auth.logout_all_devices`), dan `GET /audit-logs?actor_id=`.
 - `formatDateTime(value, timeZone)` di `src/lib/format.ts` memakai cache `Intl.DateTimeFormat` per timezone. `useFormatDateTime()` membaca timezone tenant dari `useMe`, sehingga tanggal di Overview, Devices, Messages, dan Siaran mengikuti workspace, bukan zona waktu browser.
 
 ### Verifikasi
@@ -158,4 +158,4 @@ Integrasi diuji end-to-end: register → OTP → verifikasi → login → rotasi
 ### Audit UI � response feedback (toast)
 
 - Response aksi tidak lagi tampil di Alert inline: gagal login/daftar/lupa-password/reset-password/verifikasi email, serta `notice` (redirect pasca-reset) dan `ssoError` (gagal SSO Google) kini tampil sebagai toast.
-- Field error validasi tetap inline di input (bukan toast). Halaman `/settings` (Profil, Email, Password): error mutation ? toast; error query ? toast + fallback "Coba lagi" yang memanggil `refetch()`.
+- Field error validasi tetap inline di input (bukan toast). Halaman `/settings` (modal Edit nama/email/password/workspace): error mutation ? toast.

@@ -43,6 +43,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		Action:       strings.TrimSpace(q.Get("action")),
 		ResourceType: strings.TrimSpace(q.Get("resource_type")),
 		ActorType:    strings.TrimSpace(q.Get("actor_type")),
+		ActorID:      strings.TrimSpace(q.Get("actor_id")),
 		Cursor:       strings.TrimSpace(q.Get("cursor")),
 		Limit:        queryInt(q.Get("limit"), 50),
 	}

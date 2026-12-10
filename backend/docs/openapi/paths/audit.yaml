@@ -28,6 +28,12 @@ auditLogs:
         schema:
           type: string
           enum: [user, api_key, admin, system]
+      - name: actor_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: from
         in: query
         required: false

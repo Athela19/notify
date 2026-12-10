@@ -105,7 +105,7 @@ export default function Dialog({ open, title, description, header, onClose, chil
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-[30rem] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown focus:outline-none',
+          'relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-[30rem] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-neutral-300 focus:outline-none',
           className,
         )}
       >

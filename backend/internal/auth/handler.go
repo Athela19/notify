@@ -274,6 +274,26 @@ func (h *Handler) revokeSession(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *Handler) logoutAll(w http.ResponseWriter, r *http.Request) {
+	user, ok := UserFrom(r.Context())
+	if !ok {
+		h.fail(w, r, ErrUnauthorized)
+		return
+	}
+	tenant, ok := TenantFrom(r.Context())
+	if !ok {
+		h.fail(w, r, ErrUnauthorized)
+		return
+	}
+	session, _ := SessionFrom(r.Context())
+
+	if err := h.svc.LogoutAllDevices(r.Context(), user.ID, tenant.ID, session.ID, h.meta(r)); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request) {
 	session, _ := SessionFrom(r.Context())
 	var body updateRequest

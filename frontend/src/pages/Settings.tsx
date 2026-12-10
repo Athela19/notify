@@ -1,41 +1,53 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Pencil } from 'lucide-react'
 import Badge from '../components/ui/Badge.tsx'
 import Button from '../components/ui/Button.tsx'
 import Card from '../components/ui/Card.tsx'
+import Dialog from '../components/ui/Dialog.tsx'
 import Input from '../components/ui/Input.tsx'
 import PageHeader from '../components/ui/PageHeader.tsx'
 import SectionHeader from '../components/ui/SectionHeader.tsx'
+import Select from '../components/ui/Select.tsx'
 import Skeleton from '../components/ui/Skeleton.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
-import SessionsCard from '../components/settings/SessionsCard.tsx'
-import WorkspaceForm from '../components/settings/WorkspaceForm.tsx'
-import AuditCard from '../components/settings/AuditCard.tsx'
-import { authKeys, useMe } from '../hooks/useMe.ts'
+import { authKeys, useFormatDateTime, useMe } from '../hooks/useMe.ts'
+import { useTenant, useUpdateTenant } from '../hooks/useTenant.ts'
 
 import { errorMessage, fieldErrors } from '../lib/errors.ts'
 import { authApi } from '../services/auth.ts'
-import type { User } from '../types/auth.ts'
+import type { Tenant, UpdateProfileInput, User } from '../types/auth.ts'
+
+const timezoneOptions = [
+  'Asia/Jakarta',
+  'Asia/Makassar',
+  'Asia/Jayapura',
+  'Asia/Singapore',
+  'UTC',
+].map((value) => ({ value, label: value }))
 
 export default function Settings() {
   const { data, isLoading } = useMe()
+  const tenant = useTenant()
+  const [editing, setEditing] = useState(false)
+  const formatDateTime = useFormatDateTime()
 
   if (isLoading && !data) {
     return (
-      <section className="max-w-4xl space-y-6">
+      <section className="w-full space-y-6">
         <PageHeader title="Pengaturan" />
         <Card padding="lg" className="space-y-4">
           <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-4 w-64" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </Card>
-        <Card padding="lg" className="space-y-4">
-          <Skeleton className="h-5 w-32" />
-          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
         </Card>
       </section>
     )
@@ -45,291 +57,294 @@ export default function Settings() {
     return null
   }
 
+  const user = data.user
+  const workspace = tenant.data ?? data.tenant
+  const close = () => setEditing(false)
+
   return (
-    <section className="max-w-4xl space-y-6">
+    <section className="w-full space-y-6">
       <PageHeader title="Pengaturan" />
 
       <Card>
-        <SectionHeader
-          title="Profil"
-          description="Profil akun, keamanan, dan pengaturan workspace."
-          className="mb-6"
-        />
-        <div className="space-y-6">
-          <ProfileSection user={data.user} />
-          <EmailSection user={data.user} />
-          <PasswordSection />
-          <WorkspaceForm />
+        <SectionHeader title="Profil" className="mb-4" />
+
+        <div className="divide-y divide-neutral-100">
+          <FieldRow label="Nama">
+            <span className="font-medium text-neutral-900">{user.name}</span>
+          </FieldRow>
+          <FieldRow label="Email">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-neutral-900">{user.email}</span>
+              {!user.email_verified_at && <Badge tone="warning">Belum terverifikasi</Badge>}
+              {user.pending_email && (
+                <Badge tone="info">Menunggu verifikasi: {user.pending_email}</Badge>
+              )}
+            </span>
+          </FieldRow>
+          <FieldRow label="Password">
+            <span
+              className="font-medium tracking-widest text-neutral-900"
+              aria-label="Password tersimpan"
+            >
+              ••••••••
+            </span>
+          </FieldRow>
+          <FieldRow label="Bergabung sejak">
+            <span className="text-neutral-700">{formatDateTime(user.created_at)}</span>
+          </FieldRow>
+          <FieldRow label="Workspace">
+            <span className="font-medium text-neutral-900">{workspace.name}</span>
+          </FieldRow>
+          <FieldRow label="Zona waktu">
+            <span className="text-neutral-700">{workspace.timezone}</span>
+          </FieldRow>
+          <FieldRow label="Kode negara" className="border-b border-neutral-300">
+            <span className="text-neutral-700">
+              +{tenant.data?.default_country_code ?? '62'}
+            </span>
+          </FieldRow>
+        </div>
+
+        <div className="mt-4 flex justify-end">
+          <Button onClick={() => setEditing(true)}>
+            <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Edit
+          </Button>
         </div>
       </Card>
 
-      <SessionsCard />
-
-      <Card>
-        <SectionHeader
-          title="Log"
-          description="Jejak aksi penting di workspace, terbaru lebih dulu."
-          className="mb-6"
-        />
-        <AuditCard />
-      </Card>
+      <Dialog open={editing} title="Edit profil" onClose={close}>
+        <EditForm user={user} tenant={workspace} onDone={close} />
+      </Dialog>
     </section>
   )
 }
 
-function useRefreshUser() {
-  const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: authKeys.me })
+function FieldRow({
+  label,
+  className,
+  children,
+}: {
+  label: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={className ? `py-3.5 ${className}` : 'py-3.5'}>
+      <p className="text-sm text-neutral-500">{label}</p>
+      <div className="mt-0.5 truncate text-[0.9375rem]">{children}</div>
+    </div>
+  )
 }
 
-function ProfileSection({ user }: { user: User }) {
+function EditForm({ user, tenant, onDone }: { user: User; tenant: Tenant; onDone: () => void }) {
   const [name, setName] = useState(user.name)
-  const refreshUser = useRefreshUser()
+  const [email, setEmail] = useState(user.email)
+  const [newPassword, setNewPassword] = useState('')
+  const [oldPassword, setOldPassword] = useState('')
+  const [wsName, setWsName] = useState(tenant.name)
+  const [timezone, setTimezone] = useState(tenant.timezone)
+  const [country, setCountry] = useState(tenant.default_country_code ?? '62')
+  const [oldPasswordError, setOldPasswordError] = useState('')
+  const [profileFields, setProfileFields] = useState<Record<string, string>>({})
+  const [wsFields, setWsFields] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const toast = useToast()
+  const updateTenant = useUpdateTenant()
 
   useEffect(() => {
     setName(user.name)
-  }, [user.name])
+    setEmail(user.email)
+  }, [user.name, user.email])
 
-  const save = useMutation({
-    mutationFn: () => authApi.updateProfile({ name }),
-    onSuccess: (data) => {
-      refreshUser()
-      toast.push({ title: 'Profil diperbarui', message: data.message, tone: 'success' })
-    },
-    onError: (err) => {
-      if (!Object.keys(fieldErrors(err)).length) {
-        toast.push({ title: 'Gagal menyimpan', message: errorMessage(err), tone: 'error' })
-      }
-    },
-  })
-  const fields = fieldErrors(save.error)
+  useEffect(() => {
+    setWsName(tenant.name)
+    setTimezone(tenant.timezone)
+    setCountry(tenant.default_country_code ?? '62')
+  }, [tenant.name, tenant.timezone, tenant.default_country_code])
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const emailChanged =
+    email.trim() !== '' && email.trim().toLowerCase() !== user.email.toLowerCase()
+  const passwordChanged = newPassword !== ''
+  const nameChanged = name.trim() !== '' && name.trim() !== user.name
+  const wsChanged =
+    wsName.trim() !== tenant.name ||
+    timezone !== tenant.timezone ||
+    country !== (tenant.default_country_code ?? '62')
+  const dirty = nameChanged || emailChanged || passwordChanged || wsChanged
+
+  const options = timezoneOptions.some((option) => option.value === timezone)
+    ? timezoneOptions
+    : [{ value: timezone, label: timezone }, ...timezoneOptions]
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    save.mutate()
-  }
+    setProfileFields({})
+    setWsFields({})
+    setOldPasswordError('')
 
-  return (
-    <>
-      <SectionHeader
-        title="Nama"
-        description="Nama ini tampil pada dashboard dan email notifikasi."
-        className="mb-6"
-      />
-      <form onSubmit={submit} className="space-y-4" noValidate>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Nama"
-            name="name"
-            autoComplete="name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            error={fields.name}
-            required
-          />
-          <Input label="Email" value={user.email} readOnly />
-        </div>
-
-        <div className="flex justify-end">
-          <Button type="submit" loading={save.isPending} disabled={!name.trim()}>
-            Simpan profil
-          </Button>
-        </div>
-      </form>
-    </>
-  )
-}
-
-function EmailSection({ user }: { user: User }) {
-  const [newEmail, setNewEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const navigate = useNavigate()
-  const refreshUser = useRefreshUser()
-  const toast = useToast()
-
-  const change = useMutation({
-    mutationFn: () =>
-      authApi.updateProfile({ new_email: newEmail, current_password: password }),
-    onSuccess: (data) => {
-      refreshUser()
-      if (data.email_change_pending) {
-        toast.push({
-          title: 'Kode verifikasi dikirim',
-          message: 'Cek email baru Anda untuk menyelesaikan perubahan.',
-          tone: 'info',
-        })
-        navigate(`/verify-email?email=${encodeURIComponent(data.user.pending_email ?? newEmail)}`, {
-          state: { next: '/settings' },
-        })
-      } else {
-        toast.push({ title: 'Email diperbarui', message: data.message, tone: 'success' })
-      }
-    },
-    onError: (err) => {
-      if (!Object.keys(fieldErrors(err)).length) {
-        toast.push({ title: 'Gagal mengubah email', message: errorMessage(err), tone: 'error' })
-      }
-    },
-  })
-  const fields = fieldErrors(change.error)
-  const pending = user.pending_email
-
-  return (
-    <>
-      <SectionHeader
-        title="Email"
-        description="Email baru baru aktif setelah kode verifikasi dikonfirmasi."
-        className="mb-6"
-      />
-
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2.5">
-        <span className="text-sm text-neutral-700">{user.email}</span>
-        {user.email_verified_at ? (
-          <Badge tone="success">Terverifikasi</Badge>
-        ) : (
-          <Badge tone="warning">Belum terverifikasi</Badge>
-        )}
-        {pending && <Badge tone="info">Menunggu verifikasi: {pending}</Badge>}
-      </div>
-
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          change.mutate()
-        }}
-        className="space-y-4"
-        noValidate
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Email baru"
-            type="email"
-            name="new_email"
-            autoComplete="email"
-            placeholder="nama@email.com"
-            value={newEmail}
-            onChange={(event) => setNewEmail(event.target.value)}
-            error={fields.new_email}
-            required
-          />
-          <Input
-            label="Password saat ini"
-            type="password"
-            name="current_password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            error={fields.current_password}
-            reveal
-            required
-          />
-        </div>
-
-        <div className="flex justify-end">
-          <Button
-            type="submit"
-            variant="outline"
-            loading={change.isPending}
-            disabled={!newEmail.trim() || !password}
-          >
-            Kirim kode verifikasi
-          </Button>
-        </div>
-      </form>
-    </>
-  )
-}
-
-function PasswordSection() {
-  const [current, setCurrent] = useState('')
-  const [next, setNext] = useState('')
-  const [confirm, setConfirm] = useState('')
-  const [mismatch, setMismatch] = useState('')
-  const toast = useToast()
-
-  const change = useMutation({
-    mutationFn: () =>
-      authApi.updateProfile({ current_password: current, new_password: next }),
-    onSuccess: (data) => {
-      setCurrent('')
-      setNext('')
-      setConfirm('')
-      toast.push({ title: 'Password diperbarui', message: data.message, tone: 'success' })
-    },
-    onError: (err) => {
-      if (!Object.keys(fieldErrors(err)).length) {
-        toast.push({ title: 'Gagal mengubah password', message: errorMessage(err), tone: 'error' })
-      }
-    },
-  })
-  const fields = fieldErrors(change.error)
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (next !== confirm) {
-      setMismatch('Konfirmasi password tidak sama.')
+    if ((emailChanged || passwordChanged) && !oldPassword) {
+      setOldPasswordError('Password lama wajib diisi untuk mengganti email atau password.')
       return
     }
-    setMismatch('')
-    change.mutate()
+
+    setSaving(true)
+    let message: string | undefined
+    let emailPending = false
+
+    try {
+      if (nameChanged || emailChanged || passwordChanged) {
+        const payload: UpdateProfileInput = {}
+        if (nameChanged) payload.name = name.trim()
+        if (emailChanged) {
+          payload.new_email = email.trim()
+          payload.current_password = oldPassword
+        }
+        if (passwordChanged) {
+          payload.new_password = newPassword
+          payload.current_password = oldPassword
+        }
+        const res = await authApi.updateProfile(payload)
+        message = res.message
+        emailPending = res.email_change_pending
+        queryClient.invalidateQueries({ queryKey: authKeys.me })
+        setNewPassword('')
+        setOldPassword('')
+      }
+    } catch (err) {
+      const fields = fieldErrors(err)
+      if (Object.keys(fields).length) {
+        setProfileFields(fields)
+      } else {
+        toast.push({ title: 'Gagal menyimpan', message: errorMessage(err), tone: 'error' })
+      }
+      setSaving(false)
+      return
+    }
+
+    try {
+      if (wsChanged) {
+        await updateTenant.mutateAsync({
+          name: wsName.trim(),
+          timezone,
+          default_country_code: country,
+        })
+      }
+    } catch (err) {
+      const fields = fieldErrors(err)
+      if (Object.keys(fields).length) {
+        setWsFields(fields)
+      } else {
+        toast.push({
+          title: 'Gagal menyimpan workspace',
+          message: errorMessage(err),
+          tone: 'error',
+        })
+      }
+      setSaving(false)
+      return
+    }
+
+    setSaving(false)
+    onDone()
+    if (emailPending) {
+      toast.push({
+        title: 'Kode verifikasi dikirim',
+        message: 'Cek email baru Anda untuk menyelesaikan perubahan.',
+        tone: 'info',
+      })
+      navigate('/verify-email?email=' + encodeURIComponent(email.trim()), {
+        state: { next: '/settings' },
+      })
+    } else if (message) {
+      toast.push({ title: 'Profil diperbarui', message, tone: 'success' })
+    } else {
+      toast.push({ title: 'Workspace diperbarui', tone: 'success' })
+    }
   }
 
   return (
-    <Card>
-      <SectionHeader
-        title="Password"
-        description="Setelah password diubah, semua sesi lain otomatis dikeluarkan."
-        className="mb-6"
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <Input
+        label="Nama"
+        name="name"
+        autoComplete="name"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        error={profileFields.name}
+        required
       />
-      <form onSubmit={submit} className="space-y-4" noValidate>
-        <Input
-          label="Password saat ini"
-          type="password"
-          name="current_password"
-          autoComplete="current-password"
-          value={current}
-          onChange={(event) => setCurrent(event.target.value)}
-          error={fields.current_password}
-          reveal
-          required
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Password baru"
-            type="password"
-            name="new_password"
-            autoComplete="new-password"
-            value={next}
-            onChange={(event) => setNext(event.target.value)}
-            error={fields.new_password}
-            reveal
-            required
-          />
-          <Input
-            label="Konfirmasi password baru"
-            type="password"
-            name="confirm_password"
-            autoComplete="new-password"
-            value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
-            error={mismatch}
-            reveal
-            required
-          />
-        </div>
+      <Input
+        label="Email"
+        type="email"
+        name="new_email"
+        autoComplete="email"
+        placeholder="nama@email.com"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        error={profileFields.new_email}
+      />
+      <Input
+        label="Password baru"
+        type="password"
+        name="new_password"
+        autoComplete="new-password"
+        value={newPassword}
+        onChange={(event) => setNewPassword(event.target.value)}
+        error={profileFields.new_password}
+        reveal
+      />
+      <Input
+        label="Password lama"
+        type="password"
+        name="current_password"
+        autoComplete="current-password"
+        value={oldPassword}
+        onChange={(event) => {
+          setOldPassword(event.target.value)
+          setOldPasswordError('')
+        }}
+        error={oldPasswordError || profileFields.current_password}
+        reveal
+      />
+      <Input
+        label="Nama workspace"
+        name="workspace_name"
+        value={wsName}
+        onChange={(event) => setWsName(event.target.value)}
+        error={wsFields.name}
+        maxLength={80}
+        required
+      />
+      <Select
+        label="Zona waktu"
+        options={options}
+        value={timezone}
+        onValueChange={setTimezone}
+        error={wsFields.timezone}
+      />
+      <Input
+        label="Kode negara"
+        name="default_country_code"
+        inputMode="numeric"
+        value={country}
+        onChange={(event) => setCountry(event.target.value.replace(/\D/g, '').slice(0, 4))}
+        error={wsFields.default_country_code}
+        maxLength={4}
+        required
+      />
 
-        <div className="flex justify-end">
-          <Button
-            type="submit"
-            variant="outline"
-            loading={change.isPending}
-            disabled={!current || !next || !confirm}
-          >
-            Simpan password
-          </Button>
-        </div>
-      </form>
-    </Card>
+      <div className="flex justify-end gap-2 pt-2">
+        <Button type="button" variant="outline" onClick={onDone} disabled={saving}>
+          Batal
+        </Button>
+        <Button type="submit" loading={saving} disabled={!dirty || !name.trim() || !wsName.trim() || !country}>
+          Simpan
+        </Button>
+      </div>
+    </form>
   )
 }

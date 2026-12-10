@@ -5,7 +5,6 @@ import type { SessionData } from '../types/auth.ts'
 
 export const authKeys = {
   me: ['auth', 'me'] as const,
-  sessions: ['auth', 'sessions'] as const,
 }
 
 export function useMe() {

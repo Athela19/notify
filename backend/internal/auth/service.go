@@ -504,6 +504,14 @@ func (s *Service) RevokeSession(ctx context.Context, userID, tenantID, sessionID
 	return nil
 }
 
+func (s *Service) LogoutAllDevices(ctx context.Context, userID, tenantID, currentSessionID string, meta Meta) error {
+	if err := revokeOtherSessions(ctx, s.pool, userID, currentSessionID); err != nil {
+		return err
+	}
+	s.audit(ctx, s.pool, tenantID, userID, "auth.logout_all_devices", "auth_session", currentSessionID, meta, "")
+	return nil
+}
+
 func (s *Service) UpdateProfile(ctx context.Context, session Session, in UpdateInput, meta Meta) (User, bool, error) {
 	acc, err := findAccountByID(ctx, s.pool, session.UserID)
 	if err != nil {

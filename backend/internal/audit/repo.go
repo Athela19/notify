@@ -29,6 +29,7 @@ type Filter struct {
 	Action       string
 	ResourceType string
 	ActorType    string
+	ActorID      string
 	From         *time.Time
 	To           *time.Time
 	Cursor       string
@@ -107,6 +108,11 @@ func (r *Repo) List(ctx context.Context, tenantID string, f Filter, cur *cursor)
 		args = append(args, f.ActorType)
 		n++
 	}
+	if f.ActorID != "" {
+		where = append(where, fmt.Sprintf("actor_id = $%d::uuid", n))
+		args = append(args, f.ActorID)
+		n++
+	}
 	if f.From != nil {
 		where = append(where, fmt.Sprintf("created_at >= $%d", n))
 		args = append(args, *f.From)
@@ -181,6 +187,7 @@ func (s *Service) List(ctx context.Context, tenantID string, f Filter) ([]Log, P
 	f.Action = strings.TrimSpace(f.Action)
 	f.ResourceType = strings.TrimSpace(f.ResourceType)
 	f.ActorType = strings.TrimSpace(f.ActorType)
+	f.ActorID = strings.TrimSpace(f.ActorID)
 	if len(f.Action) > 100 {
 		return nil, PageMeta{}, invalid("action", "Action terlalu panjang.")
 	}
@@ -189,6 +196,9 @@ func (s *Service) List(ctx context.Context, tenantID string, f Filter) ([]Log, P
 	}
 	if f.ActorType != "" && f.ActorType != "user" && f.ActorType != "api_key" && f.ActorType != "admin" && f.ActorType != "system" {
 		return nil, PageMeta{}, invalid("actor_type", "Tipe aktor tidak valid.")
+	}
+	if f.ActorID != "" && !validUUID(f.ActorID) {
+		return nil, PageMeta{}, invalid("actor_id", "ID aktor tidak valid.")
 	}
 	if f.From != nil && f.To != nil && f.From.After(*f.To) {
 		return nil, PageMeta{}, invalid("from", "Rentang tanggal tidak valid.")

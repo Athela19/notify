@@ -20,6 +20,12 @@ export type Tenant = {
   updated_at?: string
 }
 
+export type TenantUpdateInput = {
+  name?: string
+  timezone?: string
+  default_country_code?: string
+}
+
 export type SessionData = {
   user: User
   tenant: Tenant
@@ -27,21 +33,6 @@ export type SessionData = {
 
 export type AuthResponse = SessionData & {
   csrf_token: string
-}
-
-export type SessionInfo = {
-  id: string
-  ip: string
-  user_agent: string
-  created_at: string
-  last_used_at: string | null
-  current: boolean
-}
-
-export type TenantUpdateInput = {
-  name?: string
-  timezone?: string
-  default_country_code?: string
 }
 
 export type UpdateProfileInput = {

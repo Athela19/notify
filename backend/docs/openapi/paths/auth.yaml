@@ -494,3 +494,24 @@ deleteSession:
         $ref: '../components/responses.yaml#/NotFound'
       '500':
         $ref: '../components/responses.yaml#/InternalServerError'
+logoutAll:
+  post:
+    tags: [Auth]
+    summary: Keluar dari semua perangkat lain
+    description: Mencabut seluruh sesi user kecuali sesi yang sedang dipakai. Sesi saat ini tetap aktif.
+    operationId: logoutAllDevices
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    responses:
+      '204':
+        $ref: '../components/responses.yaml#/NoContent'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

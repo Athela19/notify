@@ -254,7 +254,6 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
           compact
           loading={query.isLoading || query.isFetching}
           onChange={setPage}
-          label="delivery"
         />
       </div>
     </Dialog>

@@ -205,7 +205,6 @@ export default function BroadcastPage() {
             page={list.page}
             loading={loading || broadcasts.isFetching}
             onChange={list.setPage}
-            label="siaran"
             className="shrink-0"
           />
         }

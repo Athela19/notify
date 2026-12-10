@@ -214,7 +214,6 @@ export default function ApiKeys() {
             page={list.page}
             loading={loading || apiKeys.isFetching}
             onChange={list.setPage}
-            label="API key"
             className="shrink-0"
           />
         }

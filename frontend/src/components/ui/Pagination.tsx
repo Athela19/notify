@@ -8,7 +8,6 @@ type Props = {
   page: number
   loading?: boolean
   onChange: (page: number) => void
-  label?: string
   compact?: boolean
   className?: string
 }
@@ -18,7 +17,6 @@ export default function Pagination({
   page,
   loading = false,
   onChange,
-  label,
   compact = false,
   className,
 }: Props) {
@@ -34,9 +32,7 @@ export default function Pagination({
       )}
     >
       <p className="min-w-0 truncate text-xs font-semibold text-neutral-500">
-        {meta
-          ? `Halaman ${current} dari ${totalPages}${label ? ` · ${meta.total} ${label}` : ''}`
-          : '—'}
+        {`Halaman ${current} dari ${totalPages}`}
       </p>
       <div className="flex shrink-0 items-center gap-1.5">
         <IconButton

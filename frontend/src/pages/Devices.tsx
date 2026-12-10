@@ -251,7 +251,6 @@ export default function Devices() {
             page={list.page}
             loading={loading || devices.isFetching}
             onChange={list.setPage}
-            label="perangkat"
             className="shrink-0"
           />
         }

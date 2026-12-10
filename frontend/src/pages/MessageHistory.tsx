@@ -294,7 +294,6 @@ export default function MessageHistoryPage() {
             page={list.page}
             loading={loading || query.isFetching}
             onChange={list.setPage}
-            label="pesan"
             className="shrink-0"
           />
         }

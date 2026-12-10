@@ -320,7 +320,6 @@ export default function Webhooks() {
             page={list.page}
             loading={loading || webhooks.isFetching}
             onChange={list.setPage}
-            label="endpoint"
             className="shrink-0"
           />
         }

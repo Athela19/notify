@@ -14,7 +14,7 @@ func TestBuildMessageVerifyEmailSections(t *testing.T) {
 		Code:    "123456",
 		Kind:    KindVerifyEmail,
 		TTL:     10 * time.Minute,
-		AppName: "Citra Niaga Teknologi",
+		AppName: "Notify",
 		BaseURL: "http://localhost:3000",
 	}))
 
@@ -22,7 +22,7 @@ func TestBuildMessageVerifyEmailSections(t *testing.T) {
 		"Selesaikan registrasi",
 		"123456",
 		"http://localhost:3000/logo.png",
-		"Citra Niaga Teknologi",
+		"Notify",
 		"Jika Anda tidak merasa mendaftar",
 		"Anda menerima email ini karena alamat ini digunakan saat registrasi akun",
 		"Kode berlaku 10 menit",

@@ -39,7 +39,7 @@ Berlaku per API key, per IP (endpoint publik), dan per bucket auth. Nilai awal, 
 - Kuota harian **dibatalkan** (keputusan produk 2026-11-18). Tidak ada `429 DAILY_LIMIT_EXCEEDED` di kode maupun kontrak API.
 - Harga per pesan outbound disimpan sebagai `price_per_message_idr` di `system_settings` (default **500**) dan dapat dioverride per tenant. Resolver: `limits.Service.PricePerMessageIDR(ctx)` / `PricePerMessageIDRForTenant(ctx, tenantID)`.
 - `GET /api/v1/usage` mengembalikan `price_per_message_idr` (dan tidak lagi `outbound_limit`/`outbound_remaining`). Perhitungan total pengeluaran bulan berjalan dikerjakan di plan 04.
-- Counter di `usage_counters` tetap dinaikkan saat enqueue/pesan masuk sebagai basis metering.
+- Counter di `usage_counters` tetap dinaikkan saat enqueue/pesan masuk untuk counter harian di `GET /usage`; estimasi biaya bulan berjalan (plan 04) dihitung dari pesan outbound berhasil (`sent`/`delivered`/`read`) di `messages`, bukan dari counter ini.
 
 ### FR-RATE-003 Konfigurasi Limit
 

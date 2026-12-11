@@ -48,9 +48,12 @@ type Activity struct {
 }
 
 type Usage struct {
-	Date               string `json:"date"`
-	Timezone           string `json:"timezone"`
-	OutboundCount      int64  `json:"outbound_count"`
-	InboundCount       int64  `json:"inbound_count"`
-	PricePerMessageIDR int64  `json:"price_per_message_idr"`
+	Date                string `json:"date"`
+	Timezone            string `json:"timezone"`
+	OutboundCount       int64  `json:"outbound_count"`
+	InboundCount        int64  `json:"inbound_count"`
+	PricePerMessageIDR  int64  `json:"price_per_message_idr"`
+	OutboundMonthCount  int64  `json:"outbound_month_count"`
+	CostCurrentMonthIDR int64  `json:"cost_current_month_idr"`
+	MonthStart          string `json:"month_start"`
 }

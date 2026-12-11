@@ -9,12 +9,21 @@ export const dashboardKeys = {
   overview: () => [...dashboardKeys.all, 'overview'] as const,
   stats: (period: StatsPeriod) => [...dashboardKeys.all, 'stats', period] as const,
   activities: () => [...dashboardKeys.all, 'activities'] as const,
+  usage: () => [...dashboardKeys.all, 'usage'] as const,
 }
 
 export function useOverview() {
   return useQuery({
     queryKey: dashboardKeys.overview(),
     queryFn: async () => (await dashboardApi.overview()).overview,
+    refetchInterval: 60_000,
+  })
+}
+
+export function useUsage() {
+  return useQuery({
+    queryKey: dashboardKeys.usage(),
+    queryFn: async () => (await dashboardApi.usage()).usage,
     refetchInterval: 60_000,
   })
 }

@@ -155,6 +155,21 @@ func (r *Repo) RecentMessageActivities(ctx context.Context, tenantID string, lim
 	return out, rows.Err()
 }
 
+func (r *Repo) SuccessfulOutboundMonthCount(ctx context.Context, tenantID string, from, to time.Time) (int64, error) {
+	var total int64
+	err := r.pool.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM messages
+		WHERE tenant_id = $1::uuid
+		  AND direction = 'outbound'
+		  AND status IN ('sent', 'delivered', 'read')
+		  AND created_at >= $2
+		  AND created_at < $3`,
+		tenantID, from.UTC(), to.UTC(),
+	).Scan(&total)
+	return total, err
+}
+
 func (r *Repo) Usage(ctx context.Context, tenantID string, day time.Time) (outbound, inbound int64, err error) {
 	err = r.pool.QueryRow(ctx, `
 		SELECT outbound_count, inbound_count

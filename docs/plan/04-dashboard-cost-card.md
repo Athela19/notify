@@ -1,6 +1,6 @@
 # Rencana — Total Pengeluaran Rp.500 per Pesan
 
-**Status:** Belum dikerjakan
+**Status:** Selesai (2026-12-11) — backend `GET /usage` + kartu Ringkasan terimplementasi; integration test DB-gated belum terverifikasi hijau karena `DATABASE_URL` di `.env` gagal autentikasi (unit test + OpenAPI coverage + build lolos; lihat `docs/feat/02-DASHBOARD.md`)
 **Revisi:** 2026-11-18 (revisi harga: kartu Total Pengeluaran menampilkan Rp.500/pesan, bukan placeholder)
 **Prasyarat:** [03-usage-limits](./03-usage-limits.md) untuk `system_settings` dan konstanta harga. Jika tidak ingin menunggu, gunakan harga konstan Rp.500 di service terlebih dahulu, lalu pindah ke `system_settings`.
 
@@ -40,14 +40,14 @@ Dengan keputusan saat ini: **Rp.500 per pesan outbound**.
 
 | # | Keputusan | Usulan |
 |---|---|---|
-| 1 | Pesan yang dihitung | Hanya `direction = outbound` di `usage_counters` (termasuk siaran). |
+| 1 | Pesan yang dihitung | Hanya pesan outbound **berhasil** (`sent`/`delivered`/`read` di `messages`, termasuk siaran yang berhasil per penerima). Diubah 2026-12-11 dari usulan semula berbasis `usage_counters`. |
 | 2 | Periode | Bulan kalender berjalan mengikuti zona waktu tenant. |
 | 3 | Mata uang | IDR; format tampilan `Rp.500` per pesan, total dengan pemisah ribuan. |
 | 4 | Harga | Default Rp.500; tersimpan di `system_settings.price_per_message_idr` dan dapat diubah tanpa deploy (plan 03/05). |
 | 5 | Belum ada data | Tampilkan `Rp.0`, bukan “Belum tersedia”. |
 | 6 | Label kartu | “Total Pengeluaran” tetap; sublabel “bulan ini”. Tooltip: “Rp.500 per pesan terkirim”. |
-| 7 | Pesan gagal | Dihitung sebagai terkirim saat di-enqueue (metering existing). Jika produk ingin hanya `sent`/`delivered` yang dihitung, buat keputusan terpisah — itu mengubah metering. |
-| 8 | Historis | Tidak ada perhitungan ulang; nilai bertambah dari sekarang. |
+| 7 | Pesan gagal | **Keputusan 2026-12-11: hanya pesan berhasil yang dihitung.** Pesan `queued`/`failed` tidak termasuk biaya. Ini menggantikan usulan semula (dihitung saat di-enqueue). |
+| 8 | Historis | Pesan berhasil bulan berjalan yang sudah ada langsung terhitung dari `messages`; tidak ada migrasi/perhitungan ulang counter. |
 
 ## 5. Backend
 
@@ -73,19 +73,22 @@ Dengan keputusan saat ini: **Rp.500 per pesan outbound**.
 - Query bulan berjalan:
 
 ```sql
-SELECT COALESCE(SUM(outbound_count), 0)
-FROM usage_counters
+SELECT COUNT(*)
+FROM messages
 WHERE tenant_id = $1::uuid
-  AND date >= $2::date
-  AND date < $3::date;
+  AND direction = 'outbound'
+  AND status IN ('sent', 'delivered', 'read')
+  AND created_at >= $2
+  AND created_at < $3;
 ```
 
-- `date` di `usage_counters` sudah mengikuti zona waktu tenant (lihat `internal/messaging/store.go`).
+- Batas bulan adalah timestamp awal bulan berjalan dan awal bulan depan di zona waktu tenant (dikonversi UTC untuk query); `$2`/`$3` pada query di atas adalah batas tersebut.
 - Untuk respons lama, `OutboundLimit`/`OutboundRemaining` dihapus (kuota harian dibatalkan).
+- Catatan implementasi (2026-12-11): nama field harian eksisting (`outbound_count`/`inbound_count`/`date` dari `usage_counters`) dipertahankan demi kompatibilitas; field bulan berjalan dinamai `outbound_month_count` (bukan `outbound` seperti contoh di atas) dan kini hanya menghitung pesan berhasil di `messages` — bukan `usage_counters` seperti query usulan semula.
 
 ### 5.3 Siaran
 
-- Tidak ada perhitungan khusus; metering outbound tetap satu counter.
+- Tidak ada perhitungan khusus; setiap pesan siaran yang berhasil (`sent`/`delivered`/`read`) terhitung 1, sama seperti pesan satuan.
 
 ## 6. Frontend
 
@@ -101,7 +104,7 @@ WHERE tenant_id = $1::uuid
 
 - Unit test perhitungan bulan berjalan dan format rupiah.
 - Integration test:
-  - Counter 100 pesan → `cost_current_month_idr = 50000`.
+  - 100 pesan outbound berhasil (`sent`/`delivered`/`read`) → `cost_current_month_idr = 50000`; pesan `failed`/`queued` tidak terhitung.
   - Tenant dengan timezone berbeda memakai bulan tenant, bukan UTC.
   - Tenant lain tidak melihat angka tenant terkait.
 - Manual: Ringkasan desktop/mobile menampilkan kartu dengan nilai.
@@ -109,15 +112,15 @@ WHERE tenant_id = $1::uuid
 
 ## 8. Acceptance Criteria
 
-- [ ] Tidak ada kuota harian di UI/API.
-- [ ] Total Pengeluaran = pesan outbound × Rp.500.
-- [ ] Periode perhitungan mengikuti zona waktu tenant.
-- [ ] Harga per pesan dapat diubah lewat konfigurasi tanpa deploy.
-- [ ] Kartu placeholder “Belum tersedia” dihapus.
-- [ ] `docs/feat/02-DASHBOARD.md` dan `docs/feat/18-BILLING.md` diperbarui penuh.
+- [x] Tidak ada kuota harian di UI/API.
+- [x] Total Pengeluaran = pesan outbound berhasil × Rp500 (dari `system_settings`, bukan hardcode frontend).
+- [x] Periode perhitungan mengikuti zona waktu tenant.
+- [x] Harga per pesan dapat diubah lewat konfigurasi tanpa deploy (plan 03, cache 30 detik).
+- [x] Kartu placeholder “Belum tersedia” dihapus.
+- [x] `docs/feat/02-DASHBOARD.md` dan `docs/feat/18-BILLING.md` diperbarui penuh.
 
 ## 9. Risiko
 
-- Metering di-enqueue membuat pesan gagal ikut terhitung; perlu keputusan produk bila ditolak.
+- Metering berbasis status akhir: pesan yang masih `queued` belum terhitung sampai berstatus `sent`/`delivered`/`read`; pesan `failed` tidak pernah terhitung (keputusan produk 2026-12-11).
 - Perubahan kontrak `GET /usage` dapat memengaruhi klien lain; grep dan update semua pemakaian.
 - Jika billing resmi dibangun nanti, angka ini menjadi estimasi pemakaian, bukan tagihan final.

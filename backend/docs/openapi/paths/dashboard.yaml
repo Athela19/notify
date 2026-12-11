@@ -90,17 +90,21 @@ activities:
 usage:
   get:
     tags: [Dashboard]
-    summary: Pemakaian pesan hari ini
+    summary: Pemakaian pesan dan estimasi biaya bulan ini
     description: |
       Mengembalikan counter pesan hari ini per timezone tenant beserta
-      `price_per_message_idr` (default 500) dari konfigurasi limit.
-      Kuota harian outbound tidak berlaku.
+      `price_per_message_idr` (default 500) dari konfigurasi limit, total
+      pesan outbound berhasil (sent/delivered/read) bulan kalender berjalan
+      (`outbound_month_count`), estimasi pengeluaran bulan berjalan
+      (`cost_current_month_idr` = outbound berhasil bulan ini × harga per
+      pesan, bukan tagihan final), dan `month_start`. Pesan queued/failed
+      tidak termasuk dalam biaya. Kuota harian outbound tidak berlaku.
     operationId: dashboardUsage
     security:
       - sessionCookie: []
     responses:
       '200':
-        description: Pemakaian harian.
+        description: Pemakaian harian dan estimasi biaya bulan berjalan.
         content:
           application/json:
             schema:

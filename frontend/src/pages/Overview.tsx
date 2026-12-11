@@ -20,6 +20,7 @@ import {
   useDashboardActivities,
   useDashboardStats,
   useOverview,
+  useUsage,
 } from '../hooks/useDashboard.ts'
 import { useFormatDateTime } from '../hooks/useMe.ts'
 import type { Activity, StatsPeriod } from '../types/dashboard.ts'
@@ -37,6 +38,10 @@ function formatCount(value: number | undefined): string {
     return '—'
   }
   return numberFmt.format(value)
+}
+
+function formatRupiah(value: number): string {
+  return `Rp${numberFmt.format(value)}`
 }
 
 function PeriodChart({
@@ -149,39 +154,50 @@ export default function Overview() {
   const [period, setPeriod] = useState<StatsPeriod>('today')
 
   const overview = useOverview()
+  const usage = useUsage()
   const stats = useDashboardStats(period)
   const activities = useDashboardActivities()
 
   const o = overview.data
+  const u = usage.data
   const kpi: Array<{
     label: string
-    value?: number
-    empty: boolean
+    value: string
+    hint?: string
     icon: typeof Smartphone
     tone: StatTone
+    loading: boolean
   }> = [
     {
       label: 'Total Perangkat',
-      value: o?.total_devices,
-      empty: false,
+      value: formatCount(o?.total_devices),
       icon: Smartphone,
       tone: 'brand',
+      loading: overview.isLoading && !o,
     },
     {
       label: 'Pesan Gagal',
-      value: o?.failed_messages,
-      empty: false,
+      value: formatCount(o?.failed_messages),
       icon: AlertCircle,
       tone: 'danger',
+      loading: overview.isLoading && !o,
     },
     {
       label: 'Pesan Diterima',
-      value: o?.received_messages,
-      empty: false,
+      value: formatCount(o?.received_messages),
       icon: Inbox,
       tone: 'success',
+      loading: overview.isLoading && !o,
     },
-    { label: 'Total Pengeluaran', value: undefined, empty: true, icon: Wallet, tone: 'neutral' },
+    {
+      label: 'Total Pengeluaran',
+      value: u ? formatRupiah(u.cost_current_month_idr) : '—',
+      hint:
+        !u && usage.isError ? 'Biaya bulan ini belum bisa dimuat. Coba muat ulang halaman.' : undefined,
+      icon: Wallet,
+      tone: 'brand',
+      loading: usage.isLoading && !u,
+    },
   ]
 
   const flatActivities = useMemo(() => {
@@ -232,11 +248,11 @@ export default function Overview() {
             <StatCard
               key={item.label}
               label={item.label}
-              value={item.empty ? '—' : formatCount(item.value)}
-              hint={item.empty ? 'Belum tersedia' : undefined}
+              value={item.value}
+              hint={item.hint}
               icon={item.icon}
               tone={item.tone}
-              loading={!item.empty && overview.isLoading && !o}
+              loading={item.loading}
             />
           ))}
         </div>

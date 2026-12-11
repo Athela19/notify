@@ -210,6 +210,18 @@ func messageActivity(direction, status string) (title, typ string, ok bool) {
 	return "", "", false
 }
 
+func monthRange(now time.Time) (start, next time.Time) {
+	start = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	return start, start.AddDate(0, 1, 0)
+}
+
+func costCurrentMonth(outboundMonth, pricePerMessageIDR int64) int64 {
+	if outboundMonth <= 0 || pricePerMessageIDR <= 0 {
+		return 0
+	}
+	return outboundMonth * pricePerMessageIDR
+}
+
 func (s *Service) Usage(ctx context.Context, user auth.User, tenant auth.Tenant) (Usage, error) {
 	if err := requireVerified(user); err != nil {
 		return Usage{}, err
@@ -234,11 +246,19 @@ func (s *Service) Usage(ctx context.Context, user auth.User, tenant auth.Tenant)
 	if s.limitsSvc != nil {
 		price = s.limitsSvc.PricePerMessageIDRForTenant(ctx, tenant.ID)
 	}
+	monthStart, nextMonth := monthRange(now)
+	outboundMonth, err := s.repo.SuccessfulOutboundMonthCount(ctx, tenant.ID, monthStart, nextMonth)
+	if err != nil {
+		return Usage{}, err
+	}
 	return Usage{
-		Date:               day.Format("2006-01-02"),
-		Timezone:           loc.String(),
-		OutboundCount:      outbound,
-		InboundCount:       inbound,
-		PricePerMessageIDR: price,
+		Date:                day.Format("2006-01-02"),
+		Timezone:            loc.String(),
+		OutboundCount:       outbound,
+		InboundCount:        inbound,
+		PricePerMessageIDR:  price,
+		OutboundMonthCount:  outboundMonth,
+		CostCurrentMonthIDR: costCurrentMonth(outboundMonth, price),
+		MonthStart:          monthStart.Format("2006-01-02"),
 	}, nil
 }

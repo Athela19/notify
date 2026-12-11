@@ -101,7 +101,7 @@ Dokumen produk dan teknis yang lebih panjang ada di [`docs/`](./docs/). README i
 - Halaman Ringkasan berisi jumlah device, device terhubung, pesan terkirim, gagal, dan diterima.
 - Statistik harian dengan periode `today`, `7d`, atau `30d`, mengikuti timezone tenant (default `Asia/Jakarta`).
 - Feed aktivitas terbaru (device + pesan) dengan infinite scroll (`limit` 20 + `offset`).
-- Usage harian masuk/keluar; respons `GET /usage` memuat `price_per_message_idr` (default 500, dari `system_settings`; plan 03). Kuota harian outbound dibatalkan (keputusan produk 2026-11-18); tidak ada `DAILY_LIMIT_EXCEEDED`. Total pengeluaran dihitung di plan 04.
+- Usage harian masuk/keluar; respons `GET /usage` memuat `price_per_message_idr` (default 500, dari `system_settings`; plan 03) serta estimasi Total Pengeluaran bulan berjalan dari pesan outbound berhasil (`outbound_month_count`, `cost_current_month_idr`, `month_start` menurut zona waktu tenant; plan 04). Kuota harian outbound dibatalkan (keputusan produk 2026-11-18); tidak ada `DAILY_LIMIT_EXCEEDED`. Kartu Total Pengeluaran di Ringkasan menampilkan nilai tersebut.
 - Halaman Devices: daftar, pencarian/filter status, pagination 10/page di desktop, infinite scroll (10/fetch) di mobile, create, pairing QR, dan aksi lifecycle.
 - Halaman Messages: tab Percakapan dan Riwayat; balas, lampiran, detail, timeline status, resend, dan media.
 - Halaman Siaran: buat siaran, progres, detail penerima, dan cancel.
@@ -1000,7 +1000,7 @@ Multipart (teks dan/atau media/CSV):
 | GET | `/dashboard/overview` | sesi | Ringkasan device dan pesan. |
 | GET | `/dashboard/stats?period=today` | sesi | `today`, `7d`, atau `30d`; mengikuti timezone tenant. |
 | GET | `/dashboard/activities?limit=20` | sesi | Aktivitas terbaru; maksimum 50. |
-| GET | `/usage` | sesi | Counter harian masuk/keluar + `price_per_message_idr` (default 500). Kuota harian tidak berlaku (plan 03). |
+| GET | `/usage` | sesi | Counter harian masuk/keluar + `price_per_message_idr` (default 500) + estimasi biaya bulan berjalan (`outbound_month_count`, `cost_current_month_idr`, `month_start`). Kuota harian tidak berlaku (plan 03/04). |
 
 ### Endpoint API Key
 
@@ -1632,7 +1632,7 @@ Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell lo
 - Belum ada dashboard operasional; metrik Prometheus tersedia di `/internal/metrics` (OpenTelemetry belum ada).
 - Belum ada CI dan test frontend.
 - Rate limit belum terdistribusi dan hilang saat restart.
-- Harga per pesan outbound adalah `price_per_message_idr` (default Rp500) dari `system_settings` (plan 03); kuota harian dibatalkan. Nilai ini basis perhitungan biaya plan 04, bukan tagihan.
+- Harga per pesan outbound adalah `price_per_message_idr` (default Rp500) dari `system_settings` (plan 03); kuota harian dibatalkan. Kartu Total Pengeluaran (plan 04) menampilkan estimasi pesan outbound berhasil bulan ini × `price_per_message_idr` dari `GET /usage`, bukan tagihan final.
 - Belum ada HA; deployment MVP mengasumsikan satu VPS.
 - Belum ada file LICENSE di repo ini; tentukan lisensi sebelum distribusi.
 

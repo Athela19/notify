@@ -4,6 +4,7 @@ import type {
   OverviewResponse,
   StatsPeriod,
   StatsResponse,
+  UsageResponse,
 } from '../types/dashboard.ts'
 
 export const dashboardApi = {
@@ -14,4 +15,5 @@ export const dashboardApi = {
     apiRequest<ActivitiesResponse>(
       `/dashboard/activities?limit=${limit}&offset=${offset}`,
     ),
+  usage: () => apiRequest<UsageResponse>('/usage'),
 }

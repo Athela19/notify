@@ -982,7 +982,7 @@ DashboardActivity:
 
 DashboardUsage:
   type: object
-  required: [date, timezone, outbound_count, inbound_count, price_per_message_idr]
+  required: [date, timezone, outbound_count, inbound_count, price_per_message_idr, outbound_month_count, cost_current_month_idr, month_start]
   properties:
     date:
       type: string
@@ -992,13 +992,27 @@ DashboardUsage:
     outbound_count:
       type: integer
       format: int64
+      description: Pesan outbound hari berjalan (zona waktu tenant).
     inbound_count:
       type: integer
       format: int64
+      description: Pesan inbound hari berjalan (zona waktu tenant).
     price_per_message_idr:
       type: integer
       format: int64
       description: Harga per pesan outbound dalam IDR (default 500, dari system_settings).
+    outbound_month_count:
+      type: integer
+      format: int64
+      description: Total pesan outbound berhasil (status sent/delivered/read) bulan kalender berjalan menurut zona waktu tenant. Pesan queued/failed tidak termasuk.
+    cost_current_month_idr:
+      type: integer
+      format: int64
+      description: Estimasi pengeluaran bulan berjalan, outbound_month_count (berhasil) × price_per_message_idr. Bukan tagihan final.
+    month_start:
+      type: string
+      format: date
+      description: Tanggal pertama bulan berjalan menurut zona waktu tenant.
 
 SystemSettings:
   type: object

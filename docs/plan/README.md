@@ -60,7 +60,7 @@ Ketergantungan penting:
 
 **Keputusan produk (2026-11-18):** tidak mengirim ke nomor baru kecuali dari menu percakapan (compose manual satu-satu). Siaran/massal hanya ke nomor yang sudah pernah ada interaksi (plan 10). Untuk menjangkau nomor asing: tidak didukung; jalur resmi = WhatsApp Business API (di luar scope).
 
-**Catatan implementasi keputusan harga:** perhitungan Rp500/pesan outbound di atas adalah keputusan/roadmap (plan 03/04) dan **belum terverifikasi terimplementasi di kode** — `dashboard.OutboundDailyLimit = 500` dan field `outbound_limit`/`outbound_remaining` pada `GET /usage` masih ada. Jangan dokumentasikan Rp500 sebagai perilaku aktif sampai plan 03/04 dikerjakan dan terbukti di kode.
+**Catatan implementasi keputusan harga:** plan 03 (harga di `system_settings`, kuota harian dihapus) dan plan 04 (estimasi biaya bulan berjalan di `GET /usage` + kartu Total Pengeluaran) **sudah terimplementasi di kode** (2026-12-11; lihat `docs/feat/02-DASHBOARD.md`). Integration test DB-gated plan 04 belum terverifikasi hijau di lingkungan `.env` saat ini (autentikasi `DATABASE_URL` gagal).
 
 ## Sinkronisasi dokumen
 

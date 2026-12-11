@@ -45,6 +45,18 @@ export type Activity = {
   occurred_at: string
 }
 
+export type UsageStats = {
+  date: string
+  timezone: string
+  outbound_count: number
+  inbound_count: number
+  price_per_message_idr: number
+  outbound_month_count: number
+  cost_current_month_idr: number
+  month_start: string
+}
+
 export type OverviewResponse = { overview: OverviewStats }
 export type StatsResponse = { stats: PeriodStats }
 export type ActivitiesResponse = { activities: Activity[] }
+export type UsageResponse = { usage: UsageStats }

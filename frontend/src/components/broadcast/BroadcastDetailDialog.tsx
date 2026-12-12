@@ -4,7 +4,7 @@ import { File, FileAudio, FileImage, FileText, FileVideo } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Badge from '../ui/Badge.tsx'
 import Button from '../ui/Button.tsx'
-import Dialog from '../ui/Dialog.tsx'
+import DetailDialog from '../ui/DetailDialog.tsx'
 import DetailRow from '../ui/DetailRow.tsx'
 import { useFormatDateTime } from '../../hooks/useMe.ts'
 import { broadcastStatusLabels, broadcastStatusTone } from '../../lib/broadcastStatus.ts'
@@ -119,7 +119,7 @@ export default function BroadcastDetailDialog({
   )
 
   return (
-    <Dialog
+    <DetailDialog
       open={open}
       title={broadcast.name ? `Detail ${broadcast.name}` : 'Detail Siaran'}
       onClose={onClose}
@@ -176,6 +176,6 @@ export default function BroadcastDetailDialog({
           </Button>
         </div>
       )}
-    </Dialog>
+    </DetailDialog>
   )
 }

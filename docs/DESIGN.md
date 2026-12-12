@@ -1,5 +1,7 @@
 # Design System & UI/UX Guidelines
 
+Dokumen ini adalah **sumber kebenaran tunggal** untuk semua keputusan tampilan dan copy antarmuka: layout, tipografi, warna, komponen, pola halaman, modal, label, dan pesan. Kode yang sudah ada **bukan** acuan desain — bila pola di kode bertentangan dengan dokumen ini, dokumen ini yang diikuti dan kode diperbaiki (atau dokumen direvisi lebih dulu dalam perubahan yang sama, dengan alasan tertulis). Pola visual baru yang dipakai dua kali atau lebih wajib diabstraksi menjadi komponen bersama di `frontend/src/components/ui` dan didokumentasikan di dokumen ini sebelum dipakai meluas.
+
 ## 1. Design Overview
 
 ### 1.1 Design Philosophy
@@ -166,6 +168,8 @@ The sidebar uses a dark navy background to establish a clear visual separation f
 - Pengembang
   - Kunci API
   - Webhook
+- Admin (hanya untuk role `super_admin`; tidak tampil untuk pengguna biasa)
+  - Konsol Admin
 - Akun
   - Pengaturan (bottom navigation)
 
@@ -267,6 +271,7 @@ The source of truth for UI primitives is `frontend/src/components/ui`. Pages, di
 | KPI / statistic card | `StatCard` |
 | Avatar and identity display | `Avatar` |
 | Detail rows | `DetailRow` |
+| Detail modal (semua modal detail) | `DetailDialog` |
 | Container and feedback | `Card`, `Dialog`, `ModalStage`, `Toast`, `Alert`, `Pagination` |
 
 List state (debounced search, filters, page, mobile accumulation) is shared via `hooks/useListState.ts`; pages must not reimplement debounce, reset-page, or mobile row accumulation.
@@ -281,7 +286,11 @@ Rules:
 - `ResponsiveDataList` owns loading, empty, error, row, card, and footer rendering. Its header is for column labels only, not page filters.
 - Keep the responsive pattern: desktop table rows and mobile cards use `ResponsiveDataList`.
 - Pagination is desktop-only; mobile lists use infinite scroll via `ResponsiveDataList`'s `mobile` prop and must not render the pagination footer.
-- Row actions use `RowActionsMenu` (vertical three-dot trigger). Do not build a row of icon buttons for actions.
+- Row actions use `RowActionsMenu` (vertical three-dot trigger). Do not build a row of icon buttons for actions. Menu item labels are short text only (for example `Detail`, `Tangguhkan`, `Aktifkan`) without icons.
+- Buttons inside action modals are text-only without icons (loading spinner while processing is allowed; the close icon owned by the shared `Dialog` primitive is exempt). Do not add decorative icons to modal action buttons or menu items.
+- All detail modals (pesan, siaran, tenant, and any future detail) use the shared `DetailDialog` component with the same loading skeleton, error text, and `dl` + `DetailRow` body separated by `hr`. Do not hand-build a detail modal shell per feature.
+- All user-facing labels and messages are short, clear Bahasa Indonesia in one clause (menu/button: `Detail`, `Simpan`, `Edit`; hint/error: `Alasan 10–500 karakter.`, `Tidak ada izin.`). Avoid long explanatory sentences in headers, buttons, menu items, toasts, and empty/error states.
+- Every scrollable area (page, dialog panel, list body, dropdown, sidebar nav) uses the shared `.ui-scroll` utility (thin, rounded, transparent track) instead of ad-hoc scrollbar utilities or the browser default. The dialog overlay color sits on the fixed full-viewport container itself so it always covers the entire screen edge to edge.
 
 **Page layout standard (applies to every page, reference implementation: Devices):**
 
@@ -290,6 +299,9 @@ Rules:
 3. Page-based pagination uses **10 items per page** (`PER_PAGE = 10`) on desktop for all list pages. Mobile lists use infinite scroll, fetch 10 items per load, and must not render a pagination footer.
 4. Row action columns use `RowActionsMenu` with the vertical three-dot icon (`MoreVertical`) opening a dropdown menu.
 5. Section titles inside cards keep their `SectionHeader` styling; only page headers follow rule 1.
+6. Page headers have **no description**: `PageHeader` renders the title (and optional `actions`) only. Do not pass a description or welcome text; explanatory text belongs inside the relevant card or dialog body, short and specific.
+7. Pages with submenus/tabs place the tab bar in the **second position** — directly below the page title and above the search/filter card — so switching tabs never shifts the tab bar's position. Search/filter for the active tab renders below the tabs.
+8. Detail views open through the shared `DetailDialog` (modal), not as separate detail pages, unless the detail needs its own route for deep-linking. Detail bodies use `DetailRow` lists without statistic cards; destructive/status actions sit at the very bottom of the modal.
 
 ### 6.1 Cards
 
@@ -457,6 +469,8 @@ Requirements:
 - Clear primary and secondary actions.
 - Proper keyboard interaction.
 - If the dialog contains a searchable/filterable data list, place the search and filter controls in the `Dialog` header slot, not inside the scrollable list body.
+- Action buttons inside dialogs are text-only without icons (loading spinner while processing is allowed).
+- Detail dialogs must use the shared `DetailDialog` component instead of a hand-built `Dialog` shell, so loading skeleton, error text, and the `DetailRow` list layout stay identical everywhere.
 
 Destructive confirmations must clearly explain the consequence.
 
@@ -478,18 +492,11 @@ The dashboard provides a quick overview of important information.
 ### 7.1 Page Header
 
 Structure:
-- Page title.
-- Optional welcome message.
+- Page title only — no description and no welcome message on page headers.
 - Optional contextual actions.
 - Optional search/filter controls.
 
-Search and filter controls belong in the page header, above the data list. Use `PageHeader` with `toolbar`/`filters` or `SearchFilterBar`/`ListToolbar variant="header"`.
-
-Example:
-
-Dashboard
-
-Welcome back! Here's an overview of your activity today.
+Search and filter controls belong in the page header, above the data list. Use `PageHeader` with `toolbar`/`filters` or `SearchFilterBar`/`ListToolbar variant="header"`. On pages with submenus/tabs, the tab bar sits in the second position (below the title, above the search/filter card) so it never shifts when switching tabs.
 
 ### 7.2 Statistics Section
 
@@ -746,6 +753,7 @@ src/
 │   │   ├── DataList.tsx
 │   │   ├── DataListSkeleton.tsx
 │   │   ├── DataTable.tsx
+│   │   ├── DetailDialog.tsx
 │   │   ├── DetailRow.tsx
 │   │   ├── Dialog.tsx
 │   │   ├── DropdownMenu.tsx
@@ -788,7 +796,10 @@ Feature components may compose shared primitives, but must not fork their visual
 
 ### 13.2 Implementation Rules
 
-- Use shared `components/ui` primitives for every title, search, filter, button, form control, data list, dialog, menu, empty state, badge, and pagination.
+- This document (`DESIGN.md`) is the single source of truth for design. Existing code is **not** a design reference: when code and this document disagree, follow this document and fix the code, or revise this document first in the same change with a written reason. Never copy a divergent one-off pattern from a page into new work.
+- Use shared `components/ui` primitives for every title, search, filter, button, form control, data list, dialog, menu, empty state, badge, and pagination. Always prefer the shared component over hand-built markup; a pattern needed twice must be extracted into `components/ui` and documented in §6.0 and §13.1.
+- All labels, buttons, menu items, toasts, hints, and error/empty messages use short, clear Bahasa Indonesia (§6.0). Action buttons and menu items inside modals carry no icons.
+- Page headers carry no description. Tabbed pages keep the tab bar in the second position (below the title, above search/filter). All detail modals use the shared `DetailDialog`.
 - Put page search/filter controls in `PageHeader` (`toolbar` or `filters`) or `ListToolbar variant="header"` above the list.
 - Do not put search/filter controls inside `DataList`, `DataTable`, a list card body, or a dialog list body.
 - Use `Dialog` `header` for search/filter controls that belong to a list inside a dialog.
@@ -830,6 +841,8 @@ Before implementing a new page, verify:
 - Make navigation predictable.
 - Compose shared components from `components/ui` before creating anything new.
 - Keep search/filter in the page header, outside the data list card.
+- Treat this document as the design source of truth; align code to it, and extract any repeated pattern into `components/ui` (documented in §6.0/§13.1).
+- Use `DetailDialog` for every detail modal, text-only actions inside modals, and short clear Bahasa Indonesia labels.
 
 ### Don't
 
@@ -844,6 +857,8 @@ Before implementing a new page, verify:
 - Do not sacrifice usability for visual appearance.
 - Do not hand-build buttons, inputs, selects, search fields, filters, titles, tables, dialogs, or pagination outside `components/ui`.
 - Do not place search/filter controls inside a data list or dialog list body.
+- Do not add a description/welcome text to page headers, move the tab bar between tabs, or put icons on modal action buttons/menu items.
+- Do not treat existing code as the design reference, and do not copy a one-off pattern from a page when this document or a shared component already defines the pattern.
 
 ---
 

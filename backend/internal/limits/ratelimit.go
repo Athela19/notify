@@ -181,8 +181,6 @@ func (l *RateLimiter) SlidingCount(ctx context.Context, bucket string, window ti
 		return total, nil
 	}
 
-	// Hits are stored under per-minute sub-buckets; sum the ones whose
-	// window starts inside (from, current].
 	var total int
 	err := l.pool.QueryRow(ctx, `
 		SELECT COALESCE(SUM(count),0)::int FROM rate_limit_counters

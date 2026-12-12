@@ -2,11 +2,14 @@ package limits
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"notifwa/internal/audit"
 )
 
 const cacheTTL = 30 * time.Second
@@ -118,12 +121,70 @@ func (s *Service) UpdateGlobal(ctx context.Context, values map[Key]int64) error 
 
 func (s *Service) UpdateTenant(ctx context.Context, tenantID string, values map[Key]int64) error {
 	if tenantID == "" {
-		return ValidateMap(values) // still surface validation errors
+		return ValidateMap(values)
 	}
 	if err := ValidateMap(values); err != nil {
 		return err
 	}
 	if err := s.store.SetTenant(ctx, tenantID, values); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	delete(s.tenantCache, tenantID)
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *Service) UpdateGlobalAudited(ctx context.Context, values map[Key]int64, entry audit.Entry) error {
+	if err := ValidateMap(values); err != nil {
+		return err
+	}
+	if s.store.pool == nil {
+		return fmt.Errorf("database konfigurasi tidak tersedia")
+	}
+	tx, err := s.store.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := s.store.setInTx(ctx, tx, values, ""); err != nil {
+		return err
+	}
+	if err := audit.Insert(ctx, tx, entry); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.globalCache = nil
+	s.globalExpires = time.Time{}
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *Service) UpdateTenantAudited(ctx context.Context, tenantID string, values map[Key]int64, entry audit.Entry) error {
+	if tenantID == "" {
+		return ValidateMap(values)
+	}
+	if err := ValidateMap(values); err != nil {
+		return err
+	}
+	if s.store.pool == nil {
+		return fmt.Errorf("database konfigurasi tidak tersedia")
+	}
+	tx, err := s.store.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := s.store.setInTx(ctx, tx, values, tenantID); err != nil {
+		return err
+	}
+	if err := audit.Insert(ctx, tx, entry); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
 	s.mu.Lock()

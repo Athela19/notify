@@ -1,4 +1,3 @@
-import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Alert from '../ui/Alert.tsx'
 import Button from '../ui/Button.tsx'
@@ -55,11 +54,6 @@ export default function ShowSecretDialog({
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={copy}>
-            {copied ? (
-              <Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            )}
             {copied ? 'Tersalin' : 'Salin'}
           </Button>
           <Button onClick={onClose}>Selesai</Button>

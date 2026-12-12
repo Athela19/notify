@@ -1,5 +1,4 @@
 import {
-  Download,
   File,
   FileAudio,
   FileImage,
@@ -20,7 +19,7 @@ import type { Message } from '../../types/message.ts'
 import { messageMediaUrl } from '../../services/messages.ts'
 import StatusBadge from '../ui/StatusBadge.tsx'
 import DetailRow from '../ui/DetailRow.tsx'
-import Dialog from '../ui/Dialog.tsx'
+import DetailDialog from '../ui/DetailDialog.tsx'
 import IconButton from '../ui/IconButton.tsx'
 import { useToast } from '../ui/Toast.tsx'
 
@@ -98,18 +97,13 @@ export default function MessageDetailDialog({ messageId, onClose }: { messageId:
   const attachmentName = content?.media_name || 'Lampiran'
 
   return (
-    <Dialog open={!!messageId} title="Detail" onClose={onClose} className="max-w-lg">
-      {query.isLoading && (
-        <div className="space-y-3">
-          <div className="h-5 w-32 animate-pulse rounded bg-neutral-200" />
-          <div className="h-5 w-40 animate-pulse rounded bg-neutral-200" />
-        </div>
-      )}
-
-      {query.isError && (
-        <p className="text-sm text-danger">Gagal memuat detail.</p>
-      )}
-
+    <DetailDialog
+      open={!!messageId}
+      onClose={onClose}
+      className="max-w-lg"
+      loading={query.isLoading}
+      error={query.isError ? 'Gagal memuat detail.' : undefined}
+    >
       {message && (
         <dl className="space-y-4">
           <DetailRow label="Dari">
@@ -166,7 +160,7 @@ export default function MessageDetailDialog({ messageId, onClose }: { messageId:
                       {downloading ? (
                         <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
                       ) : (
-                        <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        'Unduh'
                       )}
                     </IconButton>
                   </div>
@@ -181,6 +175,6 @@ export default function MessageDetailDialog({ messageId, onClose }: { messageId:
           )}
         </dl>
       )}
-    </Dialog>
+    </DetailDialog>
   )
 }

@@ -12,7 +12,7 @@
 
 **Dokumen terkait:** [PRD](./PRD.md) · [ERD](./ERD.md) · [DESIGN](./DESIGN.md) · [CLAUDE](./CLAUDE.md) · [AGENT](./AGENT.md)
 
-> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks & media MVP (enqueue + worker + engine send/inbound/receipt + Messages chat + riwayat + detail/resend + media + Siaran), API Key, Webhook (termasuk dispatcher), audit, dashboard, dan OpenAPI/Swagger (`/swagger/`) sudah berjalan. Semua binary di `backend/cmd/` nyata: `api`, `worker` (queue + retention), `engine` (WhatsApp), `dispatcher` (webhook delivery), `migrate`. Yang masih roadmap: modul admin (`/admin/*`), rate limit lanjutan (header `X-RateLimit-*`), dan pesan terjadwal. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
+> **Status implementasi:** API autentikasi, health check, Devices (CRUD + pairing + lifecycle), Messaging teks & media MVP (enqueue + worker + engine send/inbound/receipt + Messages chat + riwayat + detail/resend + media + Siaran), API Key, Webhook (termasuk dispatcher), audit, dashboard, dan OpenAPI/Swagger (`/swagger/`) sudah berjalan. Semua binary di `backend/cmd/` nyata: `api`, `worker` (queue + retention), `engine` (WhatsApp), `dispatcher` (webhook delivery), `migrate`. Yang masih roadmap: rate limit lanjutan (header `X-RateLimit-*`) dan pesan terjadwal. Modul admin (`/admin/*`, plan 05) sudah terimplementasi. Bagian dokumen yang bersifat kontrak masa depan tetap acuan saat dikerjakan.
 
 ---
 
@@ -287,11 +287,16 @@ Versioning: versi mayor pada path (`/v1`). Breaking change hanya pada versi baru
 
 | Method | Endpoint | Deskripsi |
 |---|---|---|
-| GET | `/admin/tenants` | Daftar tenant |
-| PATCH | `/admin/tenants/:id` | Suspend/aktifkan, override limit |
-| GET | `/admin/devices` | Semua device & status |
-| GET | `/admin/queue` | Statistik antrean |
-| GET | `/admin/audit-logs` | Audit log |
+| GET | `/admin/tenants` | Daftar tenant (`q`, `status`, pagination halaman) |
+| GET | `/admin/tenants/:id` | Detail tenant + pemakaian + limit efektif |
+| PATCH | `/admin/tenants/:id` | Suspend/aktifkan; wajib `reason` 10–500 karakter (CSRF, audit) |
+| GET | `/admin/devices` | Semua device & status (`q`, `status`, `tenant_id`) |
+| GET | `/admin/webhooks` | Delivery webhook gagal/habis percobaan terbaru |
+| GET | `/admin/audit-logs` | Audit log lintas tenant dengan filter yang sama seperti audit tenant |
+| GET/PATCH | `/admin/settings` | Limit global + harga per pesan (PATCH wajib `reason`) |
+| PATCH | `/admin/tenants/:id/settings` | Override limit tenant (wajib `reason`) |
+
+Role `super_admin` ditetapkan lewat bootstrap env `SUPER_ADMIN_EMAILS` (register/verifikasi/login/refresh/Google, tercatat audit `admin.role_granted`); tidak ada UI penetapan role. Guard `RequireSuperAdmin` setelah `Guard.Session`; user biasa menerima `403 FORBIDDEN` dan kegagalan dicatat `admin.access_denied`. Admin tidak pernah menerima isi pesan tenant.
 
 ### 2.3 Contoh: Kirim Pesan
 
@@ -651,7 +656,7 @@ Proteksi SSRF:
 | Endpoint webhook aktif per tenant | 3 |
 | Harga pesan outbound | Rp500 per pesan (`price_per_message_idr`) |
 
-- Limit dan harga disimpan di `system_settings` (global) dengan override per tenant di `tenant_settings` (migrasi `0011_limits.sql`), diresolusi oleh `internal/limits` (cache 30 detik per proses). Perubahan berlaku tanpa deploy; endpoint admin pada `GET/PATCH /api/v1/admin/settings` dan `PATCH /api/v1/admin/tenants/:id/settings` khusus role `super_admin` (mutasi wajib CSRF; UI admin menyusul plan 05).
+- Limit dan harga disimpan di `system_settings` (global) dengan override per tenant di `tenant_settings` (migrasi `0011_limits.sql`), diresolusi oleh `internal/limits` (cache 30 detik per proses). Perubahan berlaku tanpa deploy; endpoint admin pada `GET/PATCH /api/v1/admin/settings` dan `PATCH /api/v1/admin/tenants/:id/settings` khusus role `super_admin` (mutasi wajib CSRF dan `reason` 10–500 yang diaudit; UI di Konsol Admin plan 05).
 - Limit paket ditegakkan di service device/API key/webhook sebelum insert; melebihi batas → `422 LIMIT_REACHED` dengan pesan berisi batas dan cara menghapus data lama.
 - Rate limit terdistribusi: fixed window di PostgreSQL (`rate_limit_counters`, upsert atomik) lewat `internal/limits.RateLimiter`, dipakai untuk auth, API key (bucket `apikey:<id>` tulis, `apikey:<id>:read` baca), dan IP publik (bucket `ip:<ip>`). Bucket login memakai sliding window 15 menit berbasis sub-bucket per menit. Fail-open hanya saat database limiter error (log `warn`).
 - Respons limit menyertakan `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, dan `Retry-After` pada `429`. Frontend menampilkan waktu tunggu dari `Retry-After`.

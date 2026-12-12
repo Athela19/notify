@@ -231,7 +231,7 @@ export default function Overview() {
   }, [activities.hasNextPage, activities.isFetchingNextPage])
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
+    <section className="ui-scroll flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
       <PageHeader title="Ringkasan" className="shrink-0" />
 
       {overview.isError ? (

@@ -6,8 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
+	"notifwa/internal/admin"
 	"notifwa/internal/apikey"
 	"notifwa/internal/audit"
 	"notifwa/internal/auditapi"
@@ -55,11 +57,12 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	}
 
 	svc, err := auth.New(pool, mail, auth.Options{
-		Pepper:         cfg.OTPPepper,
-		OTPTTL:         cfg.OTPTTL,
-		OTPMaxAttempts: cfg.OTPMaxAttempts,
-		AccessTTL:      cfg.AccessTTL,
-		RefreshTTL:     cfg.RefreshTTL,
+		Pepper:           cfg.OTPPepper,
+		OTPTTL:           cfg.OTPTTL,
+		OTPMaxAttempts:   cfg.OTPMaxAttempts,
+		AccessTTL:        cfg.AccessTTL,
+		RefreshTTL:       cfg.RefreshTTL,
+		SuperAdminEmails: cfg.SuperAdminEmails,
 		Google: auth.GoogleConfig{
 			ClientID:     cfg.Google.ClientID,
 			ClientSecret: cfg.Google.ClientSecret,
@@ -103,14 +106,24 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	publicMW := limits.NewMiddleware(limitsSvc, rateLimiter, log)
 	publicMW.IPFunc = httpapi.ClientIP
 	authHandler = publicMW.PublicIP(authHandler)
-	adminHandler := limits.NewHTTP(limitsSvc, log, func(r *http.Request) (string, string, bool) {
+	limitsAdminHandler := limits.NewHTTP(limitsSvc, pool, log, func(r *http.Request) (string, string, string, bool) {
 		user, okUser := auth.UserFrom(r.Context())
 		tenant, okTenant := auth.TenantFrom(r.Context())
 		if !okUser || !okTenant {
-			return "", "", false
+			return "", "", "", false
 		}
-		return tenant.ID, user.Role, true
+		return tenant.ID, user.ID, user.Role, true
 	}, guard.Session, guard.CSRF)
+	adminSvc := admin.New(pool, log)
+	adminSvc.SetLimits(limitsSvc)
+	adminModHandler := admin.NewHTTP(adminSvc, guard, log)
+	adminHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/admin/settings" || (strings.HasPrefix(r.URL.Path, "/api/v1/admin/tenants/") && strings.HasSuffix(r.URL.Path, "/settings")) {
+			limitsAdminHandler.ServeHTTP(w, r)
+			return
+		}
+		adminModHandler.ServeHTTP(w, r)
+	})
 	webhookSvc, err := webhook.New(pool, log, webhook.Options{
 		SecretKey: cfg.WebhookSecretKey,
 		AllowHTTP: cfg.Env != "production",

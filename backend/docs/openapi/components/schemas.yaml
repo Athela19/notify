@@ -1008,7 +1008,7 @@ DashboardUsage:
     cost_current_month_idr:
       type: integer
       format: int64
-      description: Estimasi pengeluaran bulan berjalan, outbound_month_count (berhasil) × price_per_message_idr. Bukan tagihan final.
+      description: Estimasi pengeluaran bulan berjalan, outbound_month_count (berhasil) Ã— price_per_message_idr. Bukan tagihan final.
     month_start:
       type: string
       format: date
@@ -1042,7 +1042,7 @@ SystemSettings:
 
 SystemSettingsUpdateInput:
   type: object
-  required: [values]
+  required: [values, reason]
   properties:
     values:
       type: object
@@ -1050,6 +1050,255 @@ SystemSettingsUpdateInput:
         type: integer
         format: int64
       description: Nilai baru per kunci pengaturan (price_per_message_idr, apikey_rate_limit_per_minute, apikey_read_rate_limit_per_minute, public_rate_limit_per_minute, device_limit, apikey_active_limit, webhook_endpoint_limit).
+    reason:
+      type: string
+      minLength: 10
+      maxLength: 500
+      description: Alasan perubahan, wajib dan dicatat di audit log.
+
+AdminTenant:
+  type: object
+  required: [id, name, status, timezone, default_country_code, created_at, updated_at, device_count, user_count]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    status:
+      type: string
+      enum: [active, suspended]
+    timezone:
+      type: string
+    default_country_code:
+      type: string
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    device_count:
+      type: integer
+      format: int64
+    user_count:
+      type: integer
+      format: int64
+
+AdminTenantDetail:
+  allOf:
+    - $ref: '#/AdminTenant'
+    - type: object
+      required: [outbound_today, inbound_today, outbound_successful_this_month]
+      properties:
+        outbound_today:
+          type: integer
+          format: int64
+        inbound_today:
+          type: integer
+          format: int64
+        outbound_successful_this_month:
+          type: integer
+          format: int64
+          description: Pesan outbound berhasil (sent/delivered/read) bulan berjalan zona waktu tenant.
+
+AdminTenantStatusUpdateInput:
+  type: object
+  required: [status, reason]
+  properties:
+    status:
+      type: string
+      enum: [active, suspended]
+    reason:
+      type: string
+      minLength: 10
+      maxLength: 500
+      description: Alasan perubahan status, wajib dan dicatat di audit log.
+
+AdminDevice:
+  type: object
+  required: [id, tenant_id, tenant_name, name, status, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    tenant_name:
+      type: string
+    name:
+      type: string
+    phone_number:
+      type: string
+    status:
+      type: string
+    last_connected_at:
+      type: string
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+
+WebhookFailure:
+  type: object
+  required: [id, tenant_id, endpoint_id, status, attempt, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    tenant_name:
+      type: string
+    endpoint_id:
+      type: string
+      format: uuid
+    event_type:
+      type: string
+    status:
+      type: string
+      enum: [failed, exhausted]
+    attempt:
+      type: integer
+      format: int64
+    http_status:
+      type: integer
+    created_at:
+      type: string
+      format: date-time
+    next_attempt_at:
+      type: string
+      format: date-time
+
+AdminAuditLog:
+  type: object
+  required: [id, actor_type, action, resource_type, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tenant_id:
+      type: string
+      format: uuid
+    actor_type:
+      type: string
+      enum: [user, api_key, admin, system]
+    actor_id:
+      type: string
+      format: uuid
+    action:
+      type: string
+    resource_type:
+      type: string
+    resource_id:
+      type: string
+      format: uuid
+    ip:
+      type: string
+      format: ip
+    request_id:
+      type: string
+    reason:
+      type: string
+    created_at:
+      type: string
+      format: date-time
+
+AdminTenantsSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [tenants]
+          properties:
+            tenants:
+              type: array
+              items:
+                $ref: '#/AdminTenant'
+        meta:
+          $ref: '#/PageMeta'
+
+AdminTenantDetailSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [tenant]
+          properties:
+            tenant:
+              $ref: '#/AdminTenantDetail'
+            limits:
+              $ref: '#/SystemSettings'
+        meta:
+          type: 'null'
+
+AdminTenantSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [tenant]
+          properties:
+            tenant:
+              $ref: '#/AdminTenant'
+        meta:
+          type: 'null'
+
+AdminDevicesSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [devices]
+          properties:
+            devices:
+              type: array
+              items:
+                $ref: '#/AdminDevice'
+        meta:
+          $ref: '#/PageMeta'
+
+AdminWebhookFailuresSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [webhook_failures]
+          properties:
+            webhook_failures:
+              type: array
+              items:
+                $ref: '#/WebhookFailure'
+        meta:
+          $ref: '#/PageMeta'
+
+AdminAuditLogsSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          type: object
+          required: [audit_logs]
+          properties:
+            audit_logs:
+              type: array
+              items:
+                $ref: '#/AdminAuditLog'
+        meta:
+          $ref: '#/PageMeta'
 
 AdminSettingsSuccess:
   allOf:

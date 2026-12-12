@@ -3,10 +3,12 @@ package limits
 import (
 	"log/slog"
 	"net/http"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func NewHTTP(svc *Service, log *slog.Logger, actor ActorFunc, wrap, csrfWrap func(http.HandlerFunc) http.HandlerFunc) http.Handler {
-	h := NewHandler(svc, log, actor)
+func NewHTTP(svc *Service, pool *pgxpool.Pool, log *slog.Logger, actor ActorFunc, wrap, csrfWrap func(http.HandlerFunc) http.HandlerFunc) http.Handler {
+	h := NewHandler(svc, pool, log, actor)
 	mux := http.NewServeMux()
 	identity := func(next http.HandlerFunc) http.HandlerFunc { return next }
 	if wrap == nil {

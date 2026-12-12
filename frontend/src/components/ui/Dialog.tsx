@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn.ts'
 import IconButton from './IconButton.tsx'
@@ -87,13 +88,13 @@ export default function Dialog({ open, title, description, header, onClose, chil
     return null
   }
 
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex h-[100dvh] items-center justify-center bg-neutral-900/40 p-4">
       <IconButton
         label="Tutup dialog"
         variant="unstyled"
         size="none"
-        className="absolute inset-0 bg-neutral-900/40"
+        className="absolute inset-0 h-full w-full cursor-default"
         tabIndex={-1}
         onClick={onClose}
       />
@@ -105,7 +106,7 @@ export default function Dialog({ open, title, description, header, onClose, chil
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-[30rem] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-neutral-300 focus:outline-none',
+          'ui-scroll relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-[30rem] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown focus:outline-none',
           className,
         )}
       >
@@ -134,6 +135,7 @@ export default function Dialog({ open, title, description, header, onClose, chil
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

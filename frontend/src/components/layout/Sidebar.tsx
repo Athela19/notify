@@ -5,12 +5,14 @@ import {
   Megaphone,
   MessageSquare,
   Settings,
+  ShieldCheck,
   Smartphone,
   Webhook,
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
+import { useMe } from '../../hooks/useMe.ts'
 import { cn } from '../../lib/cn.ts'
 import IconButton from '../ui/IconButton.tsx'
 import Logo from './Logo.tsx'
@@ -63,6 +65,17 @@ type Props = {
 }
 
 export default function Sidebar({ onNavigate, onClose, className }: Props) {
+  const { data: session } = useMe()
+  const visibleSections =
+    session?.user.role === 'super_admin'
+      ? [
+          sections[0],
+          sections[1],
+          { label: 'Admin', items: [{ to: '/admin', label: 'Konsol Admin', icon: ShieldCheck }] },
+          sections[2],
+        ]
+      : sections
+
   return (
     <aside className={cn('flex h-full w-full flex-col bg-sidebar', className)}>
       <div className="relative flex h-[4.75rem] shrink-0 items-center justify-center px-4">
@@ -80,8 +93,8 @@ export default function Sidebar({ onNavigate, onClose, className }: Props) {
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-4 py-4" aria-label="Navigasi utama">
-        {sections.map((section) => (
+      <nav className="ui-scroll flex-1 overflow-y-auto px-4 py-4" aria-label="Navigasi utama">
+        {visibleSections.map((section) => (
           <div key={section.label} className="mb-6 last:mb-0">
             <p className="mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-wider text-white/40">
               {section.label}

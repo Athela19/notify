@@ -22,9 +22,6 @@ func (s *Service) EnqueueInTx(ctx context.Context, tx pgx.Tx, tenantID, country 
 	return msgs[0], nil
 }
 
-// EnqueueManyInTx enqueues one outbound message per phone using a single SQL
-// round-trip per recipient (instead of ~8), checks queue depth once, and bumps
-// usage once for the whole batch.
 func (s *Service) EnqueueManyInTx(ctx context.Context, tx pgx.Tx, tenantID, country string, in SendInput, phones []string) ([]Message, error) {
 	hasMedia := strings.TrimSpace(in.MediaPath) != ""
 	text := strings.TrimSpace(in.Text)

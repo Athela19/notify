@@ -1,4 +1,3 @@
-// Package httpdocs menyajikan Swagger UI dan spesifikasi OpenAPI yang di-embed.
 package httpdocs
 
 import (
@@ -22,8 +21,6 @@ type handler struct {
 	spec   fs.FS
 }
 
-// New membuat handler same-origin untuk /swagger/. Spec dilayani dari
-// embedded docs/openapi, bukan salinan terpisah di frontend.
 func New() http.Handler {
 	assets, err := fs.Sub(assetsFS, "assets")
 	if err != nil {

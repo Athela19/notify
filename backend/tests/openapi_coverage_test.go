@@ -10,9 +10,6 @@ import (
 	"testing"
 )
 
-// TestOpenAPICoversActualRoutes memastikan spec OpenAPI tidak pernah
-// mendokumentasikan route fiktif dan tidak tertinggal saat route baru
-// didaftarkan. /internal/metrics sengaja bukan API publik.
 func TestOpenAPICoversActualRoutes(t *testing.T) {
 	t.Parallel()
 
@@ -71,7 +68,6 @@ func actualRoutes(t *testing.T, internalDir string) map[string]struct{} {
 		for _, match := range routePattern.FindAllStringSubmatch(string(body), -1) {
 			out[match[1]+" "+match[2]] = struct{}{}
 		}
-		// WebSocket realtime dipasang tanpa method pada ServeMux; handshake-nya GET.
 		if strings.Contains(string(body), `mux.Handle("/api/v1/realtime/ws"`) {
 			out["GET /api/v1/realtime/ws"] = struct{}{}
 		}

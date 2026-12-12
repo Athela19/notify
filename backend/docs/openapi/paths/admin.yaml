@@ -1,3 +1,163 @@
+adminTenants:
+  get:
+    tags: [Admin]
+    summary: Daftar tenant semua tenant
+    description: Khusus role super_admin. Filter `q` (nama), `status` (active/suspended), `page`, `per_page` (default 10, maks 100).
+    operationId: listAdminTenants
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Daftar tenant dengan jumlah device dan pengguna.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AdminTenantsSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+adminTenant:
+  get:
+    tags: [Admin]
+    summary: Detail tenant beserta ringkasan pemakaian
+    description: Khusus role super_admin. Pemakaian hari ini dan pesan outbound berhasil bulan ini mengikuti zona waktu tenant. Isi pesan tenant tidak pernah dikembalikan.
+    operationId: getAdminTenant
+    security:
+      - sessionCookie: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: Detail tenant dan limit efektif.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AdminTenantDetailSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  patch:
+    tags: [Admin]
+    summary: Tangguhkan atau aktifkan tenant
+    description: Khusus role super_admin. Wajib CSRF dan `reason` 10â€“500 karakter; perubahan tercatat di audit log dengan alasan dan request ID. Tenant suspended ditolak sesi/API key, job ditunda, dan device dilepas engine.
+    operationId: patchAdminTenant
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/AdminTenantStatusUpdateInput'
+    responses:
+      '200':
+        description: Tenant setelah perubahan status.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AdminTenantSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+adminDevices:
+  get:
+    tags: [Admin]
+    summary: Daftar device semua tenant
+    description: Khusus role super_admin. Filter `q`, `status`, `tenant_id`, `page`, `per_page`.
+    operationId: listAdminDevices
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Daftar device lintas tenant.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AdminDevicesSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+adminWebhooks:
+  get:
+    tags: [Admin]
+    summary: Kegagalan delivery webhook terbaru
+    description: Khusus role super_admin. Delivery berstatus failed/exhausted, terbaru dulu; filter `q` (event/tenant), `status` (failed/exhausted), `tenant_id`, `page`, `per_page`.
+    operationId: listAdminWebhookFailures
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Daftar kegagalan webhook.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AdminWebhookFailuresSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+adminAuditLogs:
+  get:
+    tags: [Admin]
+    summary: Audit log lintas tenant
+    description: Khusus role super_admin. Filter `tenant_id`, `action`, `resource_type`, `actor_type`, `actor_id`, `from`, `to` (RFC3339), `page`, `per_page`.
+    operationId: listAdminAuditLogs
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Daftar audit log lintas tenant.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/AdminAuditLogsSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
 settings:
   get:
     tags: [Admin]
@@ -21,7 +181,7 @@ settings:
   patch:
     tags: [Admin]
     summary: Ubah konfigurasi limit dan harga global
-    description: Khusus role super_admin. Wajib CSRF.
+    description: Khusus role super_admin. Wajib CSRF dan `reason` 10â€“500 karakter yang dicatat di audit log.
     operationId: patchAdminSettings
     security:
       - sessionCookie: []
@@ -53,7 +213,7 @@ tenantSettings:
   patch:
     tags: [Admin]
     summary: Ubah override limit dan harga per tenant
-    description: Khusus role super_admin. Wajib CSRF.
+    description: Khusus role super_admin. Wajib CSRF dan `reason` 10â€“500 karakter yang dicatat di audit log.
     operationId: patchAdminTenantSettings
     security:
       - sessionCookie: []

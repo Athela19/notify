@@ -37,7 +37,7 @@ Aturan:
 ## Acceptance Criteria
 
 - [x] Aktivitas pada daftar di atas tercatat lengkap dengan actor, tenant, resource, IP, dan request ID.
-- [ ] Aksi admin memuat alasan.
+- [x] Aksi admin memuat alasan — suspend/aktifkan tenant, perubahan settings global/override tenant (`reason` wajib 10–500 karakter), penetapan role bootstrap, dan penolakan akses admin (`admin.access_denied`); FR-ADM di [09-ADMIN](./09-ADMIN.md).
 - [x] Tidak ada secret atau isi pesan di audit log.
 - [x] Entri tidak dapat diubah atau dihapus dari aplikasi.
 - [x] ~~Audit log dapat difilter di halaman Settings~~ — UI dihapus dari Settings (2026-12-10); API baca `GET /audit-logs` (termasuk filter `actor_id`) tetap tersedia.

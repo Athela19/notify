@@ -27,7 +27,7 @@ export default function DataList({
     <Card padding="none" className={cn('flex min-h-0 flex-1 flex-col overflow-hidden', className)}>
       {header}
       <div
-        className={cn('relative min-h-0 flex-1 overflow-auto', bodyClassName)}
+        className={cn('ui-scroll relative min-h-0 flex-1 overflow-auto', bodyClassName)}
         role={role}
         aria-label={ariaLabel}
         aria-busy={busy || undefined}

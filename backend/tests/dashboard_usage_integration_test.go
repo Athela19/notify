@@ -122,7 +122,6 @@ func TestUsageCurrentMonthCostIntegration(t *testing.T) {
 	prevMonthLastDay := monthStart.AddDate(0, 0, -1)
 	day := now.Format("2006-01-02")
 
-	// Hanya pesan berhasil bulan berjalan yang dihitung: 60 sent + 30 delivered + 10 read.
 	insertMessages(tenantA, deviceA, convA, "sent", now, 60)
 	insertMessages(tenantA, deviceA, convA, "delivered", now, 30)
 	insertMessages(tenantA, deviceA, convA, "read", now, 10)
@@ -132,7 +131,6 @@ func TestUsageCurrentMonthCostIntegration(t *testing.T) {
 	insertMessages(tenantA, deviceA, convA, "sent", nextMonth.Add(time.Hour), 3)
 	insertMessages(tenantB, deviceB, convB, "sent", now, 42)
 
-	// Decoy: counter enqueue hari ini tidak boleh memengaruhi biaya (basisnya pesan berhasil).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO usage_counters (tenant_id, date, outbound_count, inbound_count)
 		VALUES ($1::uuid, $2::date, 555, 0)`, tenantA, day); err != nil {

@@ -42,6 +42,7 @@ type Config struct {
 	WebhookSecretKey string
 	MetricsToken     string
 	SwaggerEnabled   bool
+	SuperAdminEmails []string
 
 	Retention RetentionConfig
 }
@@ -122,6 +123,7 @@ func Load() (Config, error) {
 		WebhookSecretKey:   env("WEBHOOK_SECRET_KEY", ""),
 		MetricsToken:       env("METRICS_TOKEN", ""),
 		SwaggerEnabled:     boolean("SWAGGER_ENABLED", false),
+		SuperAdminEmails:   split(env("SUPER_ADMIN_EMAILS", "")),
 		Retention: RetentionConfig{
 			Enabled:        boolean("RETENTION_ENABLED", true),
 			DryRun:         boolean("RETENTION_DRY_RUN", false),

@@ -1,4 +1,4 @@
-import { History, Info, RefreshCw } from 'lucide-react'
+import { History } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Button from '../ui/Button.tsx'
 import DataTable from '../ui/DataTable.tsx'
@@ -134,18 +134,15 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
               </Button>
             )}
           </div>
-          <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-neutral-500">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>
-              Pengiriman bersifat at-least-once. Gunakan <code>event_id</code> di payload untuk
-              menjaga idempotensi penerima.
-            </span>
+          <p className="mt-3 text-xs leading-relaxed text-neutral-500">
+            Pengiriman bersifat at-least-once. Gunakan <code>event_id</code> di payload untuk
+            menjaga idempotensi penerima.
           </p>
         </div>
       }
     >
       <div className="space-y-3">
-        <div className="max-h-[60vh] overflow-auto rounded-lg border border-neutral-200">
+        <div className="ui-scroll max-h-[60vh] overflow-auto rounded-lg border border-neutral-200">
           {query.isError ? (
             <ListErrorState
               message={errorMessage(query.error)}
@@ -235,7 +232,6 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
                       items={[
                         {
                           label: 'Kirim ulang',
-                          icon: RefreshCw,
                           disabled: redeliver.isPending || row.status === 'pending',
                           onSelect: () => runRedeliver(row),
                         },

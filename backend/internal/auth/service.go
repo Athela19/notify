@@ -19,12 +19,13 @@ import (
 )
 
 type Options struct {
-	Pepper         string
-	OTPTTL         time.Duration
-	OTPMaxAttempts int
-	AccessTTL      time.Duration
-	RefreshTTL     time.Duration
-	Google         GoogleConfig
+	Pepper           string
+	OTPTTL           time.Duration
+	OTPMaxAttempts   int
+	AccessTTL        time.Duration
+	RefreshTTL       time.Duration
+	Google           GoogleConfig
+	SuperAdminEmails []string
 }
 
 type GoogleConfig struct {
@@ -38,12 +39,13 @@ func (g GoogleConfig) Configured() bool {
 }
 
 type Service struct {
-	pool    *pgxpool.Pool
-	mail    mailer.Mailer
-	opts    Options
-	limiter *limits.RateLimiter
-	log     *slog.Logger
-	dummy   string
+	pool        *pgxpool.Pool
+	mail        mailer.Mailer
+	opts        Options
+	limiter     *limits.RateLimiter
+	log         *slog.Logger
+	dummy       string
+	superAdmins map[string]bool
 }
 
 func New(pool *pgxpool.Pool, m mailer.Mailer, opts Options, log *slog.Logger) (*Service, error) {
@@ -68,14 +70,42 @@ func New(pool *pgxpool.Pool, m mailer.Mailer, opts Options, log *slog.Logger) (*
 		return nil, err
 	}
 
+	superAdmins := make(map[string]bool, len(opts.SuperAdminEmails))
+	for _, email := range opts.SuperAdminEmails {
+		if normalized := strings.ToLower(strings.TrimSpace(email)); normalized != "" {
+			superAdmins[normalized] = true
+		}
+	}
+
 	return &Service{
-		pool:    pool,
-		mail:    m,
-		opts:    opts,
-		limiter: limits.NewRateLimiter(pool, log),
-		log:     log,
-		dummy:   dummy,
+		pool:        pool,
+		mail:        m,
+		opts:        opts,
+		limiter:     limits.NewRateLimiter(pool, log),
+		log:         log,
+		dummy:       dummy,
+		superAdmins: superAdmins,
 	}, nil
+}
+
+func (s *Service) grantSuperAdmin(ctx context.Context, db DBTX, acc *account, meta Meta) error {
+	if acc.User.Role == "super_admin" || !s.superAdmins[strings.ToLower(strings.TrimSpace(acc.User.Email))] {
+		return nil
+	}
+	tag, err := db.Exec(ctx, `UPDATE users SET role = 'super_admin' WHERE id = $1::uuid AND role <> 'super_admin'`, acc.User.ID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil
+	}
+	acc.User.Role = "super_admin"
+	audit.BestEffort(ctx, s.log, db, audit.Entry{
+		TenantID: acc.Tenant.ID, ActorType: "admin", ActorID: acc.User.ID,
+		Action: "admin.role_granted", ResourceType: "user", ResourceID: acc.User.ID,
+		IP: meta.IP, RequestID: meta.RequestID, Reason: "bootstrap SUPER_ADMIN_EMAILS",
+	})
+	return nil
 }
 
 type RegisterInput struct {
@@ -175,6 +205,10 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, meta Meta) (Us
 		}
 		return User{}, err
 	}
+	grantTarget := account{User: User{ID: userID, TenantID: tenantID, Email: email}, Tenant: Tenant{ID: tenantID}}
+	if err := s.grantSuperAdmin(ctx, tx, &grantTarget, meta); err != nil {
+		return User{}, err
+	}
 
 	code, err := s.issueOTP(ctx, tx, userID, PurposeVerifyEmail, "")
 	if err != nil {
@@ -246,6 +280,9 @@ func (s *Service) VerifyEmail(ctx context.Context, in VerifyInput, meta Meta) (R
 		return Result{}, err
 	}
 	if err := revokeAllSessions(ctx, tx, acc.User.ID); err != nil {
+		return Result{}, err
+	}
+	if err := s.grantSuperAdmin(ctx, tx, &acc, meta); err != nil {
 		return Result{}, err
 	}
 
@@ -372,6 +409,9 @@ func (s *Service) Login(ctx context.Context, in LoginInput, meta Meta) (Result, 
 	}
 	defer tx.Rollback(ctx)
 
+	if err := s.grantSuperAdmin(ctx, tx, &acc, meta); err != nil {
+		return Result{}, err
+	}
 	tokens, _, err := s.issueSession(ctx, tx, acc.User.ID, newUUID(), meta)
 	if err != nil {
 		return Result{}, err
@@ -415,6 +455,9 @@ func (s *Service) Refresh(ctx context.Context, token string, meta Meta) (Result,
 	}
 
 	if err := statusError(row.Account); err != nil {
+		return Result{}, err
+	}
+	if err := s.grantSuperAdmin(ctx, tx, &row.Account, meta); err != nil {
 		return Result{}, err
 	}
 

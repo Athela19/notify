@@ -26,7 +26,7 @@ Wajib dibaca sebelum menulis atau mengubah kode.
 
 ## Batasan Teknis
 
-- Backend: Go 1.26, modular monolith, PostgreSQL. Hanya modul `whatsapp` yang boleh mengimpor `whatsmeow`. Modul yang sudah ada di `backend/internal/`: `apikey`, `audit`, `auditapi`, `auth`, `broadcast`, `dashboard`, `device`, `media`, `messaging`, `queue`, `retention`, `tenant`, `webhook`, `whatsapp`, dan `platform/{app,auditmeta,config,db,httpapi,httpdocs,logger,metrics,realtime}`. Binary di `backend/cmd/` juga nyata semua: `api`, `worker` (queue + retention), `engine` (WhatsApp), `dispatcher` (webhook delivery), `migrate`.
+- Backend: Go 1.26, modular monolith, PostgreSQL. Hanya modul `whatsapp` yang boleh mengimpor `whatsmeow`. Modul yang sudah ada di `backend/internal/`: `admin`, `apikey`, `audit`, `auditapi`, `auth`, `broadcast`, `dashboard`, `device`, `limits`, `media`, `messaging`, `queue`, `retention`, `tenant`, `webhook`, `whatsapp`, dan `platform/{app,auditmeta,config,db,httpapi,httpdocs,logger,metrics,realtime}`. Binary di `backend/cmd/` juga nyata semua: `api`, `worker` (queue + retention), `engine` (WhatsApp), `dispatcher` (webhook delivery), `migrate`.
 - Dependensi Go di-vendor: `backend/vendor/` ter-commit; `backend/Dockerfile` memakai `COPY vendor` + `go build -mod=vendor`. Setiap perubahan `backend/go.mod` wajib diikuti menjalankan `scripts/vendor-go.sh`.
 - Frontend: React + Vite + TypeScript, TanStack Query, Tailwind. Tidak mengakses database atau Engine secara langsung.
 - Antrean: PostgreSQL (`jobs`), tanpa Redis di MVP.

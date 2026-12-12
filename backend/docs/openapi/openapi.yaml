@@ -53,7 +53,7 @@ tags:
   - name: Health
     description: Liveness/readiness dan WebSocket realtime dashboard.
   - name: Admin
-    description: Konfigurasi limit dan harga (khusus super_admin).
+    description: Konsol Super Admin â€” tenant, device, antrean, webhook, audit lintas tenant, dan konfigurasi limit/harga (khusus super_admin).
 security: []
 paths:
   /api/v1/auth/register:
@@ -180,6 +180,16 @@ paths:
     $ref: './paths/admin.yaml#/settings'
   /api/v1/admin/tenants/{id}/settings:
     $ref: './paths/admin.yaml#/tenantSettings'
+  /api/v1/admin/tenants:
+    $ref: './paths/admin.yaml#/adminTenants'
+  /api/v1/admin/tenants/{id}:
+    $ref: './paths/admin.yaml#/adminTenant'
+  /api/v1/admin/devices:
+    $ref: './paths/admin.yaml#/adminDevices'
+  /api/v1/admin/webhooks:
+    $ref: './paths/admin.yaml#/adminWebhooks'
+  /api/v1/admin/audit-logs:
+    $ref: './paths/admin.yaml#/adminAuditLogs'
 components:
   securitySchemes:
     sessionCookie:
@@ -393,6 +403,30 @@ components:
       $ref: './components/schemas.yaml#/SystemSettingsUpdateInput'
     AdminSettingsSuccess:
       $ref: './components/schemas.yaml#/AdminSettingsSuccess'
+    AdminTenant:
+      $ref: './components/schemas.yaml#/AdminTenant'
+    AdminTenantDetail:
+      $ref: './components/schemas.yaml#/AdminTenantDetail'
+    AdminTenantStatusUpdateInput:
+      $ref: './components/schemas.yaml#/AdminTenantStatusUpdateInput'
+    AdminDevice:
+      $ref: './components/schemas.yaml#/AdminDevice'
+    WebhookFailure:
+      $ref: './components/schemas.yaml#/WebhookFailure'
+    AdminAuditLog:
+      $ref: './components/schemas.yaml#/AdminAuditLog'
+    AdminTenantsSuccess:
+      $ref: './components/schemas.yaml#/AdminTenantsSuccess'
+    AdminTenantDetailSuccess:
+      $ref: './components/schemas.yaml#/AdminTenantDetailSuccess'
+    AdminTenantSuccess:
+      $ref: './components/schemas.yaml#/AdminTenantSuccess'
+    AdminDevicesSuccess:
+      $ref: './components/schemas.yaml#/AdminDevicesSuccess'
+    AdminWebhookFailuresSuccess:
+      $ref: './components/schemas.yaml#/AdminWebhookFailuresSuccess'
+    AdminAuditLogsSuccess:
+      $ref: './components/schemas.yaml#/AdminAuditLogsSuccess'
   parameters:
     OriginHeader:
       $ref: './components/parameters.yaml#/OriginHeader'

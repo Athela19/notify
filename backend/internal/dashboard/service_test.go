@@ -52,7 +52,6 @@ func TestMonthRangeTenantTimezone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 2026-03-01 00:30 di Jakarta masih 2026-02-28 di UTC; bulan mengikuti tenant.
 	now := time.Date(2026, 3, 1, 0, 30, 0, 0, jakarta)
 	start, next := monthRange(now)
 	if got, want := start.Format("2006-01-02"), "2026-03-01"; got != want {

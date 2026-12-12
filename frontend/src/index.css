@@ -66,6 +66,26 @@
     @apply bg-neutral-50 font-sans text-neutral-900 antialiased;
   }
 
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+
+  html::-webkit-scrollbar {
+    width: 0.5rem;
+  }
+
+  html::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-thumb {
+    border-radius: 0.25rem;
+    background-color: var(--color-border-strong);
+    border: 0.125rem solid transparent;
+    background-clip: content-box;
+  }
+
   ::selection {
     @apply bg-brand-100 text-brand-900;
   }

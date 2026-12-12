@@ -1,4 +1,3 @@
-import { Info } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import Alert from '../ui/Alert.tsx'
 import Button from '../ui/Button.tsx'
@@ -87,12 +86,9 @@ export default function CreateKeyDialog({
           error={fields?.expires_at}
         />
 
-        <p className="flex items-start gap-2 text-xs leading-relaxed text-neutral-500">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>
-            Kunci ini memberi akses programatik ke endpoint yang diizinkan. Kosongkan bila kunci
-            tidak perlu kedaluwarsa.
-          </span>
+        <p className="text-xs leading-relaxed text-neutral-500">
+          Kunci ini memberi akses programatik ke endpoint yang diizinkan. Kosongkan bila kunci
+          tidak perlu kedaluwarsa.
         </p>
 
         <div className="flex justify-end gap-2">

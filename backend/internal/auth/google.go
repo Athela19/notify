@@ -127,6 +127,10 @@ func (s *Service) LoginWithGoogle(ctx context.Context, code string, meta Meta) (
 		}
 	}
 
+	if err := s.grantSuperAdmin(ctx, tx, &acc, meta); err != nil {
+		return Result{}, err
+	}
+
 	tokens, _, err := s.issueSession(ctx, tx, acc.User.ID, newUUID(), meta)
 	if err != nil {
 		return Result{}, err

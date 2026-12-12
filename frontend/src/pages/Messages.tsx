@@ -421,7 +421,7 @@ export default function Messages() {
                   </div>
                 )}
 
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 [scrollbar-width:thin] [scrollbar-color:var(--color-border-strong)_transparent]">
+                <div className="ui-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
                   {thread.isLoading && (
                     <div className="flex h-full min-h-[10rem] items-center justify-center">
                       <Loader2 className="h-6 w-6 animate-spin text-brand-500" aria-hidden="true" />

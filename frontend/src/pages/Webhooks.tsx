@@ -1,4 +1,4 @@
-import { History, KeyRound, Pencil, Play, Plus, Trash2, Webhook } from 'lucide-react'
+import { Plus, Webhook } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import ConfirmActionDialog from '../components/devices/ConfirmActionDialog.tsx'
 import VerifyEmailAlert from '../components/devices/VerifyEmailAlert.tsx'
@@ -218,24 +218,20 @@ export default function Webhooks() {
         items={[
           {
             label: 'Kirim test',
-            icon: Play,
             disabled: endpoint.status !== 'active' || testingID === endpoint.id,
             onSelect: () => runTest(endpoint),
           },
           {
             label: 'Riwayat delivery',
-            icon: History,
             onSelect: () => setDeliveriesTarget(endpoint),
           },
-          { label: 'Edit endpoint', icon: Pencil, onSelect: () => openEdit(endpoint) },
+          { label: 'Edit endpoint', onSelect: () => openEdit(endpoint) },
           {
             label: 'Rotasi secret',
-            icon: KeyRound,
             onSelect: () => setRotateTarget(endpoint),
           },
           {
             label: 'Hapus endpoint',
-            icon: Trash2,
             danger: true,
             onSelect: () => setDeleteTarget(endpoint),
           },

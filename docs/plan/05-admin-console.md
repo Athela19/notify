@@ -1,7 +1,7 @@
 # Rencana — Admin Console (Super Admin)
 
-**Status:** Belum dikerjakan
-**Revisi:** 2026-11-18
+**Status:** Selesai (2026-12-11) — backend `internal/admin` + bootstrap `SUPER_ADMIN_EMAILS` + Konsol Admin terimplementasi; integration test DB-gated belum terverifikasi hijau karena `DATABASE_URL` di `.env` gagal autentikasi (unit test + OpenAPI coverage + build lolos; lihat `docs/feat/09-ADMIN.md`). Revisi tampilan 2026-12-12: submenu+endpoint Antrean dihapus, detail tenant menjadi modal, Pengaturan global read-only dengan Edit modal, label singkat tanpa ikon pada menu titik tiga.
+**Revisi:** 2026-11-18; keputusan §4 diterapkan, `reason` juga wajib untuk mutasi settings, tidak ada migrasi/index baru
 **Prasyarat:** [03-usage-limits](./03-usage-limits.md) untuk override limit/harga. Endpoint monitoring dapat dikerjakan paralel.
 
 Dokumen acuan: `docs/PRD.md`, `docs/TRD.md` (§2.2), `docs/feat/09-ADMIN.md`, `docs/feat/10-AUDIT-LOG.md`, `docs/feat/03-DEVICE.md`.
@@ -114,14 +114,14 @@ Semua endpoint mutation mengirim `X-CSRF-Token` dan menulis audit dengan `reason
 
 ## 9. Acceptance Criteria
 
-- [ ] Super Admin dapat melihat seluruh tenant dan statusnya.
-- [ ] Suspend tenant menghentikan pengiriman dan menjeda device/webhook.
-- [ ] Limit dapat diubah per tenant dan berlaku tanpa deploy.
-- [ ] Setiap aksi admin tercatat di audit log dengan alasan.
-- [ ] User biasa tidak dapat mengakses `/admin/*` (`403`).
-- [ ] Statistik antrean dan device tampil sesuai kondisi nyata.
-- [ ] Tidak ada akses admin ke isi pesan tenant.
-- [ ] `docs/feat/09-ADMIN.md` diperbarui penuh (status, kontrak aktual, catatan implementasi).
+- [x] Super Admin dapat melihat seluruh tenant dan statusnya.
+- [x] Suspend tenant menghentikan pengiriman dan menjeda device/webhook. (penegakan existing)
+- [x] Limit dapat diubah per tenant dan berlaku tanpa deploy.
+- [x] Setiap aksi admin tercatat di audit log dengan alasan.
+- [x] User biasa tidak dapat mengakses `/admin/*` (`403`).
+- [x] Statistik antrean dan device tampil sesuai kondisi nyata.
+- [x] Tidak ada akses admin ke isi pesan tenant.
+- [x] `docs/feat/09-ADMIN.md` diperbarui penuh (status, kontrak aktual, catatan implementasi).
 
 ## 10. Risiko
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -95,6 +96,13 @@ func (s *Store) set(ctx context.Context, values map[Key]int64, tenantID string) 
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if err := s.setInTx(ctx, tx, values, tenantID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) setInTx(ctx context.Context, tx pgx.Tx, values map[Key]int64, tenantID string) error {
 	for k, v := range values {
 		raw, err := json.Marshal(v)
 		if err != nil {
@@ -115,5 +123,5 @@ func (s *Store) set(ctx context.Context, values map[Key]int64, tenantID string) 
 			return err
 		}
 	}
-	return tx.Commit(ctx)
+	return nil
 }

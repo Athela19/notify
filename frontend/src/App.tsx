@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/layout/Layout.tsx'
 import RequireAuth from './components/RequireAuth.tsx'
+import RequireSuperAdmin from './components/RequireSuperAdmin.tsx'
 import ForgotPassword from './pages/auth/ForgotPassword.tsx'
 import Login from './pages/auth/Login.tsx'
 import Register from './pages/auth/Register.tsx'
@@ -14,6 +15,7 @@ import Messages from './pages/Messages.tsx'
 import Overview from './pages/Overview.tsx'
 import Settings from './pages/Settings.tsx'
 import Webhooks from './pages/Webhooks.tsx'
+import Admin from './pages/admin/Admin.tsx'
 
 export default function App() {
   return (
@@ -35,6 +37,9 @@ export default function App() {
           <Route path="api-keys" element={<ApiKeys />} />
           <Route path="webhooks" element={<Webhooks />} />
           <Route path="settings" element={<Settings />} />
+          <Route element={<RequireSuperAdmin />}>
+            <Route path="admin" element={<Admin />} />
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

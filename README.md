@@ -532,6 +532,7 @@ Tabel berikut merangkum variabel yang dibaca backend/frontend. Default mengikuti
 |---|---|---|---|
 | `WEBHOOK_SECRET_KEY` | — | **ya** untuk dispatcher | Kunci AES-256-GCM (hex 32 byte / 64 karakter) untuk enkripsi secret endpoint webhook. Dibaca API dan `dispatcher`. |
 | `METRICS_TOKEN` | kosong | tidak | Token Bearer untuk `GET /internal/metrics`. Kosong = hanya akses loopback saat `APP_ENV=production`. |
+| `SUPER_ADMIN_EMAILS` | kosong | tidak | Email (pisah koma) yang otomatis menjadi `super_admin` saat register/verifikasi/login/refresh/Google; tercatat audit `admin.role_granted`. |
 
 ### Retensi (job di `worker`)
 
@@ -1001,6 +1002,20 @@ Multipart (teks dan/atau media/CSV):
 | GET | `/dashboard/stats?period=today` | sesi | `today`, `7d`, atau `30d`; mengikuti timezone tenant. |
 | GET | `/dashboard/activities?limit=20` | sesi | Aktivitas terbaru; maksimum 50. |
 | GET | `/usage` | sesi | Counter harian masuk/keluar + `price_per_message_idr` (default 500) + estimasi biaya bulan berjalan (`outbound_month_count`, `cost_current_month_idr`, `month_start`). Kuota harian tidak berlaku (plan 03/04). |
+
+### Endpoint Admin (Konsol Super Admin)
+
+Khusus sesi `super_admin`; mutasi wajib CSRF dan `reason` 10–500 karakter yang dicatat di audit log (plan 05).
+
+| Method | Endpoint | Akses | Keterangan |
+|---|---|---|---|
+| GET | `/admin/tenants` | super_admin | Daftar tenant (`q`, `status`, pagination halaman). |
+| GET | `/admin/tenants/{id}` | super_admin | Detail tenant + pemakaian + limit efektif. |
+| PATCH | `/admin/tenants/{id}` | super_admin | Suspend/aktifkan tenant dengan alasan. |
+| GET | `/admin/devices` | super_admin | Device semua tenant (`q`, `status`, `tenant_id`). |
+| GET | `/admin/webhooks` | super_admin | Kegagalan delivery webhook terbaru. |
+| GET | `/admin/audit-logs` | super_admin | Audit lintas tenant. |
+| GET/PATCH | `/admin/settings` | super_admin | Limit global + harga per pesan. |
 
 ### Endpoint API Key
 
@@ -1626,7 +1641,7 @@ Binary Go tidak membaca `.env`. Ekspor variabel ke proses, gunakan PowerShell lo
 ### Batasan Saat Ini
 
 - Belum ada siaran terjadwal.
-- Belum ada admin panel; role `super_admin` hanya ada di skema.
+- Konsol Admin (`/admin`, khusus `super_admin` dari `SUPER_ADMIN_EMAILS`) tersedia untuk tenant/device/antrean/webhook/audit/pengaturan; admin tidak dapat membaca isi pesan tenant.
 - Belum ada multi-user tenant/role.
 - Belum ada unduhan media masuk (file masuk baru dicatat sebagai metadata/placeholder).
 - Belum ada dashboard operasional; metrik Prometheus tersedia di `/internal/metrics` (OpenTelemetry belum ada).

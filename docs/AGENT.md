@@ -10,9 +10,10 @@ Panduan kerja untuk AI agent/engineer yang mengeksekusi task di repositori ini.
 | 2 | [PRD](./PRD.md) | Kenapa fitur ini ada dan flow-nya |
 | 3 | [TRD](./TRD.md) | Bagaimana dibangun: arsitektur, API, logic |
 | 4 | [ERD](./ERD.md) | Struktur data dan relasi |
-| 5 | [feat](./feat/) | Status dan catatan implementasi per fitur |
+| 5 | [DESIGN](./DESIGN.md) | Acuan tunggal desain UI/UX: layout, komponen bersama, modal, label, dan copy |
+| 6 | [feat](./feat/) | Status dan catatan implementasi per fitur |
 
-Jika dokumen bertentangan, urutan prioritas: `CLAUDE` → `TRD` → `PRD` → `ERD`. Laporkan konflik, jangan memilih sendiri.
+Jika dokumen bertentangan, urutan prioritas: `CLAUDE` → `TRD` → `PRD` → `ERD`. Laporkan konflik, jangan memilih sendiri. Khusus hal tampilan (layout, komponen, modal, ikon, label, pesan UI), acuan satu-satunya adalah `DESIGN.md` — kode yang sudah ada bukan acuan desain dan tidak boleh disalin polanya bila bertentangan dengan `DESIGN.md`; perbaiki kode mengikuti `DESIGN.md`, atau revisi `DESIGN.md` lebih dulu dalam perubahan yang sama bila pola barunya memang disengaja.
 
 ## 2. Struktur Repositori
 
@@ -41,7 +42,7 @@ notif-wa/
 └── README.md
 ```
 
-Modul yang sudah diimplementasikan: `apikey`, `audit`, `auditapi`, `auth`, `broadcast`, `dashboard`, `device`, `media`, `messaging`, `platform`, `queue`, `retention`, `tenant`, `webhook`, dan `whatsapp` (engine/session). Modul `admin` (Super Admin, route `/admin/*`) masih spesifikasi/belum ada. Hanya `whatsapp` yang boleh mengimpor `whatsmeow`.
+Modul yang sudah diimplementasikan: `admin`, `apikey`, `audit`, `auditapi`, `auth`, `broadcast`, `dashboard`, `device`, `media`, `messaging`, `platform`, `queue`, `retention`, `tenant`, `webhook`, dan `whatsapp` (engine/session). Hanya `whatsapp` yang boleh mengimpor `whatsmeow`.
 
 ## 3. Prasyarat
 
@@ -120,6 +121,7 @@ docker compose down
 | `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing QR sebelum kembali `pending` |
 | `WEBHOOK_SECRET_KEY` | — | Wajib untuk API/dispatcher/worker/engine; AES-256-GCM 32 byte hex (64 karakter) |
 | `METRICS_TOKEN` | kosong | Bearer token `GET /internal/metrics`; kosong = hanya loopback saat production |
+| `SUPER_ADMIN_EMAILS` | kosong | Daftar email (pisah koma, case-insensitive) yang otomatis menjadi `super_admin` saat register/verifikasi/login/refresh/Google; tercatat audit `admin.role_granted` |
 | `SWAGGER_ENABLED` | `false` | Menyajikan Swagger UI + spec di `/swagger/`; jangan aktifkan di production tanpa proteksi tambahan |
 | `RETENTION_ENABLED` | `true` | Mematikan seluruh job retensi worker |
 | `RETENTION_DRY_RUN` | `false` | Hanya hitung kandidat, tidak menghapus |
@@ -153,7 +155,7 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 ## 6. Alur Kerja Agent
 
 1. Baca task dan tentukan fitur terkait di `docs/feat/`.
-2. Baca requirement di file fitur + bagian TRD/ERD yang relevan.
+2. Baca requirement di file fitur + bagian TRD/ERD yang relevan. Untuk pekerjaan frontend/UI, baca juga `docs/DESIGN.md` dan ikuti komponen bersama di `frontend/src/components/ui` — jangan meniru pola tampilan dari kode lama bila bertentangan dengan `DESIGN.md`.
 3. Jika ada ambiguitas (skema, kontrak, perilaku error), **tanya dulu**.
 4. Buat perubahan sekecil mungkin yang memenuhi requirement.
 5. Verifikasi:
@@ -178,6 +180,7 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 - Jangan meninggalkan kode mati, debug print, atau `TODO` tanpa catatan di `feat/`.
 - Jangan melakukan aksi destruktif (force push, reset, hapus data) tanpa konfirmasi.
 - **Wajib memakai komponen shared `frontend/src/components/ui`** untuk judul, search, filter, button, form control, data list, dialog, menu, empty state, badge, dan pagination. Jangan membuat markup native/one-off di page atau komponen fitur bila primitive shared sudah tersedia.
+- **Selalu menjadikan `docs/DESIGN.md` acuan desain** untuk semua pekerjaan UI — bukan kode yang sudah ada. Bila implementasi lama menyimpang, ikuti `DESIGN.md` dan perbaiki kodenya; pola baru yang dipakai ulang wajib menjadi komponen bersama di `components/ui` dan didokumentasikan di `DESIGN.md` (§6.0/§13.1). Patuhi khususnya: header halaman tanpa deskripsi, tab submenu selalu di posisi kedua, aksi baris selalu menu titik tiga (`RowActionsMenu`) dengan label teks singkat tanpa ikon, semua modal detail memakai `DetailDialog`, tombol di modal aksi tanpa ikon, dan semua label/pesan Bahasa Indonesia singkat dan jelas.
 - Search dan filter halaman wajib berada di `PageHeader` atau `ListToolbar variant="header"` di atas data list. Jangan menaruhnya di dalam `DataList`, `DataTable`, card list, atau body list di dialog.
 - Dialog dengan data list yang perlu search/filter wajib memakai slot `header` pada `Dialog`, terpisah dari body list yang scrollable.
 

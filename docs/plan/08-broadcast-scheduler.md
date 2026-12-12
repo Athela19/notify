@@ -1,7 +1,7 @@
 # Rencana — Siaran Terjadwal
 
-**Status:** Belum dikerjakan
-**Revisi:** 2026-11-18
+**Status:** Selesai (2026-12-12) — migrasi `0012_broadcast_schedule.sql` (nomor bebas setelah `0011_limits.sql`), status `scheduled`, scheduler worker 30 detik dengan klaim `SKIP LOCKED`, `PATCH /broadcasts/:id`, UI wizard jadwal + dialog edit jadwal; integration test scheduler lolos di Docker lawan DB asli (lihat `docs/feat/04-MESSAGING.md`)
+**Revisi:** 2026-11-18; keputusan §4 diterapkan
 **Prasyarat:** Tidak ada.
 
 Dokumen acuan: `docs/PRD.md`, `docs/TRD.md` (§3.9–3.10), `docs/ERD.md` (§3.9–3.10), `docs/feat/04-MESSAGING.md`, `docs/feat/07-QUEUE.md`.
@@ -129,14 +129,14 @@ LIMIT 10;
 
 ## 9. Acceptance Criteria
 
-- [ ] Siaran dapat dijadwalkan pada waktu tertentu.
-- [ ] Siaran terjadwal tidak mengirim sebelum waktunya.
-- [ ] Worker memproses siaran jatuh tempo secara idempoten.
-- [ ] Jadwal dapat diubah/dibatalkan selama status `scheduled`.
-- [ ] Zona waktu tenant ditampilkan dan divalidasi dengan benar.
-- [ ] Siaran terlewat memiliki status akhir yang jelas.
-- [ ] Dokumentasi `docs/feat/04-MESSAGING.md` diperbarui (bagian siaran terjadwal).
-- [ ] `docs/feat/07-QUEUE.md` diperbarui bila perilaku worker/queue berubah.
+- [x] Siaran dapat dijadwalkan pada waktu tertentu.
+- [x] Siaran terjadwal tidak mengirim sebelum waktunya.
+- [x] Worker memproses siaran jatuh tempo secara idempoten.
+- [x] Jadwal dapat diubah/dibatalkan selama status `scheduled`.
+- [x] Zona waktu tenant ditampilkan dan divalidasi dengan benar.
+- [x] Siaran terlewat memiliki status akhir yang jelas.
+- [x] Dokumentasi `docs/feat/04-MESSAGING.md` diperbarui (bagian siaran terjadwal).
+- [x] `docs/feat/07-QUEUE.md` diperbarui bila perilaku worker/queue berubah.
 
 ## 10. Risiko
 

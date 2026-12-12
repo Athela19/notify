@@ -377,6 +377,10 @@ func (e *Engine) processCommands(ctx context.Context) {
 			e.handleFetchAvatar(ctx, deviceID, cmd)
 			continue
 		}
+		if cmd, ok := parseMarkReadCmd(payload); ok {
+			e.handleMarkRead(ctx, deviceID, cmd)
+			continue
+		}
 		switch payload {
 		case "disconnect", "deactivate":
 			e.clients.Drop(deviceID)

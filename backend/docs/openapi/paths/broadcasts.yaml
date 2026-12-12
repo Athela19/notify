@@ -18,7 +18,7 @@ broadcasts:
         required: false
         schema:
           type: string
-          enum: [draft, queued, running, completed, cancelled, failed]
+          enum: [draft, scheduled, queued, running, completed, cancelled, failed]
       - $ref: '../components/parameters.yaml#/SearchQueryParameter'
       - $ref: '../components/parameters.yaml#/PageParameter'
       - name: per_page
@@ -53,7 +53,11 @@ broadcasts:
       500 nomor. Pada multipart, recipients dapat berupa string (JSON array atau
       nomor dipisah baris/koma/titik koma), file CSV maksimum 2 MiB, dan `file`
       media maksimum 16 MiB. Total body multipart maksimum 20 MiB. Device harus
-      connected. Siaran langsung masuk antrean setelah dibuat.
+      connected untuk kirim sekarang. `scheduled_at` opsional (RFC3339, minimal
+      1 menit dan maksimal 1 tahun dari sekarang) menjadwalkan siaran: status
+      `scheduled`, penerima disimpan `pending` tanpa job, dan worker meng-expand
+      saat jatuh tempo. Siaran terlewat lebih dari 24 jam ditandai `failed`
+      (`MISSED_SCHEDULE`).
     operationId: createBroadcast
     security:
       - sessionCookie: []
@@ -132,6 +136,43 @@ broadcast:
         $ref: '../components/responses.yaml#/Forbidden'
       '404':
         $ref: '../components/responses.yaml#/NotFound'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'
+  patch:
+    tags: [Broadcasts]
+    summary: Ubah jadwal atau konten siaran terjadwal
+    description: Hanya untuk status `scheduled`. Mengubah `scheduled_at` (minimal 1 menit, maksimal 1 tahun dari sekarang), `text`, dan/atau `name`.
+    operationId: updateBroadcastSchedule
+    security:
+      - sessionCookie: []
+      - csrfToken: []
+    parameters:
+      - $ref: '../components/parameters.yaml#/ResourceID'
+      - $ref: '../components/parameters.yaml#/OriginHeader'
+      - $ref: '../components/parameters.yaml#/CSRFTokenHeader'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas.yaml#/BroadcastUpdateInput'
+    responses:
+      '200':
+        description: Siaran setelah perubahan.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/BroadcastSuccess'
+      '400':
+        $ref: '../components/responses.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses.yaml#/Forbidden'
+      '404':
+        $ref: '../components/responses.yaml#/NotFound'
+      '422':
+        $ref: '../components/responses.yaml#/UnprocessableEntity'
       '500':
         $ref: '../components/responses.yaml#/InternalServerError'
 broadcastRecipients:

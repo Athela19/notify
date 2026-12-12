@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,18 +27,18 @@ func (r *Repo) Insert(ctx context.Context, tx pgx.Tx, b Broadcast) (Broadcast, e
 	err := tx.QueryRow(ctx, `
 		INSERT INTO broadcasts (
 			tenant_id, device_id, name, type, content, status,
-			total, queued, sent, failed, skipped
+			total, queued, sent, failed, skipped, scheduled_at
 		) VALUES (
 			$1::uuid, $2::uuid, $3, $4, $5::jsonb, $6,
-			$7, $8, $9, $10, $11
+			$7, $8, $9, $10, $11, $12
 		)
 		RETURNING id::text, tenant_id::text, device_id::text, name, type, content, status,
-			total, queued, sent, failed, skipped, created_at, started_at, finished_at`,
+			total, queued, sent, failed, skipped, created_at, started_at, finished_at, scheduled_at`,
 		b.TenantID, b.DeviceID, b.Name, b.Type, string(b.Content), b.Status,
-		b.Total, b.Queued, b.Sent, b.Failed, b.Skipped,
+		b.Total, b.Queued, b.Sent, b.Failed, b.Skipped, b.ScheduledAt,
 	).Scan(
 		&b.ID, &b.TenantID, &b.DeviceID, &b.Name, &b.Type, &b.Content, &b.Status,
-		&b.Total, &b.Queued, &b.Sent, &b.Failed, &b.Skipped, &b.CreatedAt, &b.StartedAt, &b.FinishedAt,
+		&b.Total, &b.Queued, &b.Sent, &b.Failed, &b.Skipped, &b.CreatedAt, &b.StartedAt, &b.FinishedAt, &b.ScheduledAt,
 	)
 	return b, err
 }
@@ -109,14 +110,14 @@ func (r *Repo) Get(ctx context.Context, tenantID, id string) (Broadcast, error) 
 	var b Broadcast
 	err := r.pool.QueryRow(ctx, `
 		SELECT b.id::text, b.tenant_id::text, b.device_id::text, b.name, b.type, b.content, b.status,
-			b.total, b.queued, b.sent, b.failed, b.skipped, b.created_at, b.started_at, b.finished_at,
+			b.total, b.queued, b.sent, b.failed, b.skipped, b.created_at, b.started_at, b.finished_at, b.scheduled_at,
 			d.name
 		FROM broadcasts b
 		JOIN devices d ON d.id = b.device_id AND d.tenant_id = b.tenant_id
 		WHERE b.tenant_id = $1::uuid AND b.id = $2::uuid`, tenantID, id,
 	).Scan(
 		&b.ID, &b.TenantID, &b.DeviceID, &b.Name, &b.Type, &b.Content, &b.Status,
-		&b.Total, &b.Queued, &b.Sent, &b.Failed, &b.Skipped, &b.CreatedAt, &b.StartedAt, &b.FinishedAt,
+		&b.Total, &b.Queued, &b.Sent, &b.Failed, &b.Skipped, &b.CreatedAt, &b.StartedAt, &b.FinishedAt, &b.ScheduledAt,
 		&b.DeviceName,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -187,7 +188,7 @@ func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Broad
 	args = append(args, f.PerPage, (f.Page-1)*f.PerPage)
 	rows, err := r.pool.Query(ctx, `
 		SELECT b.id::text, b.tenant_id::text, b.device_id::text, b.name, b.type, b.content, b.status,
-			b.total, b.queued, b.sent, b.failed, b.skipped, b.created_at, b.started_at, b.finished_at,
+			b.total, b.queued, b.sent, b.failed, b.skipped, b.created_at, b.started_at, b.finished_at, b.scheduled_at,
 			d.name
 		FROM broadcasts b
 		JOIN devices d ON d.id = b.device_id AND d.tenant_id = b.tenant_id
@@ -203,7 +204,7 @@ func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Broad
 		var b Broadcast
 		if err := rows.Scan(
 			&b.ID, &b.TenantID, &b.DeviceID, &b.Name, &b.Type, &b.Content, &b.Status,
-			&b.Total, &b.Queued, &b.Sent, &b.Failed, &b.Skipped, &b.CreatedAt, &b.StartedAt, &b.FinishedAt,
+			&b.Total, &b.Queued, &b.Sent, &b.Failed, &b.Skipped, &b.CreatedAt, &b.StartedAt, &b.FinishedAt, &b.ScheduledAt,
 			&b.DeviceName,
 		); err != nil {
 			return nil, err
@@ -332,7 +333,7 @@ func (r *Repo) CancelOpen(ctx context.Context, tenantID, broadcastID string) (in
 		    skipped = skipped + $2,
 		    finished_at = now()
 		WHERE tenant_id = $1::uuid AND id = $3::uuid
-		  AND status IN ('queued', 'running')`, tenantID, tag.RowsAffected(), broadcastID)
+		  AND status IN ('scheduled', 'queued', 'running')`, tenantID, tag.RowsAffected(), broadcastID)
 	if err != nil {
 		return 0, err
 	}
@@ -340,4 +341,85 @@ func (r *Repo) CancelOpen(ctx context.Context, tenantID, broadcastID string) (in
 		return 0, err
 	}
 	return tag.RowsAffected(), nil
+}
+
+func (r *Repo) ClaimDueTx(ctx context.Context, tx pgx.Tx, now time.Time) (Broadcast, bool, error) {
+	var b Broadcast
+	err := tx.QueryRow(ctx, `
+		SELECT id::text, tenant_id::text, device_id::text, name, type, content, status,
+			total, queued, sent, failed, skipped, created_at, started_at, finished_at, scheduled_at
+		FROM broadcasts
+		WHERE status = 'scheduled' AND scheduled_at <= $1
+		ORDER BY scheduled_at, created_at
+		LIMIT 1
+		FOR UPDATE SKIP LOCKED`, now).Scan(
+		&b.ID, &b.TenantID, &b.DeviceID, &b.Name, &b.Type, &b.Content, &b.Status,
+		&b.Total, &b.Queued, &b.Sent, &b.Failed, &b.Skipped, &b.CreatedAt, &b.StartedAt, &b.FinishedAt, &b.ScheduledAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Broadcast{}, false, nil
+	}
+	return b, true, err
+}
+
+func (r *Repo) PendingRecipients(ctx context.Context, tx pgx.Tx, broadcastID string) ([]Recipient, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT id::text, broadcast_id::text, phone_number, status, created_at, updated_at
+		FROM broadcast_recipients
+		WHERE broadcast_id = $1::uuid AND status = 'pending'
+		ORDER BY created_at ASC, id ASC`, broadcastID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Recipient{}
+	for rows.Next() {
+		var rec Recipient
+		if err := rows.Scan(&rec.ID, &rec.BroadcastID, &rec.PhoneNumber, &rec.Status, &rec.CreatedAt, &rec.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, rec)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) UpdateRecipientExpanded(ctx context.Context, tx pgx.Tx, tenantID, broadcastID string, rec Recipient) error {
+	_, err := tx.Exec(ctx, `
+		UPDATE broadcast_recipients
+		SET phone_number = $4, status = $5, message_id = $6::uuid,
+		    failure_code = $7, failure_reason = $8, updated_at = now()
+		WHERE id = $1::uuid AND tenant_id = $2::uuid AND broadcast_id = $3::uuid AND status = 'pending'`,
+		rec.ID, tenantID, broadcastID, rec.PhoneNumber, rec.Status, rec.MessageID, rec.FailureCode, rec.FailureReason)
+	return err
+}
+
+func (r *Repo) MarkPendingFailed(ctx context.Context, tx pgx.Tx, tenantID, broadcastID, code, reason string) (int64, error) {
+	tag, err := tx.Exec(ctx, `
+		UPDATE broadcast_recipients
+		SET status = 'failed', failure_code = $3, failure_reason = $4, updated_at = now()
+		WHERE tenant_id = $1::uuid AND broadcast_id = $2::uuid AND status = 'pending'`,
+		tenantID, broadcastID, code, reason)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+func (r *Repo) UpdateSchedule(ctx context.Context, tenantID string, b Broadcast) (Broadcast, error) {
+	var out Broadcast
+	err := r.pool.QueryRow(ctx, `
+		UPDATE broadcasts
+		SET name = $3, type = $4, content = $5::jsonb, scheduled_at = $6
+		WHERE tenant_id = $1::uuid AND id = $2::uuid AND status = 'scheduled'
+		RETURNING id::text, tenant_id::text, device_id::text, name, type, content, status,
+			total, queued, sent, failed, skipped, created_at, started_at, finished_at, scheduled_at`,
+		tenantID, b.ID, b.Name, b.Type, string(b.Content), b.ScheduledAt,
+	).Scan(
+		&out.ID, &out.TenantID, &out.DeviceID, &out.Name, &out.Type, &out.Content, &out.Status,
+		&out.Total, &out.Queued, &out.Sent, &out.Failed, &out.Skipped, &out.CreatedAt, &out.StartedAt, &out.FinishedAt, &out.ScheduledAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Broadcast{}, ErrInvalidState
+	}
+	return out, err
 }

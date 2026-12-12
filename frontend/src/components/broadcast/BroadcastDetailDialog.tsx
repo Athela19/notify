@@ -62,7 +62,8 @@ export default function BroadcastDetailDialog({
     return null
   }
 
-  const canCancel = broadcast.status === 'queued' || broadcast.status === 'running'
+  const canCancel =
+    broadcast.status === 'scheduled' || broadcast.status === 'queued' || broadcast.status === 'running'
   const fileName = attachmentName(broadcast.content)
   const hasFile = Boolean(fileName || broadcast.content?.media_path?.trim())
   const AttachmentIcon = attachmentIcon(broadcast.content?.media_mime, fileName)
@@ -77,6 +78,13 @@ export default function BroadcastDetailDialog({
     <DetailRow key="perangkat" label="Perangkat">
       {broadcast.device_name ?? broadcast.device_id}
     </DetailRow>,
+    ...(broadcast.scheduled_at
+      ? [
+          <DetailRow key="jadwal" label="Jadwal kirim">
+            {formatDateTime(broadcast.scheduled_at)}
+          </DetailRow>,
+        ]
+      : []),
     <DetailRow key="jumlah" label="Jumlah nomor">
       {broadcast.total} nomor
     </DetailRow>,
@@ -172,7 +180,7 @@ export default function BroadcastDetailDialog({
       {canCancel && (
         <div className="mt-4 flex justify-end">
           <Button variant="outline" loading={loadingCancel} onClick={onCancel}>
-            Batalkan sisa
+            {broadcast.status === 'scheduled' ? 'Batalkan jadwal' : 'Batalkan sisa'}
           </Button>
         </div>
       )}

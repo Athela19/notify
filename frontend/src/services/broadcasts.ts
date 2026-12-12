@@ -47,6 +47,9 @@ export const broadcastsApi = {
     }
     form.set('text', input.text ?? '')
     form.set('recipients', JSON.stringify(input.recipients ?? []))
+    if (input.scheduled_at) {
+      form.set('scheduled_at', input.scheduled_at)
+    }
     if (input.file) {
       form.set('file', input.file)
     }
@@ -61,4 +64,7 @@ export const broadcastsApi = {
 
   cancel: (id: string) =>
     apiRequest<{ broadcast: Broadcast }>(`/broadcasts/${id}/cancel`, { method: 'POST' }),
+
+  updateSchedule: (id: string, input: { scheduled_at?: string; text?: string; name?: string }) =>
+    apiRequest<{ broadcast: Broadcast }>(`/broadcasts/${id}`, { method: 'PATCH', body: input }),
 }

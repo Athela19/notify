@@ -3,6 +3,7 @@ import type { StatusTone } from './status.ts'
 
 export const broadcastStatusLabels: Record<BroadcastStatus, string> = {
   draft: 'Draft',
+  scheduled: 'Terjadwal',
   queued: 'Antrian',
   running: 'Berjalan',
   completed: 'Selesai',
@@ -18,6 +19,7 @@ export function broadcastStatusTone(status: BroadcastStatus): StatusTone {
       return 'error'
     case 'cancelled':
       return 'warning'
+    case 'scheduled':
     case 'queued':
     case 'running':
       return 'info'
@@ -27,6 +29,7 @@ export function broadcastStatusTone(status: BroadcastStatus): StatusTone {
 }
 
 export const broadcastStatusOptions: BroadcastStatus[] = [
+  'scheduled',
   'queued',
   'running',
   'completed',

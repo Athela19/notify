@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"notifwa/internal/audit"
 	"notifwa/internal/auth"
@@ -27,10 +28,29 @@ func NewHandler(svc *Service, log *slog.Logger) *Handler {
 }
 
 type createBody struct {
-	DeviceID   string   `json:"device_id"`
-	Name       string   `json:"name"`
-	Text       string   `json:"text"`
-	Recipients []string `json:"recipients"`
+	DeviceID    string   `json:"device_id"`
+	Name        string   `json:"name"`
+	Text        string   `json:"text"`
+	Recipients  []string `json:"recipients"`
+	ScheduledAt string   `json:"scheduled_at"`
+}
+
+type updateBody struct {
+	Name        *string `json:"name"`
+	Text        *string `json:"text"`
+	ScheduledAt *string `json:"scheduled_at"`
+}
+
+func parseScheduledAt(raw string) (*time.Time, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, nil
+	}
+	parsed, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return nil, invalid("scheduled_at", "Jadwal tidak valid.")
+	}
+	return &parsed, nil
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +69,12 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		in.DeviceID = strings.TrimSpace(r.FormValue("device_id"))
 		in.Name = strings.TrimSpace(r.FormValue("name"))
 		in.Text = r.FormValue("text")
+		scheduledAt, perr := parseScheduledAt(r.FormValue("scheduled_at"))
+		if perr != nil {
+			h.fail(w, r, perr)
+			return
+		}
+		in.ScheduledAt = scheduledAt
 		recipientsRaw := strings.TrimSpace(r.FormValue("recipients"))
 		if recipientsRaw != "" {
 			if strings.HasPrefix(recipientsRaw, "[") {
@@ -85,6 +111,12 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		in.Name = body.Name
 		in.Text = body.Text
 		in.Recipients = body.Recipients
+		scheduledAt, perr := parseScheduledAt(body.ScheduledAt)
+		if perr != nil {
+			h.fail(w, r, perr)
+			return
+		}
+		in.ScheduledAt = scheduledAt
 	}
 
 	b, err := h.svc.Create(r.Context(), user, tenant, in)
@@ -92,7 +124,11 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	audit.BestEffort(r.Context(), h.log, h.svc.pool, auditmeta.Entry(r, tenant.ID, "broadcast.create", "broadcast", b.ID))
+	auditAction := "broadcast.create"
+	if b.Status == "scheduled" {
+		auditAction = "broadcast.schedule"
+	}
+	audit.BestEffort(r.Context(), h.log, h.svc.pool, auditmeta.Entry(r, tenant.ID, auditAction, "broadcast", b.ID))
 	httpapi.WriteData(w, http.StatusAccepted, map[string]any{"broadcast": b}, nil)
 }
 
@@ -154,6 +190,37 @@ func (h *Handler) recipients(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteData(w, http.StatusOK, map[string]any{"recipients": items}, meta)
+}
+
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
+	user, tenant, ok := h.actor(w, r)
+	if !ok {
+		return
+	}
+	var body updateBody
+	if !h.decode(w, r, &body) {
+		return
+	}
+	in := UpdateInput{Name: body.Name, Text: body.Text}
+	if body.ScheduledAt != nil {
+		parsed, err := parseScheduledAt(*body.ScheduledAt)
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		if parsed == nil {
+			h.fail(w, r, invalid("scheduled_at", "Jadwal tidak valid."))
+			return
+		}
+		in.ScheduledAt = parsed
+	}
+	b, err := h.svc.UpdateSchedule(r.Context(), user, tenant.ID, r.PathValue("id"), in)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	audit.BestEffort(r.Context(), h.log, h.svc.pool, auditmeta.Entry(r, tenant.ID, "broadcast.schedule_update", "broadcast", b.ID))
+	httpapi.WriteData(w, http.StatusOK, map[string]any{"broadcast": b}, nil)
 }
 
 func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
@@ -230,7 +297,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrQueueLimit):
 		status, code, message = http.StatusTooManyRequests, "QUEUE_LIMIT_EXCEEDED", "Antrean pesan sudah penuh. Coba lagi nanti."
 	case errors.Is(err, ErrInvalidState):
-		status, code, message = http.StatusUnprocessableEntity, "INVALID_STATE", "Siaran ini sudah tidak bisa dibatalkan."
+		status, code, message = http.StatusUnprocessableEntity, "INVALID_STATE", "Siaran ini tidak bisa diubah atau dibatalkan."
 	case errors.Is(err, ErrNotFound):
 		status, code, message = http.StatusNotFound, "NOT_FOUND", "Data yang dicari tidak ditemukan."
 	case errors.Is(err, media.ErrTooLarge):

@@ -526,7 +526,10 @@ Broadcast:
       $ref: '#/MessageContent'
     status:
       type: string
-      enum: [draft, queued, running, completed, cancelled, failed]
+      enum: [draft, scheduled, queued, running, completed, cancelled, failed]
+    scheduled_at:
+      type: [string, 'null']
+      format: date-time
     total:
       type: integer
     queued:
@@ -600,6 +603,25 @@ BroadcastCreateInput:
       maxItems: 500
       items:
         type: string
+    scheduled_at:
+      type: string
+      format: date-time
+      description: Waktu kirim (RFC3339, minimal 1 menit dari sekarang, maksimal 1 tahun). Kosong = kirim sekarang.
+  additionalProperties: false
+
+BroadcastUpdateInput:
+  type: object
+  properties:
+    name:
+      type: string
+      maxLength: 100
+    text:
+      type: string
+      maxLength: 4096
+    scheduled_at:
+      type: string
+      format: date-time
+      description: Jadwal kirim baru; hanya saat status scheduled.
   additionalProperties: false
 
 BroadcastCreateMultipart:
@@ -616,6 +638,10 @@ BroadcastCreateMultipart:
     recipients:
       type: string
       description: JSON array atau daftar nomor dipisah baris/koma/titik koma.
+    scheduled_at:
+      type: string
+      format: date-time
+      description: Waktu kirim RFC3339; kosong = kirim sekarang.
     csv:
       type: string
       format: binary

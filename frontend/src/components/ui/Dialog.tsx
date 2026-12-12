@@ -8,16 +8,14 @@ import IconButton from './IconButton.tsx'
 type Props = {
   open: boolean
   title: string
-  description?: string
   header?: ReactNode
   onClose: () => void
   children: ReactNode
   className?: string
 }
 
-export default function Dialog({ open, title, description, header, onClose, children, className }: Props) {
+export default function Dialog({ open, title, header, onClose, children, className }: Props) {
   const titleId = useId()
-  const descriptionId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -103,7 +101,6 @@ export default function Dialog({ open, title, description, header, onClose, chil
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
           'ui-scroll relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-[30rem] overflow-y-auto rounded-xl border border-neutral-200 bg-white p-6 shadow-dropdown focus:outline-none',
@@ -111,16 +108,9 @@ export default function Dialog({ open, title, description, header, onClose, chil
         )}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h2 id={titleId} className="text-lg font-semibold text-neutral-900">
-              {title}
-            </h2>
-            {description && (
-              <p id={descriptionId} className="text-sm text-neutral-500">
-                {description}
-              </p>
-            )}
-          </div>
+          <h2 id={titleId} className="text-lg font-semibold text-neutral-900">
+            {title}
+          </h2>
           <IconButton
             label="Tutup"
             variant="ghost"

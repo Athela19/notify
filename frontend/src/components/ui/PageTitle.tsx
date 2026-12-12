@@ -5,12 +5,10 @@ type Size = 'page' | 'section' | 'auth'
 
 type Props = {
   title: ReactNode
-  description?: ReactNode
   as?: 'h1' | 'h2' | 'h3'
   size?: Size
   className?: string
   titleClassName?: string
-  descriptionClassName?: string
 }
 
 const sizes: Record<Size, string> = {
@@ -21,21 +19,14 @@ const sizes: Record<Size, string> = {
 
 export default function PageTitle({
   title,
-  description,
   as: Tag = 'h1',
   size = 'page',
   className,
   titleClassName,
-  descriptionClassName,
 }: Props) {
   return (
-    <div className={cn('min-w-0 space-y-1', className)}>
+    <div className={cn('min-w-0', className)}>
       <Tag className={cn(sizes[size], 'text-neutral-900', titleClassName)}>{title}</Tag>
-      {description && (
-        <p className={cn('text-[0.8125rem] leading-5 text-neutral-500', descriptionClassName)}>
-          {description}
-        </p>
-      )}
     </div>
   )
 }

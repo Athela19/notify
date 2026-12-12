@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import Alert from '../ui/Alert.tsx'
 import Button from '../ui/Button.tsx'
+import DateTimePicker from '../ui/DateTimePicker.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import Input from '../ui/Input.tsx'
+import { useTenantTimezone } from '../../hooks/useMe.ts'
+import { zonedInputToUTC } from '../../lib/scheduleTime.ts'
 import type { CreateApiKeyInput } from '../../types/apikey.ts'
 
 type Props = {
@@ -20,6 +23,7 @@ export default function CreateKeyDialog({
   onClose,
   onSubmit,
 }: Props) {
+  const timeZone = useTenantTimezone()
   const [name, setName] = useState('')
   const [expiresAt, setExpiresAt] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
@@ -47,12 +51,12 @@ export default function CreateKeyDialog({
     }
     let expiry: string | null = null
     if (expiresAt) {
-      const date = new Date(expiresAt)
-      if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) {
+      const iso = zonedInputToUTC(expiresAt, timeZone)
+      if (!iso || new Date(iso).getTime() <= Date.now()) {
         setLocalError('Tanggal kedaluwarsa harus di masa depan.')
         return
       }
-      expiry = date.toISOString()
+      expiry = iso
     }
     setLocalError(null)
     onSubmit({ name: value, expires_at: expiry })
@@ -78,11 +82,11 @@ export default function CreateKeyDialog({
           autoFocus
           error={fields?.name}
         />
-        <Input
+        <DateTimePicker
           label="Kedaluwarsa"
-          type="datetime-local"
           value={expiresAt}
-          onChange={(event) => setExpiresAt(event.target.value)}
+          onChange={setExpiresAt}
+          timeZone={timeZone}
           error={fields?.expires_at}
         />
 

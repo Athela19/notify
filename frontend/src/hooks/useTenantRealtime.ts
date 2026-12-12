@@ -16,6 +16,7 @@ export type TenantRealtimeEvent =
       sent: number
       failed: number
       skipped: number
+      scheduled_at?: string | null
     }
   | {
       type: 'message.created'

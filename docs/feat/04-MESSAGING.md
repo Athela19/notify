@@ -118,7 +118,7 @@ Input: `device_id`, `to`, `text`, opsional `idempotency_key`, opsional `client_r
 - Worker poll hasil job (timeout → `OUTCOME_UNKNOWN`).
 - Siaran memakai antrean `send_message` yang sama; engine tidak perlu tahu siaran.
 - Media diakses lewat endpoint sesi (`/messages/:id/media`), bukan signed URL.
-- Webhook `message.*` dan autentikasi API Key **sudah** terimplementasi di luar modul ini (lihat [05-API-KEY](./05-API-KEY.md) dan [06-WEBHOOK](./06-WEBHOOK.md)); scheduler kirim terjadwal tetap di luar scope MVP teks/media + siaran saat ini (tidak ada modul scheduler di `internal/broadcast`/`internal/messaging`).
+- Webhook `message.*` dan autentikasi API Key **sudah** terimplementasi di luar modul ini (lihat [05-API-KEY](./05-API-KEY.md) dan [06-WEBHOOK](./06-WEBHOOK.md)); siaran terjadwal terimplementasi di plan 08 (lihat bagian “Siaran Terjadwal” di bawah; scheduler ada di `internal/broadcast/scheduler.go`, dijalankan goroutine di `cmd/worker` — bukan `cmd/dispatcher` yang khusus webhook).
 
 ### Verifikasi
 
@@ -155,6 +155,16 @@ Identifier teknis **tidak berubah**: tabel `broadcasts`/`broadcast_recipients`, 
 - Blok `Pesan` tetap dt/dd bertumpuk (isi multi-line); blok `File` tampil bila `content.media_name`/`media_path` terisi (kartu ikon per tipe mime + nama + label ekstensi, pola sama seperti langkah Konfirmasi). Belum ada tombol unduh — backend tidak mengekspos endpoint media per-broadcast.
 - Tabel & filter penerima serta footer "Menampilkan x–y dari n penerima" dihapus dari modal ini; `useBroadcastRecipients` tidak lagi dipakai (hook dibiarkan di `useBroadcasts.ts`).
 - Verifikasi: `npm run build` lolos (`tsc --noEmit` + `vite build`).
+
+## Siaran Terjadwal (plan 08, 2026-12-12)
+
+- Migrasi `0012_broadcast_schedule.sql`: kolom `broadcasts.scheduled_at` + status `scheduled` pada constraint + index parsial `broadcasts_due_idx`.
+- `POST /broadcasts` menerima `scheduled_at` opsional (JSON snake_case dan field form multipart, RFC3339). Validasi: minimal 1 menit dari sekarang, maksimal 1 tahun. Tanpa field itu perilaku lama (device wajib `connected`, langsung expand + enqueue). Dengan jadwal: status `scheduled`, penerima disimpan mentah berstatus `pending` tanpa job/pesan; device hanya wajib ada (status dicek ulang saat jatuh tempo).
+- Worker: goroutine scheduler di `cmd/worker` memanggil `broadcast.Service.RunScheduler` tiap 30 detik (batch maks 10 per siklus). Klaim per siaran memakai `FOR UPDATE SKIP LOCKED` dalam transaksi yang sama dengan expand, sehingga multi-instance aman dan idempoten. Saat jatuh tempo: normalisasi nomor (invalid/duplikat → `skipped`), `EnqueueManyInTx`, penerima valid → `queued` dengan `message_id`, status siaran `queued` (atau `failed` bila tidak ada yang valid). Device tidak terhubung saat jatuh tempo → penerima `failed` (`DEVICE_NOT_CONNECTED`) dan siaran `failed`. Terlewat >24 jam → siaran `failed`, penerima `failed` (`MISSED_SCHEDULE`), audit `broadcast.schedule_missed` (actor `system`).
+- `PATCH /broadcasts/:id`: hanya selama `scheduled`; mengubah `scheduled_at`/`text`/`name` (race aman: `UPDATE ... WHERE status='scheduled'`, selain itu `422 INVALID_STATE`). Audit `broadcast.schedule` (buat terjadwal) dan `broadcast.schedule_update`; realtime `broadcast.updated` kini juga membawa `scheduled_at`.
+- Cancel: `scheduled` ikut bisa dibatalkan (penerima `pending` → `skipped` `CANCELLED`, tanpa pesan/job). Biaya tetap per pesan berhasil terkirim saat eksekusi (plan 04) — tidak ada metering saat penjadwalan.
+- Frontend: wizard langkah Penerima menambah pilihan **Waktu kirim** (Kirim sekarang/Jadwalkan) dengan input `datetime-local` ber-zona waktu tenant (`lib/scheduleTime.ts`: konversi wall-clock tenant ↔ UTC) dan ringkasan “Akan dikirim …” di hint + langkah Konfirmasi. Daftar menampilkan badge `Terjadwal` dan waktu kirim pada kolom Waktu Pengiriman. Menu aksi siaran terjadwal: `Ubah jadwal` (modal edit jadwal + pesan) dan `Batalkan jadwal` (dialog konfirmasi). Detail menampilkan baris `Jadwal kirim` bila `scheduled_at` ada.
+- Verifikasi: unit test `TestValidateScheduleTime`; integration test `TestBroadcastScheduleIntegration` lolos di Docker lawan DB asli (masa depan belum mengirim, jatuh tempo expand 2 queued + 1 skipped, dua worker konkuren tanpa dobel, missed >24h `failed`, cancel scheduled tidak mengirim, update pada cancelled ditolak).
 
 ## Latency Pengiriman Broadcast (2026-12-10)
 

@@ -48,6 +48,7 @@ func (c *Clients) Ensure(ctx context.Context, deviceID string) (*whatsmeow.Clien
 
 	cli := whatsmeow.NewClient(dev, toLog(c.log.With("device_id", deviceID)))
 	cli.EnableAutoReconnect = false
+	cli.SetForceActiveDeliveryReceipts(true)
 	if c.onEvent != nil {
 		id := deviceID
 		cli.AddEventHandler(func(evt any) {

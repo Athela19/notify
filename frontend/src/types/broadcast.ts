@@ -2,6 +2,7 @@ import type { PageMeta } from './pagination.ts'
 
 export type BroadcastStatus =
   | 'draft'
+  | 'scheduled'
   | 'queued'
   | 'running'
   | 'completed'
@@ -26,6 +27,7 @@ export type Broadcast = {
   created_at: string
   started_at?: string | null
   finished_at?: string | null
+  scheduled_at?: string | null
   device_name?: string | null
 }
 
@@ -50,4 +52,11 @@ export type CreateBroadcastInput = {
   recipients: string[]
   file?: File | null
   csv?: File | null
+  scheduled_at?: string
+}
+
+export type UpdateBroadcastScheduleInput = {
+  scheduled_at?: string
+  text?: string
+  name?: string
 }

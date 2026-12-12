@@ -1,17 +1,58 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { patchBroadcastCaches } from '../hooks/useBroadcasts.ts'
 import { patchDeviceInLists } from '../hooks/useDevices.ts'
-import { patchDeviceInConversations, patchMessageCaches } from '../hooks/useMessages.ts'
+import {
+  patchConversationRead,
+  patchDeviceInConversations,
+  patchMessageCaches,
+} from '../hooks/useMessages.ts'
 import { useTenantRealtime, type TenantRealtimeEvent } from '../hooks/useTenantRealtime.ts'
+import { isActiveConversation } from '../lib/activeConversation.ts'
 import { setRealtimeConnected } from '../lib/realtimeStore.ts'
+import { conversationsApi } from '../services/messages.ts'
 
 export default function RealtimeProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
+  const markReadTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const markReadFor = useRef<string | null>(null)
 
-  useEffect(() => {
-    return () => setRealtimeConnected(false)
-  }, [])
+  useEffect(
+    () => () => {
+      setRealtimeConnected(false)
+      if (markReadTimer.current) {
+        clearTimeout(markReadTimer.current)
+      }
+    },
+    [],
+  )
+
+  const scheduleActiveMarkRead = useCallback(
+    (conversationId: string) => {
+      if (markReadTimer.current && markReadFor.current === conversationId) {
+        return
+      }
+      if (markReadTimer.current) {
+        clearTimeout(markReadTimer.current)
+      }
+      markReadFor.current = conversationId
+      markReadTimer.current = setTimeout(() => {
+        markReadTimer.current = null
+        markReadFor.current = null
+        if (!isActiveConversation(conversationId)) {
+          return
+        }
+        patchConversationRead(queryClient, conversationId)
+        void conversationsApi
+          .read(conversationId)
+          .catch(() => undefined)
+          .finally(() => {
+            void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          })
+      }, 300)
+    },
+    [queryClient],
+  )
 
   // Server does not replay missed events, so resync by refetching.
   const resync = useCallback(() => {
@@ -64,6 +105,7 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
           sent: event.sent,
           failed: event.failed,
           skipped: event.skipped,
+          scheduled_at: event.scheduled_at,
         })
         return
       }
@@ -80,6 +122,9 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
           created_at: event.created_at,
           to: event.to,
         })
+        if (event.direction === 'inbound' && isActiveConversation(event.conversation_id)) {
+          scheduleActiveMarkRead(event.conversation_id)
+        }
         return
       }
       if (event.type === 'message.updated') {
@@ -112,9 +157,12 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
           preview: event.preview,
           last_message_at: event.last_message_at,
         })
+        if (event.unread_count > 0 && isActiveConversation(event.conversation_id)) {
+          scheduleActiveMarkRead(event.conversation_id)
+        }
       }
     },
-    [queryClient],
+    [queryClient, scheduleActiveMarkRead],
   )
 
   useTenantRealtime({

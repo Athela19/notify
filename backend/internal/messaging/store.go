@@ -320,15 +320,16 @@ func (s *Store) FailSend(ctx context.Context, messageID, jobID, code, reason str
 }
 
 type BroadcastProgress struct {
-	ID       string
-	TenantID string
-	DeviceID string
-	Status   string
-	Total    int
-	Queued   int
-	Sent     int
-	Failed   int
-	Skipped  int
+	ID          string
+	TenantID    string
+	DeviceID    string
+	Status      string
+	Total       int
+	Queued      int
+	Sent        int
+	Failed      int
+	Skipped     int
+	ScheduledAt *time.Time
 }
 
 func markBroadcastRecipient(ctx context.Context, tx txish, messageID, status, code, reason string) (*BroadcastProgress, error) {
@@ -378,9 +379,9 @@ func markBroadcastRecipient(ctx context.Context, tx txish, messageID, status, co
 	}
 	var p BroadcastProgress
 	err = tx.QueryRow(ctx, `
-		SELECT id::text, tenant_id::text, device_id::text, status, total, queued, sent, failed, skipped
+		SELECT id::text, tenant_id::text, device_id::text, status, total, queued, sent, failed, skipped, scheduled_at
 		FROM broadcasts WHERE id = $1::uuid`, broadcastID).Scan(
-		&p.ID, &p.TenantID, &p.DeviceID, &p.Status, &p.Total, &p.Queued, &p.Sent, &p.Failed, &p.Skipped,
+		&p.ID, &p.TenantID, &p.DeviceID, &p.Status, &p.Total, &p.Queued, &p.Sent, &p.Failed, &p.Skipped, &p.ScheduledAt,
 	)
 	if err != nil {
 		return nil, err
@@ -401,6 +402,7 @@ func PublishBroadcastProgress(ctx context.Context, pool *pgxpool.Pool, p Broadca
 		"sent":         p.Sent,
 		"failed":       p.Failed,
 		"skipped":      p.Skipped,
+		"scheduled_at": p.ScheduledAt,
 	})
 	_ = realtime.Publish(ctx, pool, realtime.Event{
 		TenantID: p.TenantID,

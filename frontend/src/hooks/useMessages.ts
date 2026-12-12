@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
+import { isActiveConversation } from '../lib/activeConversation.ts'
 import {
   getRealtimeConnected,
   subscribeRealtimeConnected,
@@ -84,6 +85,14 @@ export function patchDeviceInConversations(
   )
 }
 
+export function patchConversationRead(queryClient: QueryClient, conversationId: string) {
+  queryClient.setQueriesData({ queryKey: ['conversations'] }, (prev: ConvCache | undefined) =>
+    mapConversations(prev, (rows) =>
+      rows.map((c) => (c.id === conversationId && c.unread_count !== 0 ? { ...c, unread_count: 0 } : c)),
+    ),
+  )
+}
+
 export function patchMessageCaches(
   queryClient: QueryClient,
   event:
@@ -124,12 +133,16 @@ export function patchMessageCaches(
       },
 ) {
   if (event.kind === 'conversation') {
+    const unreadCount = isActiveConversation(event.conversation_id) ? 0 : event.unread_count
     const patchRow = (row: Conversation): Conversation => ({
       ...row,
-      unread_count: event.unread_count,
+      unread_count: unreadCount,
       preview: event.preview ?? row.preview,
       last_message_at: event.last_message_at,
     })
+    const isStale = (row: Conversation): boolean =>
+      !!row.last_message_at &&
+      Date.parse(event.last_message_at) < Date.parse(row.last_message_at)
     queryClient.setQueriesData(
       { queryKey: ['conversations'] },
       (prev: ConvCache | undefined) => {
@@ -138,15 +151,23 @@ export function patchMessageCaches(
         }
         if ('pages' in prev) {
           let found: Conversation | null = null
+          let stale = false
           const pages = prev.pages.map((page) => {
             const taken = takeConversation(page.data.conversations ?? [], event.conversation_id)
             if (!taken) {
               return page
             }
             const [row, rest] = taken
+            if (isStale(row)) {
+              stale = true
+              return page
+            }
             found = patchRow(row)
             return { ...page, data: { ...page.data, conversations: rest } }
           })
+          if (stale) {
+            return prev
+          }
           if (!found) {
             void queryClient.invalidateQueries({ queryKey: ['conversations'] })
             return prev
@@ -172,6 +193,9 @@ export function patchMessageCaches(
           return prev
         }
         const [row, rest] = taken
+        if (isStale(row)) {
+          return prev
+        }
         return {
           ...prev,
           data: { ...prev.data, conversations: [patchRow(row), ...rest] },
@@ -292,7 +316,9 @@ export function patchMessageCaches(
       }
     },
   )
-  void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+  if (!(event.direction === 'inbound' && isActiveConversation(event.conversation_id))) {
+    void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+  }
   void queryClient.invalidateQueries({ queryKey: ['messages'] })
 }
 
@@ -408,7 +434,10 @@ export function useMarkRead() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: conversationsApi.read,
-    onSuccess: () => {
+    onMutate: (id) => {
+      patchConversationRead(qc, id)
+    },
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['conversations'] })
     },
   })

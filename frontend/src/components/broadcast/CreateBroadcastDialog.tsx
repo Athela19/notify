@@ -12,11 +12,14 @@ import type { Device } from '../../types/device.ts'
 import { cn } from '../../lib/cn.ts'
 import Button from '../ui/Button.tsx'
 import DetailRow from '../ui/DetailRow.tsx'
+import DateTimePicker from '../ui/DateTimePicker.tsx'
 import Dialog from '../ui/Dialog.tsx'
 import FileInput from '../ui/FileInput.tsx'
 import Input from '../ui/Input.tsx'
 import Select from '../ui/Select.tsx'
 import Textarea from '../ui/Textarea.tsx'
+import { useFormatDateTime, useTenantTimezone } from '../../hooks/useMe.ts'
+import { zonedInputToUTC } from '../../lib/scheduleTime.ts'
 
 type Step = 1 | 2 | 3
 
@@ -32,6 +35,7 @@ type Props = {
     recipients: string[]
     file?: File | null
     csv?: File | null
+    scheduled_at?: string
   }) => void
 }
 
@@ -68,6 +72,8 @@ function attachmentTypeLabel(file: File): string {
 }
 
 export default function CreateBroadcastDialog({ open, devices, loading, onClose, onSubmit }: Props) {
+  const timeZone = useTenantTimezone()
+  const formatDateTime = useFormatDateTime()
   const [step, setStep] = useState<Step>(1)
   const [deviceId, setDeviceId] = useState('')
   const [name, setName] = useState('')
@@ -77,6 +83,8 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
   const [file, setFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [csvError, setCsvError] = useState<string | null>(null)
+  const [sendMode, setSendMode] = useState<'now' | 'scheduled'>('now')
+  const [scheduleRaw, setScheduleRaw] = useState('')
   const wasOpen = useRef(false)
 
   useEffect(() => {
@@ -97,21 +105,41 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
     setFile(null)
     setFileError(null)
     setCsvError(null)
+    setSendMode('now')
+    setScheduleRaw('')
   }, [open, devices])
 
   const recipients = useMemo(() => splitRecipients(recipientsRaw), [recipientsRaw])
   const selectedDevice = devices.find((d) => d.id === deviceId)
   const canStep1 = !!deviceId && !!name.trim() && (recipients.length > 0 || !!csv)
+  const scheduledISO = sendMode === 'scheduled' && scheduleRaw ? zonedInputToUTC(scheduleRaw, timeZone) : null
+  const scheduleError = (() => {
+    if (sendMode !== 'scheduled') {
+      return undefined
+    }
+    if (!scheduledISO) {
+      return 'Jadwal tidak valid.'
+    }
+    const at = new Date(scheduledISO).getTime()
+    const now = Date.now()
+    if (at <= now + 60_000) {
+      return 'Jadwal minimal 1 menit dari sekarang.'
+    }
+    if (at > now + 366 * 24 * 60 * 60 * 1000) {
+      return 'Jadwal maksimal 1 tahun ke depan.'
+    }
+    return undefined
+  })()
   const canStep2 = !!text.trim() || !!file
   const AttachmentIcon = file ? attachmentIcon(file) : File
-  const canSubmit = canStep1 && canStep2 && !loading
+  const canSubmit = canStep1 && canStep2 && !scheduleError && !loading
 
   const title =
     step === 1 ? 'Tambah Siaran' : step === 2 ? 'Konten Siaran' : 'Konfirmasi Data'
 
   function goNext(event: FormEvent) {
     event.preventDefault()
-    if (step === 1 && canStep1) {
+    if (step === 1 && canStep1 && !scheduleError) {
       setStep(2)
       return
     }
@@ -131,6 +159,7 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
       recipients,
       file,
       csv,
+      scheduled_at: sendMode === 'scheduled' && scheduledISO ? scheduledISO : undefined,
     })
   }
 
@@ -165,6 +194,33 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
             required
           />
 
+          <Select
+            label="Waktu kirim"
+            value={sendMode}
+            onValueChange={(value) => setSendMode(value as 'now' | 'scheduled')}
+            options={[
+              { value: 'now', label: 'Kirim sekarang' },
+              { value: 'scheduled', label: 'Jadwalkan' },
+            ]}
+          />
+
+          {sendMode === 'scheduled' && (
+            <DateTimePicker
+              label="Tanggal dan waktu"
+              value={scheduleRaw}
+              onChange={setScheduleRaw}
+              timeZone={timeZone}
+              error={scheduleError}
+              hint={
+                scheduledISO && !scheduleError
+                  ? `Akan dikirim ${formatDateTime(scheduledISO)}${timeZone ? ` (${timeZone})` : ''}`
+                  : timeZone
+                    ? `Zona waktu: ${timeZone}`
+                    : undefined
+              }
+            />
+          )}
+
           <Textarea
             label="Penerima"
             value={recipientsRaw}
@@ -197,7 +253,7 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
             <Button type="button" variant="outline" onClick={onClose}>
               Batal
             </Button>
-            <Button type="submit" disabled={!canStep1}>
+            <Button type="submit" disabled={!canStep1 || !!scheduleError}>
               Lanjut
             </Button>
           </div>
@@ -249,6 +305,12 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
             <hr className="border-neutral-200" />
             <DetailRow label="Nama">{name.trim()}</DetailRow>
             <hr className="border-neutral-200" />
+            <DetailRow label="Waktu kirim">
+              {sendMode === 'scheduled' && scheduledISO
+                ? formatDateTime(scheduledISO)
+                : 'Kirim sekarang'}
+            </DetailRow>
+            <hr className="border-neutral-200" />
             <DetailRow label="Jumlah nomor">
               {recipients.length > 0 ? `${recipients.length} nomor` : '—'}
               {csv ? `${recipients.length > 0 ? ' + ' : ''}${csv.name}` : ''}
@@ -293,7 +355,7 @@ export default function CreateBroadcastDialog({ open, devices, loading, onClose,
               Kembali
             </Button>
             <Button type="button" loading={loading} disabled={!canSubmit} onClick={submit}>
-              Mulai siaran
+              {sendMode === 'scheduled' ? 'Jadwalkan siaran' : 'Mulai siaran'}
             </Button>
           </div>
         </div>

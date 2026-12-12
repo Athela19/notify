@@ -83,6 +83,23 @@ func publishConversationUpdated(ctx context.Context, pool txish, tenantID, devic
 	})
 }
 
+func publishMarkReadCommand(ctx context.Context, pool txish, tenantID, deviceID, conversationID, chatJID string, providerIDs []string, at time.Time) error {
+	body, _ := json.Marshal(map[string]any{
+		"op":              "mark_read",
+		"tenant_id":       tenantID,
+		"conversation_id": conversationID,
+		"chat_jid":        chatJID,
+		"message_ids":     providerIDs,
+		"timestamp":       at.UTC().Format(time.RFC3339Nano),
+	})
+	return realtime.Publish(ctx, pool, realtime.Event{
+		TenantID: tenantID,
+		DeviceID: deviceID,
+		Type:     "command",
+		Payload:  string(body),
+	})
+}
+
 func (s *Store) publishStatusByID(ctx context.Context, messageID string) {
 	var tenantID, deviceID, convID, status string
 	var failCode, failReason *string

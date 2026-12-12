@@ -31,6 +31,7 @@ import {
   useReply,
 } from '../hooks/useMessages.ts'
 import { useFormatDateTime, useTenantTimezone } from '../hooks/useMe.ts'
+import { getActiveConversationId, setActiveConversationId } from '../lib/activeConversation.ts'
 import { cn } from '../lib/cn.ts'
 import { errorMessage } from '../lib/errors.ts'
 import { formatListTime } from '../lib/format.ts'
@@ -160,10 +161,15 @@ export default function Messages() {
   }, [thread.data])
 
   useEffect(() => {
-    if (!selected) {
-      return
+    setActiveConversationId(selected)
+    if (selected) {
+      markRead.mutate(selected)
     }
-    markRead.mutate(selected)
+    return () => {
+      if (getActiveConversationId() === selected) {
+        setActiveConversationId(null)
+      }
+    }
   }, [selected])
 
   useEffect(() => {
@@ -358,7 +364,9 @@ export default function Messages() {
                       <p className="truncate text-[0.8125rem] text-neutral-500">
                         {c.preview || '—'}
                       </p>
-                      {c.unread_count > 0 && <Badge tone="info">{c.unread_count}</Badge>}
+                      {c.unread_count > 0 && selected !== c.id && (
+                        <Badge tone="info">{c.unread_count}</Badge>
+                      )}
                     </div>
                   </div>
                 </ListRowButton>

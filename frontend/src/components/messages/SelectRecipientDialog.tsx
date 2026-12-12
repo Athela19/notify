@@ -124,7 +124,6 @@ export default function SelectRecipientDialog({
     <Dialog
       open={open}
       title="Pilih nomor"
-      description="Pilih chat yang sudah ada, atau lanjut dengan nomor baru."
       onClose={onClose}
       className="max-w-lg"
       header={

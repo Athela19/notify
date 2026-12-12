@@ -30,6 +30,7 @@ export type BroadcastPatch = {
   sent: number
   failed: number
   skipped: number
+  scheduled_at?: string | null
 }
 
 export function patchBroadcastCaches(queryClient: QueryClient, patch: BroadcastPatch) {
@@ -50,6 +51,7 @@ export function patchBroadcastCaches(queryClient: QueryClient, patch: BroadcastP
       sent: patch.sent,
       failed: patch.failed,
       skipped: patch.skipped,
+      scheduled_at: patch.scheduled_at ?? broadcasts[idx].scheduled_at,
     }
     return { ...prev, data: { ...prev.data, broadcasts } }
   })
@@ -68,6 +70,7 @@ export function patchBroadcastCaches(queryClient: QueryClient, patch: BroadcastP
         sent: patch.sent,
         failed: patch.failed,
         skipped: patch.skipped,
+        scheduled_at: patch.scheduled_at ?? prev.broadcast.scheduled_at,
       },
     }
   })
@@ -108,7 +111,7 @@ export function useBroadcast(id: string | null) {
     enabled: !!id,
     refetchInterval: (q) => {
       const status = q.state.data?.broadcast.status
-      const active = status === 'queued' || status === 'running'
+      const active = status === 'scheduled' || status === 'queued' || status === 'running'
       if (!active) {
         return false
       }
@@ -149,6 +152,18 @@ export function useCreateBroadcast() {
       void qc.invalidateQueries({ queryKey: ['broadcasts'] })
       void qc.invalidateQueries({ queryKey: ['messages'] })
       void qc.invalidateQueries({ queryKey: ['conversations'] })
+    },
+  })
+}
+
+export function useUpdateBroadcastSchedule() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: { scheduled_at?: string; text?: string; name?: string } }) =>
+      broadcastsApi.updateSchedule(id, input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['broadcasts'] })
+      void qc.invalidateQueries({ queryKey: ['broadcast'] })
     },
   })
 }

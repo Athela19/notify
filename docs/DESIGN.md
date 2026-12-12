@@ -267,7 +267,7 @@ The source of truth for UI primitives is `frontend/src/components/ui`. Pages, di
 | Data list, responsive list, table | `DataList`, `ResponsiveDataList`, `DataTable` |
 | Loading, empty, error state | `Skeleton`, `DataListSkeleton`, `ListEmptyState`, `ListErrorState`, `EmptyState` |
 | Status and data type display | `StatusBadge`, `Badge` |
-| Form controls | `Input`, `Select`, `Textarea`, `FileInput`, `Checkbox` |
+| Form controls | `Input`, `Select`, `Textarea`, `FileInput`, `Checkbox`, `DateTimePicker` |
 | KPI / statistic card | `StatCard` |
 | Avatar and identity display | `Avatar` |
 | Detail rows | `DetailRow` |
@@ -299,7 +299,7 @@ Rules:
 3. Page-based pagination uses **10 items per page** (`PER_PAGE = 10`) on desktop for all list pages. Mobile lists use infinite scroll, fetch 10 items per load, and must not render a pagination footer.
 4. Row action columns use `RowActionsMenu` with the vertical three-dot icon (`MoreVertical`) opening a dropdown menu.
 5. Section titles inside cards keep their `SectionHeader` styling; only page headers follow rule 1.
-6. Page headers have **no description**: `PageHeader` renders the title (and optional `actions`) only. Do not pass a description or welcome text; explanatory text belongs inside the relevant card or dialog body, short and specific.
+6. **No header carries a short description — anywhere.** Page headers (`PageHeader`), section headers (`SectionHeader`), auth titles (`PageTitle`), and every modal header (detail, create/edit, confirmation/action via `Dialog`/`DetailDialog`) render the **title only** (plus optional `actions` and, for list dialogs, search/filter controls in the `Dialog` header slot). Do not add a subtitle, short description, welcome text, or explanatory sentence under any title. The shared primitives accept no description prop, so this is enforced structurally — do not re-add one. Contextual or consequential information belongs in the body as short, specific content: `DetailRow` lists in detail bodies, `ModalMessage`/`Alert` for confirmation and action consequences, and field `hint`s in forms (for example the recipient shown in the compose form's destination field, or the endpoint URL inside the deliveries dialog filter panel).
 7. Pages with submenus/tabs place the tab bar in the **second position** — directly below the page title and above the search/filter card — so switching tabs never shifts the tab bar's position. Search/filter for the active tab renders below the tabs.
 8. Detail views open through the shared `DetailDialog` (modal), not as separate detail pages, unless the detail needs its own route for deep-linking. Detail bodies use `DetailRow` lists without statistic cards; destructive/status actions sit at the very bottom of the modal.
 
@@ -463,8 +463,7 @@ Specifications:
 - On short viewports the panel scrolls internally with `max-height: calc(100dvh - 2rem)`.
 
 Requirements:
-- Clear title.
-- Short description when necessary.
+- Clear title only — no short description or subtitle under the title (§6.0 rule 6). Information needed to act (recipient, endpoint URL, consequence of the action) goes in the dialog body (`ModalMessage`, `Alert`, `DetailRow`), never in the header.
 - Explicit close button.
 - Clear primary and secondary actions.
 - Proper keyboard interaction.
@@ -472,7 +471,7 @@ Requirements:
 - Action buttons inside dialogs are text-only without icons (loading spinner while processing is allowed).
 - Detail dialogs must use the shared `DetailDialog` component instead of a hand-built `Dialog` shell, so loading skeleton, error text, and the `DetailRow` list layout stay identical everywhere.
 
-Destructive confirmations must clearly explain the consequence.
+Destructive confirmations must clearly explain the consequence — in the dialog body (`ModalMessage`), not as a header description.
 
 ### 6.8 Dropdown
 
@@ -492,7 +491,7 @@ The dashboard provides a quick overview of important information.
 ### 7.1 Page Header
 
 Structure:
-- Page title only — no description and no welcome message on page headers.
+- Page title only — no description and no welcome message on any header (page, section, or modal); see §6.0 rule 6.
 - Optional contextual actions.
 - Optional search/filter controls.
 
@@ -753,6 +752,7 @@ src/
 │   │   ├── DataList.tsx
 │   │   ├── DataListSkeleton.tsx
 │   │   ├── DataTable.tsx
+│   │   ├── DateTimePicker.tsx
 │   │   ├── DetailDialog.tsx
 │   │   ├── DetailRow.tsx
 │   │   ├── Dialog.tsx
@@ -799,7 +799,8 @@ Feature components may compose shared primitives, but must not fork their visual
 - This document (`DESIGN.md`) is the single source of truth for design. Existing code is **not** a design reference: when code and this document disagree, follow this document and fix the code, or revise this document first in the same change with a written reason. Never copy a divergent one-off pattern from a page into new work.
 - Use shared `components/ui` primitives for every title, search, filter, button, form control, data list, dialog, menu, empty state, badge, and pagination. Always prefer the shared component over hand-built markup; a pattern needed twice must be extracted into `components/ui` and documented in §6.0 and §13.1.
 - All labels, buttons, menu items, toasts, hints, and error/empty messages use short, clear Bahasa Indonesia (§6.0). Action buttons and menu items inside modals carry no icons.
-- Page headers carry no description. Tabbed pages keep the tab bar in the second position (below the title, above search/filter). All detail modals use the shared `DetailDialog`.
+- Date/time input always uses the shared `DateTimePicker` (calendar popover + hour/minute selects, tenant timezone). Do not use the browser-native `datetime-local` input in pages; raw `<input>`/`<select>` for the picker live only inside the `ui` primitive.
+- No header carries a short description — page, section, auth, and every modal (detail, create/edit, confirmation/action): title only, enforced structurally because `PageTitle`, `PageHeader`, `SectionHeader`, and `Dialog` accept no description. Contextual/consequential text belongs in the body (`DetailRow`, `ModalMessage`, `Alert`, field `hint`). Tabbed pages keep the tab bar in the second position (below the title, above search/filter). All detail modals use the shared `DetailDialog`.
 - Put page search/filter controls in `PageHeader` (`toolbar` or `filters`) or `ListToolbar variant="header"` above the list.
 - Do not put search/filter controls inside `DataList`, `DataTable`, a list card body, or a dialog list body.
 - Use `Dialog` `header` for search/filter controls that belong to a list inside a dialog.
@@ -843,6 +844,7 @@ Before implementing a new page, verify:
 - Keep search/filter in the page header, outside the data list card.
 - Treat this document as the design source of truth; align code to it, and extract any repeated pattern into `components/ui` (documented in §6.0/§13.1).
 - Use `DetailDialog` for every detail modal, text-only actions inside modals, and short clear Bahasa Indonesia labels.
+- Keep every header title-only (page, section, auth, modal detail/create/edit/confirmation); put context in the body instead.
 
 ### Don't
 
@@ -857,7 +859,7 @@ Before implementing a new page, verify:
 - Do not sacrifice usability for visual appearance.
 - Do not hand-build buttons, inputs, selects, search fields, filters, titles, tables, dialogs, or pagination outside `components/ui`.
 - Do not place search/filter controls inside a data list or dialog list body.
-- Do not add a description/welcome text to page headers, move the tab bar between tabs, or put icons on modal action buttons/menu items.
+- Do not add a short description, subtitle, or welcome text to any header (page, section, auth, or modal), move the tab bar between tabs, or put icons on modal action buttons/menu items.
 - Do not treat existing code as the design reference, and do not copy a one-off pattern from a page when this document or a shared component already defines the pattern.
 
 ---

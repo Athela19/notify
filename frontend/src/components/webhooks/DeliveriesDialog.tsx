@@ -92,11 +92,13 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
     <Dialog
       open={endpoint !== null}
       title="Riwayat delivery"
-      description={endpoint?.url}
       onClose={onClose}
       className="max-w-7xl"
       header={
         <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+          {endpoint?.url && (
+            <p className="mb-3 break-all font-mono text-xs text-neutral-600">{endpoint.url}</p>
+          )}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <Select
               label="Status"

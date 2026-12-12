@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"sync"
 
+	"notifwa/internal/broadcast"
+	"notifwa/internal/messaging"
 	"notifwa/internal/platform/app"
 	"notifwa/internal/platform/config"
 	"notifwa/internal/platform/db"
@@ -57,6 +59,15 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		defer wg.Done()
 		if err := retentionRunner.Run(retentionCtx); err != nil && retentionCtx.Err() == nil {
 			log.Error("retention job stopped", "error", err)
+		}
+	}()
+
+	broadcastSvc := broadcast.New(pool, messaging.New(pool, log))
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if err := broadcastSvc.RunScheduler(retentionCtx); err != nil && retentionCtx.Err() == nil {
+			log.Error("broadcast scheduler stopped", "error", err)
 		}
 	}()
 

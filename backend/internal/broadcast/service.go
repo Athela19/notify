@@ -74,12 +74,17 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 	if len([]rune(text)) > 4096 {
 		return Broadcast{}, invalid("text", "Pesan terlalu panjang.")
 	}
+	if in.ScheduledAt != nil {
+		if err := validateScheduleTime(*in.ScheduledAt, time.Now()); err != nil {
+			return Broadcast{}, err
+		}
+	}
 
 	status, country, err := s.msg.DeviceCountry(ctx, tenant.ID, in.DeviceID)
 	if err != nil {
 		return Broadcast{}, ErrNotFound
 	}
-	if status != "connected" {
+	if in.ScheduledAt == nil && status != "connected" {
 		return Broadcast{}, ErrDeviceNotConnected
 	}
 
@@ -104,16 +109,48 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 	}
 	defer tx.Rollback(ctx)
 
+	initialStatus := "queued"
+	if in.ScheduledAt != nil {
+		initialStatus = "scheduled"
+	}
 	b, err := s.repo.Insert(ctx, tx, Broadcast{
-		TenantID: tenant.ID,
-		DeviceID: in.DeviceID,
-		Name:     name,
-		Type:     msgType,
-		Content:  contentJSON,
-		Status:   "queued",
+		TenantID:    tenant.ID,
+		DeviceID:    in.DeviceID,
+		Name:        name,
+		Type:        msgType,
+		Content:     contentJSON,
+		Status:      initialStatus,
+		ScheduledAt: in.ScheduledAt,
 	})
 	if err != nil {
 		return Broadcast{}, err
+	}
+
+	if in.ScheduledAt != nil {
+		recipients := make([]Recipient, 0, len(raw))
+		for _, rawPhone := range raw {
+			recipients = append(recipients, Recipient{
+				BroadcastID: b.ID,
+				TenantID:    tenant.ID,
+				PhoneNumber: rawPhone,
+				Status:      "pending",
+			})
+		}
+		if err := s.repo.InsertRecipients(ctx, tx, recipients); err != nil {
+			return Broadcast{}, err
+		}
+		if err := s.repo.UpdateCounts(ctx, tx, b.ID, len(recipients), 0, 0, 0, 0, "scheduled"); err != nil {
+			return Broadcast{}, err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return Broadcast{}, err
+		}
+		out, err := s.repo.Get(ctx, tenant.ID, b.ID)
+		if err != nil {
+			return Broadcast{}, err
+		}
+		s.publishProgress(ctx, out)
+		return out, nil
 	}
 
 	queued, sent, failed, skipped := 0, 0, 0, 0
@@ -333,6 +370,72 @@ func validateQuery(q string) error {
 	return nil
 }
 
+func validateScheduleTime(at, now time.Time) error {
+	if !at.After(now.Add(time.Minute)) {
+		return invalid("scheduled_at", "Jadwal minimal 1 menit dari sekarang.")
+	}
+	if at.After(now.AddDate(1, 0, 0)) {
+		return invalid("scheduled_at", "Jadwal maksimal 1 tahun ke depan.")
+	}
+	return nil
+}
+
+func (s *Service) publishProgress(ctx context.Context, out Broadcast) {
+	messaging.PublishBroadcastProgress(ctx, s.pool, messaging.BroadcastProgress{
+		ID: out.ID, TenantID: out.TenantID, DeviceID: out.DeviceID, Status: out.Status,
+		Total: out.Total, Queued: out.Queued, Sent: out.Sent, Failed: out.Failed, Skipped: out.Skipped,
+		ScheduledAt: out.ScheduledAt,
+	})
+}
+
+func (s *Service) UpdateSchedule(ctx context.Context, user auth.User, tenantID, id string, in UpdateInput) (Broadcast, error) {
+	if err := requireVerified(user); err != nil {
+		return Broadcast{}, err
+	}
+	if !validUUID(id) {
+		return Broadcast{}, ErrNotFound
+	}
+	b, err := s.repo.Get(ctx, tenantID, id)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	if b.Status != "scheduled" {
+		return Broadcast{}, ErrInvalidState
+	}
+	if in.ScheduledAt != nil {
+		if err := validateScheduleTime(*in.ScheduledAt, time.Now()); err != nil {
+			return Broadcast{}, err
+		}
+		b.ScheduledAt = in.ScheduledAt
+	}
+	if in.Name != nil && strings.TrimSpace(*in.Name) != "" {
+		b.Name = strings.TrimSpace(*in.Name)
+	}
+	if in.Text != nil {
+		var content map[string]string
+		if err := json.Unmarshal(b.Content, &content); err != nil {
+			content = map[string]string{}
+		}
+		text := strings.TrimSpace(*in.Text)
+		hasMedia := strings.TrimSpace(content["media_path"]) != ""
+		if !hasMedia && text == "" {
+			return Broadcast{}, invalid("text", "Pesan tidak boleh kosong.")
+		}
+		if len([]rune(text)) > 4096 {
+			return Broadcast{}, invalid("text", "Pesan terlalu panjang.")
+		}
+		content["text"] = text
+		raw, _ := json.Marshal(content)
+		b.Content = raw
+	}
+	out, err := s.repo.UpdateSchedule(ctx, tenantID, b)
+	if err != nil {
+		return Broadcast{}, err
+	}
+	s.publishProgress(ctx, out)
+	return out, nil
+}
+
 func (s *Service) Cancel(ctx context.Context, user auth.User, tenantID, id string) (Broadcast, error) {
 	if err := requireVerified(user); err != nil {
 		return Broadcast{}, err
@@ -344,7 +447,7 @@ func (s *Service) Cancel(ctx context.Context, user auth.User, tenantID, id strin
 	if err != nil {
 		return Broadcast{}, err
 	}
-	if b.Status != "queued" && b.Status != "running" {
+	if b.Status != "scheduled" && b.Status != "queued" && b.Status != "running" {
 		return Broadcast{}, ErrInvalidState
 	}
 	if _, err := s.repo.CancelOpen(ctx, tenantID, id); err != nil {

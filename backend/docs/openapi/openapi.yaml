@@ -271,6 +271,8 @@ components:
       $ref: './components/schemas.yaml#/Recipient'
     BroadcastCreateInput:
       $ref: './components/schemas.yaml#/BroadcastCreateInput'
+    BroadcastUpdateInput:
+      $ref: './components/schemas.yaml#/BroadcastUpdateInput'
     BroadcastCreateMultipart:
       $ref: './components/schemas.yaml#/BroadcastCreateMultipart'
     BroadcastData:

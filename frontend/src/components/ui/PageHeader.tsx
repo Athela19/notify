@@ -6,7 +6,6 @@ import SearchFilterBar from './SearchFilterBar.tsx'
 
 type Props = {
   title: string
-  description?: string
   search?: ReactNode
   filters?: ReactNode
   toolbar?: ReactNode
@@ -17,7 +16,6 @@ type Props = {
 
 export default function PageHeader({
   title,
-  description,
   search,
   filters,
   toolbar,
@@ -37,7 +35,6 @@ export default function PageHeader({
       >
         <PageTitle
           title={title}
-          description={description}
           className="shrink-0"
           titleClassName={titleClassName}
         />

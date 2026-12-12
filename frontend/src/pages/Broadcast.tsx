@@ -1,8 +1,10 @@
 import { Megaphone, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import ConfirmActionDialog from '../components/devices/ConfirmActionDialog.tsx'
 import BroadcastActionsMenu from '../components/broadcast/BroadcastActionsMenu.tsx'
 import BroadcastDetailDialog from '../components/broadcast/BroadcastDetailDialog.tsx'
 import CreateBroadcastDialog from '../components/broadcast/CreateBroadcastDialog.tsx'
+import EditScheduleDialog from '../components/broadcast/EditScheduleDialog.tsx'
 import Button from '../components/ui/Button.tsx'
 import FilterSelect from '../components/ui/FilterSelect.tsx'
 import ListEmptyState from '../components/ui/ListEmptyState.tsx'
@@ -18,6 +20,7 @@ import {
   useBroadcasts,
   useCancelBroadcast,
   useCreateBroadcast,
+  useUpdateBroadcastSchedule,
 } from '../hooks/useBroadcasts.ts'
 import { useDevices } from '../hooks/useDevices.ts'
 import { useListState, useMobileRows } from '../hooks/useListState.ts'
@@ -51,6 +54,8 @@ export default function BroadcastPage() {
   const list = useListState({ initialFilters: { device_id: '', status: '' } })
   const [openCreate, setOpenCreate] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [editTarget, setEditTarget] = useState<Broadcast | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<Broadcast | null>(null)
   const statusFilter = list.filters.status as '' | BroadcastStatus
   const hasActiveFilter =
     list.query.length > 0 || list.filters.device_id !== '' || statusFilter !== ''
@@ -69,6 +74,7 @@ export default function BroadcastPage() {
   const detail = useBroadcast(selectedId)
   const create = useCreateBroadcast()
   const cancel = useCancelBroadcast()
+  const updateSchedule = useUpdateBroadcastSchedule()
 
   const deviceOptions = devices.data?.devices ?? []
   const rows = broadcasts.data?.data.broadcasts ?? []
@@ -92,22 +98,34 @@ export default function BroadcastPage() {
     }
   }, [broadcasts.isError, broadcasts.error, toast])
 
-  function handleCancel(id: string) {
-    cancel.mutate(id, {
+  function handleCancel(broadcast: Broadcast) {
+    cancel.mutate(broadcast.id, {
       onSuccess: () =>
         toast.push({
-          title: 'Siaran dibatalkan',
-          message: 'Sisa antrean dihentikan.',
+          title: 'Dibatalkan',
+          message:
+            broadcast.status === 'scheduled'
+              ? 'Jadwal dibatalkan. Tidak ada pesan terkirim.'
+              : 'Sisa antrean dihentikan.',
           tone: 'success',
         }),
       onError: (err) =>
-        toast.push({ title: 'Gagal membatalkan', message: errorMessage(err), tone: 'error' }),
+        toast.push({ title: 'Gagal', message: errorMessage(err), tone: 'error' }),
     })
+  }
+
+  function requestCancel(broadcast: Broadcast) {
+    if (broadcast.status === 'scheduled') {
+      setCancelTarget(broadcast)
+      return
+    }
+    handleCancel(broadcast)
   }
 
   const menuProps = {
     onDetail: (broadcast: Broadcast) => setSelectedId(broadcast.id),
-    onCancel: (broadcast: Broadcast) => handleCancel(broadcast.id),
+    onCancel: (broadcast: Broadcast) => requestCancel(broadcast),
+    onEditSchedule: (broadcast: Broadcast) => setEditTarget(broadcast),
   }
 
   const emptyContent = showEmpty ? (
@@ -235,7 +253,9 @@ export default function BroadcastPage() {
               {formatDateTime(broadcast.created_at)}
             </span>
             <span className="truncate text-neutral-600" role="cell">
-              {formatDateTime(broadcast.finished_at)}
+              {broadcast.status === 'scheduled' && broadcast.scheduled_at
+                ? formatDateTime(broadcast.scheduled_at)
+                : formatDateTime(broadcast.finished_at)}
             </span>
             <span className="flex justify-end" role="cell">
               <BroadcastActionsMenu broadcast={broadcast} {...menuProps} />
@@ -273,7 +293,11 @@ export default function BroadcastPage() {
               </div>
               <div>
                 <dt>Waktu Pengiriman</dt>
-                <dd className="text-neutral-700">{formatDateTime(broadcast.finished_at)}</dd>
+                <dd className="text-neutral-700">
+                  {broadcast.status === 'scheduled' && broadcast.scheduled_at
+                    ? formatDateTime(broadcast.scheduled_at)
+                    : formatDateTime(broadcast.finished_at)}
+                </dd>
               </div>
             </dl>
           </>
@@ -291,8 +315,11 @@ export default function BroadcastPage() {
               setOpenCreate(false)
               setSelectedId(res.broadcast.id)
               toast.push({
-                title: 'Siaran dibuat',
-                message: 'Pesan masuk antrean pengiriman.',
+                title: res.broadcast.status === 'scheduled' ? 'Terjadwal' : 'Siaran dibuat',
+                message:
+                  res.broadcast.status === 'scheduled'
+                    ? 'Akan dikirim sesuai jadwal.'
+                    : 'Pesan masuk antrean pengiriman.',
                 tone: 'success',
               })
             },
@@ -312,9 +339,49 @@ export default function BroadcastPage() {
         loadingCancel={cancel.isPending}
         onClose={() => setSelectedId(null)}
         onCancel={() => {
-          if (selectedId) {
-            handleCancel(selectedId)
+          if (detail.data?.broadcast) {
+            requestCancel(detail.data.broadcast)
           }
+        }}
+      />
+
+      <ConfirmActionDialog
+        open={!!cancelTarget}
+        title="Batalkan jadwal?"
+        description="Siaran terjadwal dibatalkan dan tidak ada pesan yang dikirim."
+        confirmLabel="Batalkan jadwal"
+        destructive
+        loading={cancel.isPending}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={() => {
+          if (!cancelTarget) {
+            return
+          }
+          handleCancel(cancelTarget)
+          setCancelTarget(null)
+        }}
+      />
+
+      <EditScheduleDialog
+        open={!!editTarget}
+        broadcast={editTarget}
+        loading={updateSchedule.isPending}
+        onClose={() => setEditTarget(null)}
+        onSubmit={(input) => {
+          if (!editTarget) {
+            return
+          }
+          updateSchedule.mutate(
+            { id: editTarget.id, input },
+            {
+              onSuccess: () => {
+                setEditTarget(null)
+                toast.push({ title: 'Tersimpan', message: 'Jadwal diperbarui.', tone: 'success' })
+              },
+              onError: (err) =>
+                toast.push({ title: 'Gagal', message: errorMessage(err), tone: 'error' }),
+            },
+          )
         }}
       />
     </section>

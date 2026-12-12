@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Button from '../ui/Button.tsx'
 import Dialog from '../ui/Dialog.tsx'
+import { ModalMessage } from '../ui/ModalStage.tsx'
 import Textarea from '../ui/Textarea.tsx'
 import { useToast } from '../ui/Toast.tsx'
 import { useSetTenantStatus } from '../../hooks/useAdmin.ts'
@@ -50,17 +51,15 @@ export default function TenantStatusDialog({ tenant, onClose }: Props) {
   }
 
   return (
-    <Dialog
-      open
-      title={suspend ? 'Tangguhkan?' : 'Aktifkan?'}
-      description={
-        suspend
-          ? `Tenant “${tenant.name}” berhenti mengirim dan sesinya ditolak.`
-          : `Tenant “${tenant.name}” aktif lagi.`
-      }
-      onClose={onClose}
-    >
+    <Dialog open title={suspend ? 'Tangguhkan?' : 'Aktifkan?'} onClose={onClose}>
       <div className="space-y-4">
+        <ModalMessage
+          detail={
+            suspend
+              ? `Tenant “${tenant.name}” berhenti mengirim dan sesinya ditolak.`
+              : `Tenant “${tenant.name}” aktif lagi.`
+          }
+        />
         <Textarea
           label="Alasan"
           value={reason}

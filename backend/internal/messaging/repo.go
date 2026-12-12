@@ -531,16 +531,87 @@ func (r *Repo) ConvMessages(ctx context.Context, tenantID, convID, cursor string
 }
 
 func (r *Repo) MarkRead(ctx context.Context, tenantID, convID string) error {
-	tag, err := r.pool.Exec(ctx, `
-		UPDATE conversations SET unread_count = 0, updated_at = now()
-		WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, convID)
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
+	defer tx.Rollback(ctx)
+
+	var deviceID string
+	var contactID string
+	var prevUnread int
+	var lastID *string
+	var lastAt time.Time
+	err = tx.QueryRow(ctx, `
+		SELECT device_id::text, contact_id::text, unread_count, last_message_id::text,
+			COALESCE(last_message_at, now())
+		FROM conversations
+		WHERE tenant_id = $1::uuid AND id = $2::uuid
+		FOR UPDATE`, tenantID, convID).
+		Scan(&deviceID, &contactID, &prevUnread, &lastID, &lastAt)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
-	return nil
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE conversations SET unread_count = 0, updated_at = now()
+		WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, convID); err != nil {
+		return err
+	}
+	if prevUnread > 0 {
+		preview := "—"
+		if lastID != nil {
+			var content json.RawMessage
+			var msgType string
+			if err := tx.QueryRow(ctx, `
+				SELECT content, type FROM messages WHERE id = $1::uuid`, *lastID).
+				Scan(&content, &msgType); err == nil {
+				preview = previewFromContent(content, msgType)
+			}
+		}
+		if err := publishConversationUpdated(ctx, tx, tenantID, deviceID, convID, 0, preview, lastAt); err != nil {
+			return err
+		}
+	}
+	if err := publishPendingReadReceipt(ctx, tx, tenantID, deviceID, convID, contactID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func publishPendingReadReceipt(ctx context.Context, tx pgx.Tx, tenantID, deviceID, convID, contactID string) error {
+	rows, err := tx.Query(ctx, `
+		SELECT provider_message_id FROM messages
+		WHERE tenant_id = $1::uuid AND conversation_id = $2::uuid
+			AND direction = 'inbound' AND provider_message_id IS NOT NULL
+			AND read_at IS NULL AND hidden_at IS NULL
+		ORDER BY created_at ASC
+		LIMIT 100`, tenantID, convID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	ids := make([]string, 0, 16)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	var chatJID string
+	if err := tx.QueryRow(ctx, `SELECT jid FROM contacts WHERE id = $1::uuid`, contactID).Scan(&chatJID); err != nil {
+		return err
+	}
+	return publishMarkReadCommand(ctx, tx, tenantID, deviceID, convID, chatJID, ids, time.Now())
 }
 
 func (r *Repo) ContactPhone(ctx context.Context, tenantID, contactID string) (string, error) {

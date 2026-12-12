@@ -55,7 +55,6 @@ export default function ComposeMessageDialog({
     <Dialog
       open={open && !!recipient}
       title="Tulis pesan"
-      description={recipient ? `Kirim pesan ke ${recipient.display}` : undefined}
       onClose={onClose}
       className="max-w-lg"
     >

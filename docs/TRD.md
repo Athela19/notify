@@ -236,7 +236,8 @@ Versioning: versi mayor pada path (`/v1`). Breaking change hanya pada versi baru
 | GET | `/messages/:id` | Detail pesan + riwayat status |
 | POST | `/messages/:id/resend` | Kirim ulang pesan `failed` (membuat pesan baru yang merujuk yang lama) |
 | GET | `/broadcasts` | List siaran (page) |
-| POST | `/broadcasts` | Buat siaran + enqueue (`202`) |
+| POST | `/broadcasts` | Buat siaran + enqueue (`202`); opsional `scheduled_at` (RFC3339, 1 menit–1 tahun) untuk siaran terjadwal |
+| PATCH | `/broadcasts/:id` | Ubah jadwal/konten siaran berstatus `scheduled` |
 | GET | `/broadcasts/:id` | Detail + counter |
 | GET | `/broadcasts/:id/recipients` | Penerima siaran |
 | POST | `/broadcasts/:id/cancel` | Batalkan sisa antrean |

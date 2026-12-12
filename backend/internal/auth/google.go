@@ -15,9 +15,15 @@ import (
 
 const (
 	googleAuthURL    = "https://accounts.google.com/o/oauth2/v2/auth"
-	googleTokenURL   = "https://oauth2.googleapis.com/token"
-	googleUserURL    = "https://www.googleapis.com/oauth2/v3/userinfo"
 	oauthStateCookie = "notify_oauth_state"
+)
+
+// googleTokenURL dan googleUserURL adalah variabel (bukan konstanta)
+// supaya test dapat mengarahkan exchange OAuth ke server palsu lokal
+// tanpa mengubah permukaan publik Service.
+var (
+	googleTokenURL = "https://oauth2.googleapis.com/token"
+	googleUserURL  = "https://www.googleapis.com/oauth2/v3/userinfo"
 )
 
 type googleProfile struct {

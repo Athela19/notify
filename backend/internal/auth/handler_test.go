@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFailHidesEmailErrorAndLogsCause(t *testing.T) {
@@ -34,6 +35,47 @@ func TestFailHidesEmailErrorAndLogsCause(t *testing.T) {
 	for _, want := range []string{"EMAIL_UNAVAILABLE", "register", cause.Error()} {
 		if !strings.Contains(entry, want) {
 			t.Fatalf("log entry missing %q: %s", want, entry)
+		}
+	}
+}
+
+// TestCookieFlagsProductionSecure mengunci atribut cookie sesi pada
+// konfigurasi production: access & refresh HttpOnly + Secure + SameSite
+// Lax dengan Path yang benar; cookie CSRF sengaja tidak HttpOnly agar
+// bisa dibaca JavaScript (double-submit), tetapi tetap Secure.
+func TestCookieFlagsProductionSecure(t *testing.T) {
+	h := &Handler{cfg: HTTPConfig{
+		CookieSecure: true,
+		CookieDomain: "app.example.com",
+		AccessTTL:    15 * time.Minute,
+		RefreshTTL:   time.Hour,
+	}}
+	rec := httptest.NewRecorder()
+	h.setCookies(rec, Tokens{Access: "akses", Refresh: "refresh", CSRF: "csrf"})
+
+	byName := map[string]*http.Cookie{}
+	for _, c := range rec.Result().Cookies() {
+		byName[c.Name] = c
+	}
+	at, ok := byName[AccessCookie]
+	if !ok || at.Value != "akses" || !at.HttpOnly || !at.Secure || at.SameSite != http.SameSiteLaxMode || at.Path != "/" || at.Domain != "app.example.com" {
+		t.Fatalf("cookie access=%+v ok=%v", at, ok)
+	}
+	rt, ok := byName[RefreshCookie]
+	if !ok || rt.Value != "refresh" || !rt.HttpOnly || !rt.Secure || rt.Path != "/api/v1/auth" {
+		t.Fatalf("cookie refresh=%+v ok=%v", rt, ok)
+	}
+	csrf, ok := byName[CSRFCookie]
+	if !ok || csrf.Value != "csrf" || csrf.HttpOnly || !csrf.Secure || csrf.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("cookie csrf=%+v ok=%v", csrf, ok)
+	}
+
+	// clearCookies mengosongkan ketiga nilai cookie.
+	rec2 := httptest.NewRecorder()
+	h.clearCookies(rec2)
+	for _, c := range rec2.Result().Cookies() {
+		if c.Value != "" {
+			t.Fatalf("cookie %s setelah clear masih bernilai %q", c.Name, c.Value)
 		}
 	}
 }

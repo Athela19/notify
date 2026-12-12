@@ -1454,24 +1454,29 @@ go test ./tests/... -count=1 -v
 
 Tanpa `TEST_DATABASE_URL`/`DATABASE_URL` dan tanpa `.env`, test di `backend/tests/` di-skip.
 
-Test yang tersedia:
+Test yang tersedia (daftar lengkap di [`backend/tests/README.md`](./backend/tests/README.md)):
 
-- `TestAuthFlowIntegration` — register, verifikasi OTP, login, rotasi refresh, ubah profil/email, reset password, logout.
+- `TestAuthFlowIntegration` (service) dan `TestAuthHTTPIntegration` (HTTP penuh: cookie, lockout, OTP attempts/kedaluwarsa, sesi, reset password).
 - `TestDeviceHTTPIntegration` — CRUD device, isolasi tenant, CSRF/Origin, connect, soft delete, audit.
 - `TestDeviceWSIsolation` — penolakan origin asing dan akses WS lintas tenant.
 - `TestMessagingMediaHTTPIntegration` — media multipart, path relatif/absolut, isolasi tenant, path traversal, file hilang, filter riwayat, detail, resend, balasan dengan lampiran.
+- `TestMessagingSendIdempotencyIntegration` — `Idempotency-Key`, batas antrean, device tidak terhubung.
+- `TestBroadcastRecipientFiltersIntegration`, `TestBroadcastScheduleIntegration`, `TestSendPacingIntegration` — siaran terjadwal, filter penerima, pacing.
+- `TestAPIKeyHTTPIntegration`, `TestWebhookHTTPIntegration`, `TestAdminConsoleIntegration` — API key, webhook, konsol admin.
+- `TestTenantAndSessionIntegration`, `TestDashboardUsageIntegration`, `TestMarkReadPublishesConversationUpdatedIntegration`, `TestMetaIntegration`.
 - `TestOpenAPICoversActualRoutes` — memastikan spec OpenAPI memuat seluruh route aktual, tanpa route fiktif dan tanpa `/internal/metrics`.
 
-Unit test tetap berada di samping kode package. Lihat [`backend/tests/README.md`](./backend/tests/README.md).
+Unit test white-box tetap berada di samping kode package (`internal/<paket>/*_test.go`) karena mengakses fungsi internal; aturan lokasi dan kualitas test ada di [`docs/AGENT.md`](./docs/AGENT.md) §6. Beberapa unit test bersifat DB-gated (dispatcher webhook, worker/queue, retensi, lease engine, Google SSO) dan memakai `TEST_DATABASE_URL` dari environment.
 
 ### Frontend
 
 ```bash
 cd frontend
-npm run build
+npm test        # vitest: unit test lib/ (scheduleTime, format) dan services/http
+npm run build   # tsc --noEmit + vite build
 ```
 
-`npm run build` menjalankan `tsc --noEmit` lalu membangun bundle Vite. Frontend belum memiliki test runner atau test suite.
+Unit test frontend berada di samping sumbernya (`src/**/*.test.ts`), sejajar dengan aturan backend di atas.
 
 ### Update Dependency Go (vendor)
 
@@ -1493,13 +1498,14 @@ go vet ./...
 go test ./... -count=1
 
 cd ../frontend
+npm test
 npm run build
 
 cd ..
 npx --yes @redocly/cli lint backend/docs/openapi/openapi.yaml
 ```
 
-Repo belum memiliki konfigurasi CI; jalankan pemeriksaan di atas secara lokal atau tambahkan pipeline.
+CI ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)) menjalankan pemeriksaan yang sama pada setiap push/pull request: backend (`go vet`, migrasi + `go test ./...` terhadap Postgres ephemeral dengan `TEST_DATABASE_URL` terisi sehingga integration test tidak di-skip, race detector subset, ringkasan coverage), frontend (`npm ci`, `npm test`, `npm run build`), dan lint OpenAPI.
 
 ## Troubleshooting
 

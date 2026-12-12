@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (vet, test, race)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: notify
+          POSTGRES_PASSWORD: notify
+          POSTGRES_DB: notify_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U notify -d notify_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # Integration dan DB-gated unit test WAJIB jalan di CI (bukan skip):
+      # TEST_DATABASE_URL selalu diisi dari service Postgres di atas.
+      TEST_DATABASE_URL: postgres://notify:notify@localhost:5432/notify_test?sslmode=disable
+      DATABASE_URL: postgres://notify:notify@localhost:5432/notify_test?sslmode=disable
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Migrasi database uji
+        run: go run ./cmd/migrate up
+
+      - name: Test (unit + integration + DB-gated) dengan coverage
+        run: go test ./... -count=1 -timeout 30m -coverprofile=coverage.out -covermode=atomic
+
+      - name: Ringkasan coverage
+        run: go tool cover -func=coverage.out | tail -n 1
+
+      - name: Race detector (subset konkurensi)
+        run: go test -race ./internal/limits/ ./internal/platform/realtime/ ./internal/queue/ ./internal/whatsapp/ -count=1 -timeout 30m
+
+  frontend:
+    name: Frontend (test + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build (tsc + vite)
+        run: npm run build
+
+  openapi:
+    name: OpenAPI lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Lint spec
+        run: npx --yes @redocly/cli lint backend/docs/openapi/openapi.yaml

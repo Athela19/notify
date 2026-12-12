@@ -166,10 +166,19 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 4. Buat perubahan sekecil mungkin yang memenuhi requirement.
 5. Verifikasi:
    - `go vet ./...` dan `go test ./...` untuk backend. Bila `backend/go.mod` berubah, jalankan `scripts/vendor-go.sh` dari root repo agar `backend/vendor/` ikut ter-commit.
-   - Test HTTP/integration lintas-package ada di `backend/tests/` dan memakai `TEST_DATABASE_URL` atau `DATABASE_URL` (fallback otomatis ke `.env` di root repo); tanpa keduanya test di-skip.
-   - `npm run build` untuk frontend (sudah mencakup `tsc --noEmit`).
+   - Test HTTP/integration lintas-package ada di `backend/tests/` dan memakai `TEST_DATABASE_URL` atau `DATABASE_URL` (fallback otomatis ke `.env` di root repo); tanpa keduanya test di-skip di lokal, tetapi CI selalu mengisinya dari service Postgres sehingga skip di CI berarti konfigurasi salah.
+   - `npm test` dan `npm run build` untuk frontend (`build` sudah mencakup `tsc --noEmit`).
    - Saat mengubah route/handler, jalankan `go test ./tests -run TestOpenAPICoversActualRoutes` dan perbarui `backend/docs/openapi/`; jangan biarkan spec menyimpang dari route aktual.
    - Test manual jalur utama bila menyentuh device, queue, atau webhook.
+
+   **Aturan pembuatan test (wajib):**
+   - **Lokasi:** semua integration test lintas-package berada di `backend/tests/` dan hanya memakai API publik package. Unit test white-box yang membutuhkan akses ke fungsi/internal yang tidak diekspor tetap berada di samping kode (`internal/<paket>/*_test.go`, package yang sama dengan kode produksi) — pengecualian ini disengaja karena konvensi Go; jangan membuat folder test baru di tempat lain. Unit test frontend berada di samping sumbernya (`src/**/*.test.ts`).
+   - **Cakupan minimum per fitur:** happy path, negative (input tidak valid, tanpa auth, tanpa izin), isolasi tenant untuk setiap endpoint yang menerima ID resource (harus `404`), dan edge case pada batas nilai (kosong/maks/min). Fitur destruktif (retensi, wipe sesi) dan proses latar (queue, dispatcher, scheduler) wajib menguji jalur gagal dan pemulihannya, bukan hanya sukses.
+   - **Kualitas assertion:** assertion wajib memvalidasi hasil akhir (status **dan** body/keadaan DB), bukan hanya status HTTP. Dilarang membuat test tautologis yang menyalin logika produksi ke dalam test atau hanya menegaskan nilai yang baru saja ditulis test itu sendiri — test harus memanggil kode produksi asli.
+   - **Determinisme waktu:** jangan mengandalkan loop waktu nyata terhadap jendela fixed-window (rate limit 1 menit) atau `time.Sleep` panjang. Bekukan jam (`SetNowFunc`, fake timers), seed counter pada jendela berjalan + berikutnya, atau manipulasi `created_at`/`updated_at` secara eksplisit.
+   - **Isolasi data:** DB uji adalah DB bersama — setiap test membuat tenant/data sendiri dengan email dan bucket unik per run, membersihkannya di akhir, dan **kegagalan cleanup harus menggagalkan test** (panic/`t.Errorf`), tidak ditelan diam-diam. Ingat sejumlah query produksi bersifat global lintas-tenant (mis. `Lease.Claim`, `Dispatcher Claim`): test yang bergantung pada urutan global wajib menguras/mengarantina kandidat lain secara eksplisit, bukan mengasumsikan DB bersih.
+   - **DB-gated test:** test yang butuh DB di luar `backend/tests/` memakai pola skip yang sama (`TEST_DATABASE_URL` kosong → `t.Skip` dengan alasan yang jelas). Jangan menonaktifkan atau menambah skip pada test yang gagal; perbaiki penyebabnya. Di CI, `TEST_DATABASE_URL` selalu diisi dan skema dibuat dari migrasi.
+   - **Test baru mengikuti pola yang ada:** harness di `backend/tests/helpers_test.go`, penamaan `TestXxxIntegration`, timeout konteks eksplisit, dan tanpa `t.Parallel` pada integration test DB bersama (kecuali bila isolasi terbukti).
 6. Pastikan tidak ada regresi dan tidak ada kebocoran data lintas-tenant. Periksa juga bahwa kegagalan 5xx memakai pesan generik dan penyebab teknisnya tercatat di log.
 7. Catat hasil ke `docs/feat/<fitur>.md`: apa yang berubah, keputusan, endpoint, cara verifikasi.
 8. Laporkan file yang diubah dan hal yang belum selesai.

@@ -22,8 +22,10 @@ import {
   useDevices,
   useDisconnectDevice,
   useLogoutDevice,
+  useReconnectDevice,
 } from '../hooks/useDevices.ts'
 import { useListState, useMobileRows } from '../hooks/useListState.ts'
+import { useMetaList } from '../hooks/useMeta.ts'
 import { useFormatDateTime, useMe } from '../hooks/useMe.ts'
 import {
   deviceStatusLabels,
@@ -88,8 +90,10 @@ export default function Devices() {
   const logout = useLogoutDevice()
   const deactivate = useDeactivateDevice()
   const activate = useActivateDevice()
+  const reconnect = useReconnectDevice()
 
   const verified = Boolean(session?.user.email_verified_at)
+  const metaDeviceStatuses = useMetaList('device_statuses', deviceStatusOptions)
   const statusFilter = list.filters.status as '' | DeviceStatus
   const hasActiveFilter = list.query.length > 0 || statusFilter !== ''
 
@@ -143,6 +147,17 @@ export default function Devices() {
     setPairingDevice(device)
   }
 
+  function onReconnect(device: Device) {
+    if (!requireVerified()) {
+      return
+    }
+    reconnect.mutate(device, {
+      onSuccess: (data) => setPairingDevice(data.device),
+      onError: (err) =>
+        toast.push({ title: 'Gagal menyambung ulang', message: errorMessage(err), tone: 'error' }),
+    })
+  }
+
   function onActivate(device: Device) {
     if (!requireVerified()) {
       return
@@ -187,6 +202,7 @@ export default function Devices() {
   const confirmLoading = disconnect.isPending || logout.isPending || deactivate.isPending
   const menuProps = {
     onConnect,
+    onReconnect,
     onDisconnect: (device: Device) => {
       if (!requireVerified()) return
       setConfirm({ kind: 'disconnect', device })
@@ -239,9 +255,9 @@ export default function Devices() {
             onValueChange={(next) => list.setFilter('status', next)}
             options={[
               { value: '', label: 'Semua status' },
-              ...deviceStatusOptions.map((option) => ({
+              ...metaDeviceStatuses.map((option) => ({
                 value: option,
-                label: deviceStatusLabels[option],
+                label: deviceStatusLabels[option as DeviceStatus] ?? option,
               })),
             ]}
           />

@@ -19,6 +19,7 @@ type TenantDetail struct {
 	OutboundToday           int64 `json:"outbound_today"`
 	InboundToday            int64 `json:"inbound_today"`
 	OutboundSuccessfulMonth int64 `json:"outbound_successful_this_month"`
+	OutboundCostMonthIDR    int64 `json:"outbound_cost_this_month_idr"`
 }
 
 type DeviceSummary struct {

@@ -74,6 +74,9 @@ func TestBroadcastScheduleIntegration(t *testing.T) {
 	if created.Status != "scheduled" {
 		t.Fatalf("status=%q want scheduled", created.Status)
 	}
+	if got := created.AllowedActions; len(got) != 2 || got[0] != "edit_schedule" || got[1] != "cancel" {
+		t.Fatalf("allowed_actions scheduled=%v want [edit_schedule cancel]", got)
+	}
 	if created.ScheduledAt == nil {
 		t.Fatal("scheduled_at kosong")
 	}

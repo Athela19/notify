@@ -46,6 +46,7 @@ type Message struct {
 	Type              string          `json:"type"`
 	Content           json.RawMessage `json:"content"`
 	Status            string          `json:"status"`
+	AllowedActions    []string        `json:"allowed_actions"`
 	ProviderMessageID *string         `json:"provider_message_id,omitempty"`
 	ClientReference   *string         `json:"client_reference,omitempty"`
 	Source            string          `json:"source"`

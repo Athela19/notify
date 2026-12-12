@@ -95,7 +95,7 @@ func TestCancelPendingForDeviceOnDelete(t *testing.T) {
 	var contactID, convID, msgID string
 	err = pool.QueryRow(ctx, `
 		INSERT INTO contacts (tenant_id, device_id, jid, phone_number)
-		VALUES ($1::uuid, $2::uuid, '628111111111@s.whatsapp.net', '+628111111111')
+		VALUES ($1::uuid, $2::uuid, '6281200000001@s.whatsapp.net', '+6281200000001')
 		RETURNING id::text`, tenantID, d.ID).Scan(&contactID)
 	if err != nil {
 		t.Fatalf("contact: %v", err)
@@ -117,7 +117,7 @@ func TestCancelPendingForDeviceOnDelete(t *testing.T) {
 	_, err = pool.Exec(ctx, `
 		INSERT INTO jobs (tenant_id, type, payload, status)
 		VALUES ($1::uuid, 'send_message',
-			jsonb_build_object('message_id', $2::text, 'device_id', $3::text, 'to', '+628111111111', 'text', 'x'),
+			jsonb_build_object('message_id', $2::text, 'device_id', $3::text, 'to', '+6281200000001', 'text', 'x'),
 			'queued')`, tenantID, msgID, d.ID)
 	if err != nil {
 		t.Fatalf("job: %v", err)
@@ -133,7 +133,7 @@ func TestCancelPendingForDeviceOnDelete(t *testing.T) {
 	}
 	_, err = pool.Exec(ctx, `
 		INSERT INTO broadcast_recipients (broadcast_id, tenant_id, phone_number, status)
-		VALUES ($1::uuid, $2::uuid, '+628111111111', 'queued')`, broadcastID, tenantID)
+		VALUES ($1::uuid, $2::uuid, '+6281200000001', 'queued')`, broadcastID, tenantID)
 	if err != nil {
 		t.Fatalf("recipient: %v", err)
 	}

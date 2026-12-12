@@ -180,6 +180,7 @@ Tidak ada secret di repositori. Jangan pernah mencetak secret, token, OTP, sessi
 - Jangan menambah dependency baru tanpa alasan jelas; utamakan standard library.
 - Jangan mengimpor `whatsmeow` di luar modul `whatsapp`.
 - Jangan menonaktifkan test atau lint agar build lolos.
+- **Logika selalu di backend; frontend hanya tampilan.** Semua logika bisnis (validasi final, otorisasi, state machine, `allowed_actions`, perhitungan harga/biaya, normalisasi nomor, daftar enum status/event) wajib di backend dan disediakan lewat API (`allowed_actions` pada respons resource, `GET /api/v1/meta` untuk daftar referensi). Frontend hanya presentasi: render, label/tone, format, state form/modal. Jangan menambah logika bisnis, tebakan aksi dari `status`, perhitungan biaya, atau hardcode enum/normalisasi di FE; bila tampilan membutuhkan data/keputusan baru, tambahkan di backend lebih dulu. Validasi FE hanya hint UX dan wajib ditegakkan ulang backend. Aturan mengikat ada di [CLAUDE.md](./CLAUDE.md) aturan 10.
 - Semua pesan respons yang tampil ke pengguna memakai Bahasa Indonesia yang ramah dan actionable, baik sukses maupun gagal.
 - Jangan membocorkan error internal (stack trace, hostname, DSN, detail SMTP/DB) ke client. Kegagalan 5xx/operasional dibalas dengan `Ada gangguan server, silakan hubungi admin.` dan penyebab lengkap dicatat di log. Error 4xx tetap spesifik dan actionable.
 - Jangan mencatat password, token, OTP, secret, API key, session WhatsApp, QR payload, atau isi pesan di log.

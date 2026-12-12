@@ -10,11 +10,21 @@ export type DeviceStatus =
   | 'error'
   | 'suspended'
 
+export type DeviceAction =
+  | 'connect'
+  | 'disconnect'
+  | 'reconnect'
+  | 'logout'
+  | 'deactivate'
+  | 'activate'
+  | 'delete'
+
 export type Device = {
   id: string
   name: string
   phone_number: string | null
   status: DeviceStatus
+  allowed_actions?: DeviceAction[]
   send_paused_until: string | null
   last_connected_at: string | null
   created_at: string

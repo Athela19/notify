@@ -20,6 +20,7 @@ import (
 	"notifwa/internal/device"
 	"notifwa/internal/limits"
 	"notifwa/internal/messaging"
+	metapkg "notifwa/internal/meta"
 	"notifwa/internal/platform/app"
 	"notifwa/internal/platform/config"
 	"notifwa/internal/platform/db"
@@ -148,6 +149,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 	apiKeyHandler := apikey.NewHTTP(keySvc, guard, log)
 	webhookHandler := webhook.NewHTTP(webhookSvc, guard, log)
 	auditHandler := auditapi.NewHTTP(audit.New(pool, log), guard, log)
+	metaHandler := metapkg.NewHTTP(guard, log)
 	msgSvc := messaging.New(pool, log)
 	msgSvc.SetQueueLimit(cfg.QueueLimit)
 	msgSvc.SetSendPace(cfg.SendPaceMin(), cfg.SendPaceJitter())
@@ -200,7 +202,7 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 			Dashboard: dashboardHTTP, APIKeys: apiKeyHandler, Webhooks: webhookHandler, AuditLogs: auditHandler,
 			Realtime: http.HandlerFunc(guard.Session(realtimeWS.ServeHTTP)),
 			Metrics:  metrics.Default, MetricsToken: cfg.MetricsToken, Env: cfg.Env,
-			Docs: docs, Admin: adminHandler,
+			Docs: docs, Admin: adminHandler, Meta: metaHandler,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       0,

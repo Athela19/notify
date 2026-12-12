@@ -40,6 +40,7 @@ func (r *Repo) Insert(ctx context.Context, tx pgx.Tx, b Broadcast) (Broadcast, e
 		&b.ID, &b.TenantID, &b.DeviceID, &b.Name, &b.Type, &b.Content, &b.Status,
 		&b.Total, &b.Queued, &b.Sent, &b.Failed, &b.Skipped, &b.CreatedAt, &b.StartedAt, &b.FinishedAt, &b.ScheduledAt,
 	)
+	annotate(&b)
 	return b, err
 }
 
@@ -126,6 +127,7 @@ func (r *Repo) Get(ctx context.Context, tenantID, id string) (Broadcast, error) 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Broadcast{}, ErrNotFound
 	}
+	annotate(&b)
 	return b, err
 }
 
@@ -212,6 +214,7 @@ func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Broad
 		); err != nil {
 			return nil, err
 		}
+		annotate(&b)
 		out = append(out, b)
 	}
 	return out, rows.Err()
@@ -362,6 +365,7 @@ func (r *Repo) ClaimDueTx(ctx context.Context, tx pgx.Tx, now time.Time) (Broadc
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Broadcast{}, false, nil
 	}
+	annotate(&b)
 	return b, true, err
 }
 
@@ -424,5 +428,6 @@ func (r *Repo) UpdateSchedule(ctx context.Context, tenantID string, b Broadcast)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Broadcast{}, ErrInvalidState
 	}
+	annotate(&out)
 	return out, err
 }

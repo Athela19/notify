@@ -50,8 +50,13 @@ func TestTenantAndSessionIntegration(t *testing.T) {
 	}
 	defer cleanupTenant(pool, user.TenantID)
 
-	if _, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: email, Code: mail.code(email)}, meta); err != nil {
+	verified, err := authSvc.VerifyEmail(ctx, auth.VerifyInput{Email: email, Code: mail.code(email)}, meta)
+	if err != nil {
 		t.Fatalf("verify: %v", err)
+	}
+
+	if err := authSvc.Logout(ctx, verified.Tokens.Access, verified.Tokens.Refresh, meta); err != nil {
+		t.Fatalf("logout verify session: %v", err)
 	}
 	login, err := authSvc.Login(ctx, auth.LoginInput{Email: email, Password: password}, meta)
 	if err != nil {

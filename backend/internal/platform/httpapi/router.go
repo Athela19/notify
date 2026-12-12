@@ -31,6 +31,7 @@ type Deps struct {
 	AuditLogs     http.Handler
 	Docs          http.Handler
 	Admin         http.Handler
+	Meta          http.Handler
 }
 
 func New(d Deps) http.Handler {
@@ -81,6 +82,9 @@ func New(d Deps) http.Handler {
 	}
 	if d.Admin != nil {
 		mux.Handle("/api/v1/admin/", d.Admin)
+	}
+	if d.Meta != nil {
+		mux.Handle("/api/v1/meta", d.Meta)
 	}
 
 	metricsHTTP := &metricsEndpoint{deps: d}

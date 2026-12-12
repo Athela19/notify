@@ -27,6 +27,12 @@ const (
 	StatusDisabled = "disabled"
 )
 
+func SupportedEvents() []string {
+	out := make([]string, len(supportedEvents))
+	copy(out, supportedEvents)
+	return out
+}
+
 var supportedEvents = []string{
 	"device.connected",
 	"device.disconnected",

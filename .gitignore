@@ -1,11 +1,9 @@
-# Environment & secrets
 .env
 .env.*
 !.env.example
 *.pem
 *.key
 
-# Go
 /backend/bin/
 /backend/coverage.out
 /backend/coverage.html
@@ -13,7 +11,6 @@
 *.exe
 *.exe~
 
-# Node
 /frontend/node_modules/
 /frontend/dist/
 /frontend/.vite/
@@ -23,13 +20,11 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Logs & temporary files
 *.log
 *.tmp
 tmp/
 /backend/data/
 
-# IDE & OS
 .vscode/
 .idea/
 *.swp

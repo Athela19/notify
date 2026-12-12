@@ -82,7 +82,7 @@ func TestMarkReadPublishesConversationUpdatedIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	phone := "081234567890"
+	phone := "081200000001"
 	providerID := fmt.Sprintf("markread-test-%d", time.Now().UnixNano())
 	if err := msgSvc.Store().SaveInbound(ctx, user.TenantID, deviceID,
 		phone+"@s.whatsapp.net", &phone, nil, nil,

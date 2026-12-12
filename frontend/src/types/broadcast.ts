@@ -19,6 +19,7 @@ export type Broadcast = {
   type: string
   content: Record<string, string>
   status: BroadcastStatus
+  allowed_actions?: ('edit_schedule' | 'cancel')[]
   total: number
   queued: number
   sent: number

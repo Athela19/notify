@@ -36,6 +36,8 @@ export const devicesApi = {
     apiRequest<DeviceResponse>(`/devices/${id}/deactivate`, { method: 'POST' }),
   activate: (id: string) =>
     apiRequest<DeviceResponse>(`/devices/${id}/activate`, { method: 'POST' }),
+  reconnect: (id: string) =>
+    apiRequest<DeviceResponse>(`/devices/${id}/reconnect`, { method: 'POST' }),
 }
 
 export function deviceWSURL(id: string): string {

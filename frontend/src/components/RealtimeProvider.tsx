@@ -1,12 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
-import { patchBroadcastCaches } from '../hooks/useBroadcasts.ts'
-import { patchDeviceInLists } from '../hooks/useDevices.ts'
-import {
-  patchConversationRead,
-  patchDeviceInConversations,
-  patchMessageCaches,
-} from '../hooks/useMessages.ts'
 import { useTenantRealtime, type TenantRealtimeEvent } from '../hooks/useTenantRealtime.ts'
 import { isActiveConversation } from '../lib/activeConversation.ts'
 import { setRealtimeConnected } from '../lib/realtimeStore.ts'
@@ -42,7 +35,6 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
         if (!isActiveConversation(conversationId)) {
           return
         }
-        patchConversationRead(queryClient, conversationId)
         void conversationsApi
           .read(conversationId)
           .catch(() => undefined)
@@ -54,11 +46,13 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
     [queryClient],
   )
 
-  // Server does not replay missed events, so resync by refetching.
   const resync = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['conversations'] })
     void queryClient.invalidateQueries({ queryKey: ['conversation-messages'] })
     void queryClient.invalidateQueries({ queryKey: ['messages'] })
+    void queryClient.invalidateQueries({ queryKey: ['devices'] })
+    void queryClient.invalidateQueries({ queryKey: ['broadcasts'] })
+    void queryClient.invalidateQueries({ queryKey: ['broadcast'] })
   }, [queryClient])
 
   const onConnectedChange = useCallback(
@@ -87,85 +81,43 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
 
   const onEvent = useCallback(
     (event: TenantRealtimeEvent) => {
-      if (event.type === 'device.status') {
-        patchDeviceInLists(queryClient, {
-          id: event.device_id,
-          status: event.status,
-        })
-        patchDeviceInConversations(queryClient, event.device_id, event.status)
-        return
-      }
-      if (event.type === 'device.send_paused') {
-        patchDeviceInLists(queryClient, {
-          id: event.device_id,
-          send_paused_until: event.send_paused_until,
-        })
+      if (event.type === 'device.status' || event.type === 'device.send_paused') {
+        void queryClient.invalidateQueries({ queryKey: ['devices'] })
+        void queryClient.invalidateQueries({ queryKey: ['conversations'] })
         return
       }
       if (event.type === 'broadcast.updated') {
-        patchBroadcastCaches(queryClient, {
-          id: event.broadcast_id,
-          device_id: event.device_id,
-          status: event.status,
-          total: event.total,
-          queued: event.queued,
-          sent: event.sent,
-          failed: event.failed,
-          skipped: event.skipped,
-          scheduled_at: event.scheduled_at,
+        void queryClient.invalidateQueries({ queryKey: ['broadcasts'] })
+        void queryClient.invalidateQueries({ queryKey: ['broadcast', event.broadcast_id] })
+        void queryClient.invalidateQueries({
+          queryKey: ['broadcast-recipients', event.broadcast_id],
         })
         return
       }
       if (event.type === 'message.created') {
-        patchMessageCaches(queryClient, {
-          kind: 'created',
-          message_id: event.message_id,
-          conversation_id: event.conversation_id,
-          device_id: event.device_id,
-          direction: event.direction,
-          msg_type: event.msg_type,
-          status: event.status,
-          content: event.content,
-          created_at: event.created_at,
-          to: event.to,
+        void queryClient.invalidateQueries({
+          queryKey: ['conversation-messages', event.conversation_id],
         })
+        void queryClient.invalidateQueries({ queryKey: ['messages'] })
         if (event.direction === 'inbound' && isActiveConversation(event.conversation_id)) {
           scheduleActiveMarkRead(event.conversation_id)
+        } else {
+          void queryClient.invalidateQueries({ queryKey: ['conversations'] })
         }
         return
       }
-      if (event.type === 'message.updated') {
-        patchMessageCaches(queryClient, {
-          kind: 'updated',
-          message_id: event.message_id,
-          conversation_id: event.conversation_id,
-          content: event.content,
-          status: event.status,
+      if (event.type === 'message.updated' || event.type === 'message.status') {
+        void queryClient.invalidateQueries({
+          queryKey: ['conversation-messages', event.conversation_id],
         })
-        return
-      }
-      if (event.type === 'message.status') {
-        patchMessageCaches(queryClient, {
-          kind: 'status',
-          message_id: event.message_id,
-          conversation_id: event.conversation_id,
-          status: event.status,
-          failure_code: event.failure_code,
-          failure_reason: event.failure_reason,
-        })
+        void queryClient.invalidateQueries({ queryKey: ['message', event.message_id] })
         return
       }
       if (event.type === 'conversation.updated') {
-        patchMessageCaches(queryClient, {
-          kind: 'conversation',
-          conversation_id: event.conversation_id,
-          device_id: event.device_id,
-          unread_count: event.unread_count,
-          preview: event.preview,
-          last_message_at: event.last_message_at,
-        })
         if (event.unread_count > 0 && isActiveConversation(event.conversation_id)) {
           scheduleActiveMarkRead(event.conversation_id)
+        } else {
+          void queryClient.invalidateQueries({ queryKey: ['conversations'] })
         }
       }
     },

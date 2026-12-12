@@ -20,13 +20,22 @@ export default function BroadcastActionsMenu({
   const items: RowAction[] = [
     { label: 'Detail', onSelect: () => onDetail(broadcast) },
   ]
-  if (broadcast.status === 'scheduled' && onEditSchedule) {
+  const actions = broadcast.allowed_actions
+  const canEdit = actions ? actions.includes('edit_schedule') : broadcast.status === 'scheduled'
+  const canCancel = actions
+    ? actions.includes('cancel')
+    : broadcast.status === 'scheduled' ||
+      broadcast.status === 'queued' ||
+      broadcast.status === 'running'
+  if (canEdit && onEditSchedule) {
     items.push({ label: 'Ubah jadwal', onSelect: () => onEditSchedule(broadcast) })
   }
-  if (broadcast.status === 'scheduled') {
-    items.push({ label: 'Batalkan jadwal', danger: true, onSelect: () => onCancel(broadcast) })
-  } else if (broadcast.status === 'queued' || broadcast.status === 'running') {
-    items.push({ label: 'Batalkan', danger: true, onSelect: () => onCancel(broadcast) })
+  if (canCancel) {
+    items.push({
+      label: broadcast.status === 'scheduled' ? 'Batalkan jadwal' : 'Batalkan',
+      danger: true,
+      onSelect: () => onCancel(broadcast),
+    })
   }
 
   return (

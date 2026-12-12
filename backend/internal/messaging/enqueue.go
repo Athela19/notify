@@ -187,6 +187,7 @@ func (s *Service) enqueueOneCTE(ctx context.Context, tx pgx.Tx, tenantID, phone,
 	msg.Source = "platform"
 	phoneCopy := phone
 	msg.To = &phoneCopy
+	annotateMessage(&msg)
 	return msg, nil
 }
 

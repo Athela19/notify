@@ -7,6 +7,7 @@ type Device struct {
 	Name            string     `json:"name"`
 	PhoneNumber     *string    `json:"phone_number"`
 	Status          string     `json:"status"`
+	AllowedActions  []string   `json:"allowed_actions"`
 	SendPausedUntil *time.Time `json:"send_paused_until"`
 	LastConnectedAt *time.Time `json:"last_connected_at"`
 	CreatedAt       time.Time  `json:"created_at"`

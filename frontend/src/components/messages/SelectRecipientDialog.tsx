@@ -1,6 +1,7 @@
 import { MessageSquare, Phone } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useConversations } from '../../hooks/useMessages.ts'
+import { useTenantCountryCode } from '../../hooks/useMe.ts'
 import type { Conversation } from '../../types/message.ts'
 import type { Device } from '../../types/device.ts'
 import Badge from '../ui/Badge.tsx'
@@ -29,33 +30,18 @@ function digits(value: string): string {
   return value.replace(/\D/g, '')
 }
 
-function canonicalPhone(value: string): string {
+function canonicalPhone(value: string, countryCode: string): string {
   let phone = digits(value)
   if (phone.startsWith('0')) {
-    phone = `62${phone.slice(1)}`
+    phone = `${countryCode}${phone.slice(1)}`
   }
   return phone
 }
 
-function samePhone(a: string, b: string): boolean {
-  const left = canonicalPhone(a)
-  const right = canonicalPhone(b)
+function samePhone(a: string, b: string, countryCode: string): boolean {
+  const left = canonicalPhone(a, countryCode)
+  const right = canonicalPhone(b, countryCode)
   return left.length >= 8 && left === right
-}
-
-function mergeConversations(groups: Conversation[][]): Conversation[] {
-  const seen = new Set<string>()
-  const out: Conversation[] = []
-  for (const group of groups) {
-    for (const item of group) {
-      if (seen.has(item.id)) {
-        continue
-      }
-      seen.add(item.id)
-      out.push(item)
-    }
-  }
-  return out
 }
 
 export default function SelectRecipientDialog({
@@ -84,10 +70,10 @@ export default function SelectRecipientDialog({
     setQuery('')
   }, [open, initialDeviceId, devices])
 
+  const countryCode = useTenantCountryCode()
   const trimmed = query.trim()
-  const phone = canonicalPhone(trimmed)
+  const phone = canonicalPhone(trimmed, countryCode)
   const rawDigits = digits(trimmed)
-  const lookupPhone = phone.length >= 8 && phone !== rawDigits ? phone : ''
 
   const listed = useConversations(
     {
@@ -97,25 +83,14 @@ export default function SelectRecipientDialog({
     },
     open,
   )
-  const lookup = useConversations(
-    {
-      device_id: deviceId || undefined,
-      q: lookupPhone || undefined,
-      limit: 20,
-    },
-    open && lookupPhone.length >= 8,
-  )
 
-  const withChat = useMemo(
-    () => mergeConversations([listed.data?.data.conversations ?? [], lookup.data?.data.conversations ?? []]),
-    [listed.data, lookup.data],
-  )
+  const withChat = listed.data?.data.conversations ?? []
   const hasExactChat = withChat.some(
     (conversation) =>
-      samePhone(conversation.contact_phone ?? '', trimmed) ||
-      samePhone(conversation.contact_jid ?? '', trimmed),
+      samePhone(conversation.contact_phone ?? '', trimmed, countryCode) ||
+      samePhone(conversation.contact_jid ?? '', trimmed, countryCode),
   )
-  const loading = listed.isLoading || lookup.isLoading
+  const loading = listed.isLoading
   const canStartNew = !loading && phone.length >= 8 && phone.length <= 16 && !hasExactChat
   const selectedDevice = devices.find((device) => device.id === deviceId)
   const deviceReady = selectedDevice?.status === 'connected'

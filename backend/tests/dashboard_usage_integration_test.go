@@ -105,8 +105,8 @@ func TestUsageCurrentMonthCostIntegration(t *testing.T) {
 	insertMessages := func(tenantID, deviceID, convID, status string, at time.Time, n int) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO messages (tenant_id, device_id, conversation_id, direction, type, status, created_at, sent_at)
-			SELECT $1::uuid, $2::uuid, $3::uuid, 'outbound', 'text', $4, $5,
-				CASE WHEN $4 IN ('sent', 'delivered', 'read') THEN $5 END
+			SELECT $1::uuid, $2::uuid, $3::uuid, 'outbound', 'text', $4, $5::timestamptz,
+				CASE WHEN $4 IN ('sent', 'delivered', 'read') THEN $5::timestamptz END
 			FROM generate_series(1, $6)`, tenantID, deviceID, convID, status, at.UTC(), n); err != nil {
 			t.Fatalf("insert messages %s %s: %v", tenantID, status, err)
 		}

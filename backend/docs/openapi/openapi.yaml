@@ -165,6 +165,9 @@ paths:
   /api/v1/audit-logs:
     $ref: './paths/audit.yaml#/auditLogs'
 
+  /api/v1/meta:
+    $ref: './paths/meta.yaml#/meta'
+
   /health/live:
     $ref: './paths/health.yaml#/live'
   /health/ready:

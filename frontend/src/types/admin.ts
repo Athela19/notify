@@ -16,6 +16,7 @@ export type AdminTenantDetail = AdminTenant & {
   outbound_today: number
   inbound_today: number
   outbound_successful_this_month: number
+  outbound_cost_this_month_idr: number
 }
 
 export type AdminDevice = {

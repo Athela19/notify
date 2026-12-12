@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useConnectDevice, patchDeviceInLists } from '../../hooks/useDevices.ts'
+import { useConnectDevice } from '../../hooks/useDevices.ts'
 import { useDeviceSocket, type DeviceSocketEvent } from '../../hooks/useDeviceSocket.ts'
 import { cn } from '../../lib/cn.ts'
 import { errorMessage } from '../../lib/errors.ts'
@@ -104,8 +104,8 @@ export default function PairingPanel({
     }
   }, [qrData])
 
-  function syncStatus(status: DeviceStatus) {
-    patchDeviceInLists(queryClient, { ...device, status })
+  function syncStatus(_status: DeviceStatus) {
+    void queryClient.invalidateQueries({ queryKey: ['devices'] })
   }
 
   async function finishConnected() {
@@ -116,11 +116,11 @@ export default function PairingPanel({
     setPhase('connected')
     try {
       const data = await devicesApi.get(device.id)
-      patchDeviceInLists(queryClient, data.device)
+      void queryClient.invalidateQueries({ queryKey: ['devices'] })
       onConnected?.(data.device)
     } catch {
       const fallback = { ...device, status: 'connected' as const }
-      patchDeviceInLists(queryClient, fallback)
+      void queryClient.invalidateQueries({ queryKey: ['devices'] })
       onConnected?.(fallback)
     }
   }

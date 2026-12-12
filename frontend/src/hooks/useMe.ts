@@ -21,6 +21,11 @@ export function useTenantTimezone(): string | undefined {
   return data?.tenant.timezone
 }
 
+export function useTenantCountryCode(): string {
+  const { data } = useMe()
+  return data?.tenant.default_country_code ?? '62'
+}
+
 export function useFormatDateTime() {
   const timeZone = useTenantTimezone()
   return (value: string | null | undefined) => formatDateTime(value, timeZone)

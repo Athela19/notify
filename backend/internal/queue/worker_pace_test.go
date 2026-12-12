@@ -5,15 +5,38 @@ import (
 	"time"
 )
 
-func TestPaceDueByDevice(t *testing.T) {
+func TestPaceUntilByDevice(t *testing.T) {
 	w := NewWorker(nil, nil)
 	now := time.Now()
-	w.nextSendByDevice["device-a"] = now.Add(time.Second)
-	if _, ok := w.nextSendByDevice["device-b"]; ok {
+
+	// Device yang belum pernah dijadwalkan tidak dalam masa pace.
+	if until, paced := w.paceUntil("device-a"); paced || !until.IsZero() {
+		t.Fatalf("device tanpa jadwal: until=%v paced=%v, want zero/false", until, paced)
+	}
+
+	// Device dengan jadwal masa depan masih dalam masa pace.
+	future := now.Add(time.Second)
+	w.nextSendByDevice["device-a"] = future
+	until, paced := w.paceUntil("device-a")
+	if !paced || !until.Equal(future) {
+		t.Fatalf("device-a: until=%v paced=%v, want %v/true", until, paced, future)
+	}
+
+	// Jadwal device lain tidak memengaruhi device yang tidak dijadwalkan.
+	if _, paced := w.paceUntil("device-b"); paced {
 		t.Fatal("device-b tidak boleh ikut pace device-a")
 	}
-	if !w.nextSendByDevice["device-a"].After(now) {
-		t.Fatal("device-a masih dalam masa pace")
+
+	// Jadwal yang sudah lewat bukan lagi masa pace.
+	w.nextSendByDevice["device-a"] = now.Add(-time.Second)
+	if until, paced := w.paceUntil("device-a"); paced || !until.IsZero() {
+		t.Fatalf("jadwal lampau: until=%v paced=%v, want zero/false", until, paced)
+	}
+
+	// Worker dengan map pace nil (tanpa NewWorker) juga tidak paced.
+	bare := &Worker{}
+	if _, paced := bare.paceUntil("device-a"); paced {
+		t.Fatal("worker tanpa map pace tidak boleh menahan kirim")
 	}
 }
 

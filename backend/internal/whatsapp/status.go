@@ -75,6 +75,20 @@ func markLoggedOutIfActive(ctx context.Context, pool *pgxpool.Pool, deviceID str
 	return tag.RowsAffected() > 0, nil
 }
 
+// suspendableStatuses adalah status device yang boleh bertransisi ke
+// 'suspended' lewat suspendIfActive. suspendableStatus adalah predikat
+// kanonisnya; keduanya wajib konsisten (diuji di status_test.go).
+var suspendableStatuses = []string{"connected", "disconnected"}
+
+func suspendableStatus(status string) bool {
+	for _, s := range suspendableStatuses {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
 func suspendIfActive(ctx context.Context, pool *pgxpool.Pool, deviceID string) (bool, error) {
 	tag, err := pool.Exec(ctx, `
 		UPDATE devices
@@ -84,7 +98,7 @@ func suspendIfActive(ctx context.Context, pool *pgxpool.Pool, deviceID string) (
 		    updated_at = now()
 		WHERE id = $1::uuid
 		  AND deleted_at IS NULL
-		  AND status IN ('connected', 'disconnected')`, deviceID)
+		  AND status = ANY($2::text[])`, deviceID, suspendableStatuses)
 	if err != nil {
 		return false, err
 	}

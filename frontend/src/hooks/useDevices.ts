@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ApiError } from '../services/http.ts'
 import {
@@ -35,21 +34,6 @@ function retryUnlessClientError(failureCount: number, error: Error) {
     return false
   }
   return failureCount < 2
-}
-
-export function patchDeviceInLists(queryClient: QueryClient, device: Partial<Device> & { id: string }) {
-  queryClient.setQueriesData<DeviceListData>({ queryKey: deviceKeys.all }, (prev) => {
-    if (!prev) {
-      return prev
-    }
-    const idx = prev.devices.findIndex((row) => row.id === device.id)
-    if (idx === -1) {
-      return prev
-    }
-    const devices = prev.devices.slice()
-    devices[idx] = { ...devices[idx], ...device }
-    return { ...prev, devices }
-  })
 }
 
 export function useDevices(params: DeviceListParams) {
@@ -109,7 +93,9 @@ export function useConnectDevice() {
       connectInflight.set(device.id, request)
       return request
     },
-    onSuccess: (data) => patchDeviceInLists(queryClient, data.device),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: deviceKeys.all })
+    },
   })
 }
 
@@ -117,8 +103,7 @@ function useDeviceAction(fn: (id: string) => Promise<DeviceResponse>) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (device: Device) => fn(device.id),
-    onSuccess: (data) => {
-      patchDeviceInLists(queryClient, data.device)
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: deviceKeys.all })
     },
   })
@@ -138,4 +123,8 @@ export function useDeactivateDevice() {
 
 export function useActivateDevice() {
   return useDeviceAction(devicesApi.activate)
+}
+
+export function useReconnectDevice() {
+  return useDeviceAction(devicesApi.reconnect)
 }

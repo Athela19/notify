@@ -6,7 +6,8 @@ import Dialog from '../ui/Dialog.tsx'
 import Input from '../ui/Input.tsx'
 import Select from '../ui/Select.tsx'
 import { cn } from '../../lib/cn.ts'
-import { webhookEvents, webhookStatusLabels } from '../../lib/webhooks.ts'
+import { useWebhookEventOptions } from '../../hooks/useMeta.ts'
+import { webhookStatusLabels } from '../../lib/webhooks.ts'
 import type { WebhookEndpoint, WebhookInput, WebhookStatus } from '../../types/webhook.ts'
 
 type Props = {
@@ -26,6 +27,7 @@ export default function WebhookFormDialog({
   onClose,
   onSubmit,
 }: Props) {
+  const eventOptions = useWebhookEventOptions()
   const [url, setUrl] = useState('')
   const [events, setEvents] = useState<string[]>([])
   const [status, setStatus] = useState<WebhookStatus>('active')
@@ -121,7 +123,7 @@ export default function WebhookFormDialog({
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-neutral-700">Event</legend>
           <div className="grid gap-2 sm:grid-cols-2">
-            {webhookEvents.map((event) => {
+            {eventOptions.map((event) => {
               const checked = events.includes(event.value)
               return (
                 <Checkbox

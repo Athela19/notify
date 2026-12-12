@@ -1,0 +1,21 @@
+meta:
+  get:
+    tags: [Meta]
+    summary: Ambil data referensi statis untuk UI
+    description: |
+      Daftar event webhook yang dapat dilanggankan dan opsi status untuk filter.
+      Label dan pewarnaan tetap ditangani frontend.
+    operationId: getMeta
+    security:
+      - sessionCookie: []
+    responses:
+      '200':
+        description: Data referensi selesai.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas.yaml#/MetaSuccess'
+      '401':
+        $ref: '../components/responses.yaml#/Unauthorized'
+      '500':
+        $ref: '../components/responses.yaml#/InternalServerError'

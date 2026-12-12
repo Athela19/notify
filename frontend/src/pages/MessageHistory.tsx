@@ -17,6 +17,7 @@ import StatusBadge from '../components/ui/StatusBadge.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
 import { useDevices } from '../hooks/useDevices.ts'
 import { useListState, useMobileRows } from '../hooks/useListState.ts'
+import { useMetaList } from '../hooks/useMeta.ts'
 import {
   useHideMessage,
   useMessageHistoryPage,
@@ -27,15 +28,14 @@ import { errorMessage } from '../lib/errors.ts'
 import { messagePreview, statusLabel, statusTone } from '../lib/messageStatus.ts'
 import type { Message } from '../types/message.ts'
 
-const statusOptions = [
-  { value: '', label: 'Semua status' },
-  { value: 'queued', label: 'Antre' },
-  { value: 'processing', label: 'Diproses' },
-  { value: 'sent', label: 'Terkirim' },
-  { value: 'delivered', label: 'Diterima' },
-  { value: 'read', label: 'Dibaca' },
-  { value: 'failed', label: 'Gagal' },
-  { value: 'received', label: 'Masuk' },
+const fallbackStatusValues = [
+  'queued',
+  'processing',
+  'sent',
+  'delivered',
+  'read',
+  'failed',
+  'received',
 ]
 
 const directionOptions = [
@@ -85,6 +85,11 @@ export default function MessageHistoryPage() {
     initialFilters: { device_id: '', status: '', direction: '', range: defaultRange },
   })
   const devices = useDevices({ per_page: 50, page: 1 })
+  const metaMessageStatuses = useMetaList('message_statuses', fallbackStatusValues)
+  const statusOptions = [
+    { value: '', label: 'Semua status' },
+    ...metaMessageStatuses.map((value) => ({ value, label: statusLabel(value) })),
+  ]
 
   const resend = useResendMessage()
   const hide = useHideMessage()

@@ -105,6 +105,9 @@ func TestDeviceHTTPIntegration(t *testing.T) {
 	if created.Data.Device.Status != "pending" || created.Data.Device.Name != "Nomor Utama" {
 		t.Fatalf("created=%+v", created.Data.Device)
 	}
+	if got := created.Data.Device.AllowedActions; len(got) != 2 || got[0] != "connect" || got[1] != "delete" {
+		t.Fatalf("allowed_actions pending=%v want [connect delete]", got)
+	}
 	deviceID := created.Data.Device.ID
 
 	dup := doJSON(handler, http.MethodPost, "/api/v1/devices", `{"name":"nomor utama"}`, cookieA, csrfA, origins[0])

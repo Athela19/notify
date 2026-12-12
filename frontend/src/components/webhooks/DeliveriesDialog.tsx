@@ -10,6 +10,7 @@ import RowActionsMenu from '../ui/RowActionsMenu.tsx'
 import Select from '../ui/Select.tsx'
 import StatusBadge from '../ui/StatusBadge.tsx'
 import { useToast } from '../ui/Toast.tsx'
+import { useWebhookEventOptions } from '../../hooks/useMeta.ts'
 import { useFormatDateTime } from '../../hooks/useMe.ts'
 import { useRedeliverWebhook, useWebhookDeliveries } from '../../hooks/useWebhooks.ts'
 import { errorMessage } from '../../lib/errors.ts'
@@ -17,7 +18,6 @@ import {
   deliveryStatusLabels,
   deliveryStatusTone,
   eventLabels,
-  webhookEvents,
 } from '../../lib/webhooks.ts'
 import type { DeliveryStatus, WebhookDelivery, WebhookEndpoint } from '../../types/webhook.ts'
 
@@ -29,6 +29,7 @@ type Props = {
 }
 
 export default function DeliveriesDialog({ endpoint, onClose }: Props) {
+  const eventOptions = useWebhookEventOptions()
   const formatDateTime = useFormatDateTime()
   const toast = useToast()
   const [status, setStatus] = useState<DeliveryStatus | ''>('')
@@ -126,7 +127,7 @@ export default function DeliveriesDialog({ endpoint, onClose }: Props) {
               }}
               options={[
                 { value: '', label: 'Semua event' },
-                ...webhookEvents.map((event) => ({ value: event.value, label: event.label })),
+                ...eventOptions.map((event) => ({ value: event.value, label: event.label })),
                 { value: 'webhook.test', label: 'Test manual' },
               ]}
             />

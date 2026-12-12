@@ -20,10 +20,16 @@ export default function MessageActionsMenu({
   const items: RowAction[] = [
     { label: 'Lihat detail', onSelect: () => onDetail(message) },
   ]
-  if (message.direction === 'outbound' && message.status === 'failed') {
+  const canResend = message.allowed_actions
+    ? message.allowed_actions.includes('resend')
+    : message.direction === 'outbound' && message.status === 'failed'
+  if (canResend) {
     items.push({ label: 'Kirim ulang', onSelect: () => onResend(message) })
   }
-  items.push({ label: 'Hapus', danger: true, onSelect: () => onHide(message) })
+  const canHide = message.allowed_actions ? message.allowed_actions.includes('hide') : true
+  if (canHide) {
+    items.push({ label: 'Hapus', danger: true, onSelect: () => onHide(message) })
+  }
 
   return (
     <RowActionsMenu

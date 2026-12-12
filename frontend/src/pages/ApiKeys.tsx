@@ -17,6 +17,7 @@ import StatusBadge from '../components/ui/StatusBadge.tsx'
 import { useToast } from '../components/ui/Toast.tsx'
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '../hooks/useApiKeys.ts'
 import { useListState, useMobileRows } from '../hooks/useListState.ts'
+import { useMetaList } from '../hooks/useMeta.ts'
 import { useFormatDateTime, useMe } from '../hooks/useMe.ts'
 import {
   apiKeyStatusLabels,
@@ -55,6 +56,7 @@ export default function ApiKeys() {
   const revoke = useRevokeApiKey()
 
   const verified = Boolean(session?.user.email_verified_at)
+  const metaApiKeyStatuses = useMetaList('api_key_statuses', apiKeyStatusOptions)
   const statusFilter = list.filters.status as '' | ApiKeyStatus
   const hasActiveFilter = list.query.length > 0 || statusFilter !== ''
 
@@ -173,9 +175,9 @@ export default function ApiKeys() {
             onValueChange={(next) => list.setFilter('status', next)}
             options={[
               { value: '', label: 'Semua status' },
-              ...apiKeyStatusOptions.map((option) => ({
+              ...metaApiKeyStatuses.map((option) => ({
                 value: option,
-                label: apiKeyStatusLabels[option],
+                label: apiKeyStatusLabels[option as ApiKeyStatus] ?? option,
               })),
             ]}
           />

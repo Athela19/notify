@@ -26,6 +26,7 @@ export type Message = {
     media_pending?: boolean
   }
   status: MessageStatus
+  allowed_actions?: ('resend' | 'hide')[]
   provider_message_id?: string | null
   client_reference?: string | null
   source: string

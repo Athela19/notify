@@ -78,6 +78,11 @@ func (s *Service) TenantDetail(ctx context.Context, tenantID string) (TenantDeta
 		return TenantDetail{}, err
 	}
 	detail.OutboundSuccessfulMonth = successful
+	price := limits.DefaultPricePerMessageIDR
+	if s.limitsSvc != nil {
+		price = s.limitsSvc.PricePerMessageIDRForTenant(ctx, tenantID)
+	}
+	detail.OutboundCostMonthIDR = successful * price
 	return detail, nil
 }
 

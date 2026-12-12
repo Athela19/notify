@@ -171,7 +171,7 @@ func TestAPIKeyHTTPIntegration(t *testing.T) {
 	}
 
 	send := doBearer(handler, http.MethodPost, "/api/v1/messages",
-		fmt.Sprintf(`{"device_id":%q,"to":"081234567890","text":"halo dari api key"}`, deviceA), keyA.Data.Secret)
+		fmt.Sprintf(`{"device_id":%q,"to":"081200000001","text":"halo dari api key"}`, deviceA), keyA.Data.Secret)
 	if send.Code != http.StatusAccepted {
 		t.Fatalf("bearer send status=%d body=%s", send.Code, send.Body.String())
 	}
@@ -184,7 +184,7 @@ func TestAPIKeyHTTPIntegration(t *testing.T) {
 	}
 
 	sendB := doBearer(handler, http.MethodPost, "/api/v1/messages",
-		fmt.Sprintf(`{"device_id":%q,"to":"081234567891","text":"halo tenant B"}`, deviceB), keyB.Data.Secret)
+		fmt.Sprintf(`{"device_id":%q,"to":"081200000002","text":"halo tenant B"}`, deviceB), keyB.Data.Secret)
 	if sendB.Code != http.StatusAccepted {
 		t.Fatalf("tenant B send status=%d body=%s", sendB.Code, sendB.Body.String())
 	}
@@ -202,16 +202,28 @@ func TestAPIKeyHTTPIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	scopeDenied := doBearer(handler, http.MethodPost, "/api/v1/messages",
-		fmt.Sprintf(`{"device_id":%q,"to":"081234567892","text":"ditolak"}`, deviceA), readOnly.Data.Secret)
+		fmt.Sprintf(`{"device_id":%q,"to":"081200000003","text":"ditolak"}`, deviceA), readOnly.Data.Secret)
 	if scopeDenied.Code != http.StatusForbidden {
 		t.Fatalf("scope denied status=%d body=%s", scopeDenied.Code, scopeDenied.Body.String())
 	}
 
 	limited := createKey(cookieA, csrfA, `{"name":"Rate Limit"}`)
-	for i := 0; i < 300; i++ {
-		rec := doBearer(handler, http.MethodGet, "/api/v1/devices", "", limited.Data.Secret)
-		if rec.Code != http.StatusOK {
-			t.Fatalf("request %d status=%d body=%s", i+1, rec.Code, rec.Body.String())
+	// Jenuhkan bucket read-limit secara deterministik. Cara lama (memutar
+	// 300 request HTTP sungguhan) flaky: limiter memakai fixed window
+	// 1 menit, dan pada DB yang lambat loop bisa melintasi batas menit
+	// sehingga request ke-301 tetap berada di jendela baru dan sah.
+	// Jumlahkan isi bucket pada jendela berjalan DAN berikutnya agar
+	// pergantian menit di antara seed dan request tidak berpengaruh;
+	// perilaku mencacah limiter-nya sendiri diuji di
+	// internal/limits (TestRateLimiterMemory/Parallel).
+	bucket := "apikey:" + limited.Data.Key.ID + ":read"
+	windowStart := time.Now().UTC().Truncate(time.Minute)
+	for _, ws := range []time.Time{windowStart, windowStart.Add(time.Minute)} {
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO rate_limit_counters (bucket, window_start, count)
+			VALUES ($1, $2, 300)
+			ON CONFLICT (bucket, window_start) DO UPDATE SET count = 300`, bucket, ws); err != nil {
+			t.Fatalf("seed rate counter: %v", err)
 		}
 	}
 	over := doBearer(handler, http.MethodGet, "/api/v1/devices", "", limited.Data.Secret)

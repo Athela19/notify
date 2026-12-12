@@ -77,7 +77,6 @@ func isPNJID(j types.JID) bool {
 	return j.User != "" && (j.Server == types.DefaultUserServer || j.Server == types.LegacyUserServer || j.Server == types.HostedServer)
 }
 
-// IsFromMe memakai RecipientAlt (peer_recipient_pn), bukan SenderAlt.
 func canonicalIdentity(chat types.JID, info types.MessageSource, pnForLID *types.JID) (string, *string, *string) {
 	chat = chat.ToNonAD()
 	alt := info.SenderAlt

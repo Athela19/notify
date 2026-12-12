@@ -3,6 +3,7 @@ package tests
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -20,6 +21,7 @@ import (
 
 	"notifwa/internal/auth"
 	"notifwa/internal/auth/mailer"
+	"notifwa/internal/platform/realtime"
 )
 
 var (
@@ -178,24 +180,41 @@ func multipartBody(t *testing.T, fields map[string]string, filename string, cont
 }
 
 func cleanupTenant(pool *pgxpool.Pool, tenantID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	_, _ = pool.Exec(ctx, `DELETE FROM device_bus_events WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM audit_logs WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM broadcast_recipients WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM broadcasts WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM api_keys WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM jobs WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM idempotency_keys WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM message_status_events WHERE message_id IN (SELECT id FROM messages WHERE tenant_id = $1::uuid)`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM messages WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM conversations WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM contacts WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM usage_counters WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM devices WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM auth_tokens WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM users WHERE tenant_id = $1::uuid`, tenantID)
-	_, _ = pool.Exec(ctx, `DELETE FROM tenants WHERE id = $1::uuid`, tenantID)
+	if err := realtime.Ensure(ctx, pool); err != nil {
+		panic(fmt.Sprintf("cleanupTenant: realtime.Ensure: %v", err))
+	}
+
+	statements := []string{
+		`DELETE FROM rate_limit_counters c WHERE EXISTS (SELECT 1 FROM api_keys k WHERE k.tenant_id = $1::uuid AND (c.bucket = 'apikey:' || k.id::text OR c.bucket = 'apikey:' || k.id::text || ':read'))`,
+		`DELETE FROM device_bus_events WHERE tenant_id = $1::uuid`,
+		`DELETE FROM webhook_deliveries WHERE tenant_id = $1::uuid`,
+		`DELETE FROM webhook_endpoints WHERE tenant_id = $1::uuid`,
+		`DELETE FROM webhook_events WHERE tenant_id = $1::uuid`,
+		`DELETE FROM audit_logs WHERE tenant_id = $1::uuid`,
+		`DELETE FROM broadcast_recipients WHERE tenant_id = $1::uuid`,
+		`DELETE FROM broadcasts WHERE tenant_id = $1::uuid`,
+		`DELETE FROM api_keys WHERE tenant_id = $1::uuid`,
+		`DELETE FROM jobs WHERE tenant_id = $1::uuid`,
+		`DELETE FROM idempotency_keys WHERE tenant_id = $1::uuid`,
+		`DELETE FROM message_status_events WHERE message_id IN (SELECT id FROM messages WHERE tenant_id = $1::uuid)`,
+		`DELETE FROM messages WHERE tenant_id = $1::uuid`,
+		`DELETE FROM conversations WHERE tenant_id = $1::uuid`,
+		`DELETE FROM contact_avatars WHERE tenant_id = $1::uuid`,
+		`DELETE FROM contacts WHERE tenant_id = $1::uuid`,
+		`DELETE FROM usage_counters WHERE tenant_id = $1::uuid`,
+		`DELETE FROM tenant_settings WHERE tenant_id = $1::uuid`,
+		`DELETE FROM devices WHERE tenant_id = $1::uuid`,
+		`DELETE FROM auth_tokens WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`,
+		`DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE tenant_id = $1::uuid)`,
+		`DELETE FROM users WHERE tenant_id = $1::uuid`,
+		`DELETE FROM tenants WHERE id = $1::uuid`,
+	}
+	for _, stmt := range statements {
+		if _, err := pool.Exec(ctx, stmt, tenantID); err != nil {
+			panic(fmt.Sprintf("cleanupTenant: gagal menjalankan %q untuk tenant %s: %v", stmt, tenantID, err))
+		}
+	}
 }

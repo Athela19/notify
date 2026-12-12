@@ -45,8 +45,6 @@ func scanContact(row pgx.Row) (Contact, error) {
 	return c, err
 }
 
-// Resolve prioritas jid > lid > phone_number dalam satu UPDATE, agar
-// identitas PN dan LID orang yang sama tidak menjadi dua kontak.
 func (s *Store) UpsertContact(ctx context.Context, tx txish, tenantID, deviceID, jid string, phone, lid, name *string) (Contact, error) {
 	if c, err := scanContact(tx.QueryRow(ctx, `
 		UPDATE contacts SET
@@ -119,6 +117,7 @@ func (s *Store) InsertMessage(ctx context.Context, tx txish, m Message) (Message
 		&m.ProviderMessageID, &m.ClientReference, &m.Source, &m.FailureCode, &m.FailureReason,
 		&m.CreatedAt, &m.SentAt, &m.DeliveredAt, &m.ReadAt,
 	)
+	annotateMessage(&m)
 	return m, err
 }
 

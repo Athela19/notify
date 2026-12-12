@@ -271,6 +271,7 @@ func scanDevice(row scannable) (Device, error) {
 	d.PhoneNumber = phone
 	d.LastConnectedAt = last
 	d.SendPausedUntil = paused
+	d.AllowedActions = AllowedActionsFor(d.Status)
 	return d, nil
 }
 

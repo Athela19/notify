@@ -13,6 +13,7 @@ type Broadcast struct {
 	Type              string          `json:"type"`
 	Content           json.RawMessage `json:"content"`
 	Status            string          `json:"status"`
+	AllowedActions    []string        `json:"allowed_actions"`
 	Total             int             `json:"total"`
 	Queued            int             `json:"queued"`
 	Sent              int             `json:"sent"`

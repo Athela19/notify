@@ -41,6 +41,7 @@ func (r *Repo) GetMessage(ctx context.Context, tenantID, id string) (Message, er
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Message{}, ErrNotFound
 	}
+	annotateMessage(&m)
 	return m, err
 }
 
@@ -150,6 +151,7 @@ func (r *Repo) ListMessages(ctx context.Context, tenantID string, f ListFilter) 
 		); err != nil {
 			return nil, nil, err
 		}
+		annotateMessage(&m)
 		out = append(out, m)
 	}
 	if err := rows.Err(); err != nil {
@@ -268,6 +270,7 @@ func (r *Repo) ListMessagesPage(ctx context.Context, tenantID string, f ListFilt
 		); err != nil {
 			return nil, PageMeta{}, err
 		}
+		annotateMessage(&m)
 		out = append(out, m)
 	}
 	if err := rows.Err(); err != nil {
@@ -330,7 +333,12 @@ func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q stri
 		where = append(where, fmt.Sprintf(`(
 			COALESCE(ct.phone_number, '') ILIKE '%%' || $%d || '%%'
 			OR COALESCE(ct.display_name, '') ILIKE '%%' || $%d || '%%'
-		)`, n, n))
+			OR (
+				NULLIF(ltrim(regexp_replace($%d, '[^0-9]', '', 'g'), '0'), '') IS NOT NULL
+				AND ltrim(regexp_replace(COALESCE(ct.phone_number, ''), '[^0-9]', '', 'g'), '0')
+					ILIKE '%%' || ltrim(regexp_replace($%d, '[^0-9]', '', 'g'), '0') || '%%'
+			)
+		)`, n, n, n, n))
 		args = append(args, q)
 		n++
 	}
@@ -516,6 +524,7 @@ func (r *Repo) ConvMessages(ctx context.Context, tenantID, convID, cursor string
 		); err != nil {
 			return nil, nil, err
 		}
+		annotateMessage(&m)
 		out = append(out, m)
 	}
 	if err := rows.Err(); err != nil {

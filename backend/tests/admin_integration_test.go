@@ -130,13 +130,18 @@ func TestAdminConsoleIntegration(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("admin tenant detail status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	detailData := decode(rec.Body.String())["data"].(map[string]any)["tenant"].(map[string]any)
+	cost, hasCost := detailData["outbound_cost_this_month_idr"]
+	successful, _ := detailData["outbound_successful_this_month"].(float64)
+	if !hasCost || cost.(float64) != successful*500 {
+		t.Fatalf("outbound_cost_this_month_idr=%v want %v (sukses×500) body=%s", cost, successful*500, rec.Body.String())
+	}
 
 	rec = doJSON(adminHandler, http.MethodPatch, "/api/v1/admin/tenants/"+regularUser.TenantID, `{"status":"suspended","reason":"pendek"}`, cookieAdmin, csrfAdmin, origins[0])
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("short reason status=%d body=%s want 422", rec.Code, rec.Body.String())
 	}
 
-	// Super admin tidak boleh menangguhkan tenant sendiri (kunci diri keluar).
 	rec = doJSON(adminHandler, http.MethodPatch, "/api/v1/admin/tenants/"+adminUser.TenantID, `{"status":"suspended","reason":"uji coba suspend tenant sendiri"}`, cookieAdmin, csrfAdmin, origins[0])
 	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("self suspend status=%d body=%s want 422", rec.Code, rec.Body.String())

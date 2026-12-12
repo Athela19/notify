@@ -10,13 +10,45 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// claimAll menguras semua device eligible untuk satu lease. Claim
+// produksi memilih device eligible tertua di SELURUH database
+// (lease.go: ORDER BY updated_at), jadi pada DB uji bersama satu Claim
+// pertama bisa mengembalikan device milik test lain. Menguras semuanya
+// membuat perilaku yang diuji (device seed ter-lease, tidak bisa
+// direklaim engine lain, bebas setelah Free) deterministik.
+func claimAll(t *testing.T, ctx context.Context, lease *Lease, smokeIDs []string) []Dev {
+	t.Helper()
+	var out []Dev
+	for i := 0; i < 1000; i++ {
+		dev, ok, err := lease.Claim(ctx, smokeIDs)
+		if err != nil {
+			t.Fatalf("claimAll: %v", err)
+		}
+		if !ok {
+			return out
+		}
+		out = append(out, dev)
+	}
+	t.Fatal("claimAll: device eligible tidak habis-habis")
+	return out
+}
+
+func containsDevice(devices []Dev, id string) bool {
+	for _, d := range devices {
+		if d.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 func TestLeaseClaimFree(t *testing.T) {
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL tidak diisi")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -30,26 +62,22 @@ func TestLeaseClaimFree(t *testing.T) {
 
 	a := NewLease(pool, "engine-a", 30*time.Second)
 	b := NewLease(pool, "engine-b", 30*time.Second)
+	// Lease yang dikuras di DB bersama wajib dikembalikan agar test lain
+	// (dan engine nyata pada DB yang sama) tidak kehabisan device eligible.
+	defer func() { _ = a.FreeAll(ctx); _ = b.FreeAll(ctx) }()
 
-	claimed, ok, err := a.Claim(ctx, []string{deviceID})
-	if err != nil || !ok || claimed.ID != deviceID {
-		t.Fatalf("claim A: ok=%v err=%v id=%s", ok, err, claimed.ID)
-	}
-
-	_, ok, err = a.Claim(ctx, []string{deviceID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ok {
-		t.Fatal("engine A tidak boleh reclaim lease aktif sendiri")
+	claimed := claimAll(t, ctx, a, []string{deviceID})
+	if !containsDevice(claimed, deviceID) {
+		t.Fatalf("claim A: device seed %s tidak termasuk yang ter-claim: %v", deviceID, claimed)
 	}
 
-	_, ok, err = b.Claim(ctx, []string{deviceID})
-	if err != nil {
-		t.Fatal(err)
+	// Semua yang eligible sudah di-lease engine A: klaim berikutnya untuk
+	// A maupun B tidak boleh mengembalikan device seed.
+	if dev, ok, err := a.Claim(ctx, []string{deviceID}); err != nil || (ok && dev.ID == deviceID) {
+		t.Fatalf("reclaim A atas lease aktif sendiri: ok=%v err=%v dev=%s", ok, err, dev.ID)
 	}
-	if ok {
-		t.Fatal("engine B tidak boleh klaim lease aktif A")
+	if dev, ok, err := b.Claim(ctx, []string{deviceID}); err != nil || (ok && dev.ID == deviceID) {
+		t.Fatalf("engine B klaim lease aktif A: ok=%v err=%v dev=%s", ok, err, dev.ID)
 	}
 
 	if _, err := a.Renew(ctx); err != nil {
@@ -59,9 +87,11 @@ func TestLeaseClaimFree(t *testing.T) {
 		t.Fatalf("free: %v", err)
 	}
 
-	claimed, ok, err = b.Claim(ctx, []string{deviceID})
-	if err != nil || !ok || claimed.ID != deviceID {
-		t.Fatalf("claim B: ok=%v err=%v id=%s", ok, err, claimed.ID)
+	// Setelah Free, device seed adalah satu-satunya yang eligible bebas
+	// (yang lain masih di-lease A), jadi B harus mendapatkannya.
+	claimedB, ok, err := b.Claim(ctx, []string{deviceID})
+	if err != nil || !ok || claimedB.ID != deviceID {
+		t.Fatalf("claim B setelah free: ok=%v err=%v id=%s", ok, err, claimedB.ID)
 	}
 	_ = b.Free(ctx, deviceID)
 }
@@ -72,7 +102,7 @@ func TestLeaseClaimQRPendingOrphan(t *testing.T) {
 		t.Skip("TEST_DATABASE_URL tidak diisi")
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()
 
 	pool, err := pgxpool.New(ctx, dsn)
@@ -92,12 +122,24 @@ func TestLeaseClaimQRPendingOrphan(t *testing.T) {
 	}
 
 	lease := NewLease(pool, "engine-orphan", 30*time.Second)
-	claimed, ok, err := lease.Claim(ctx, nil)
-	if err != nil || !ok || claimed.ID != deviceID {
-		t.Fatalf("claim orphan qr_pending: ok=%v err=%v id=%s", ok, err, claimed.ID)
+	defer func() { _ = lease.FreeAll(ctx) }()
+
+	// Claim memilih device eligible tertua di seluruh DB; pada DB bersama
+	// orphan lain bisa terpilih lebih dulu. Kuras semuanya lalu pastikan
+	// device seed termasuk yang ter-claim dengan status qr_pending.
+	claimed := claimAll(t, ctx, lease, nil)
+	var seed *Dev
+	for i := range claimed {
+		if claimed[i].ID == deviceID {
+			seed = &claimed[i]
+			break
+		}
 	}
-	if claimed.Status != "qr_pending" {
-		t.Fatalf("status=%s", claimed.Status)
+	if seed == nil {
+		t.Fatalf("claim orphan qr_pending: device seed %s tidak ter-claim: %v", deviceID, claimed)
+	}
+	if seed.Status != "qr_pending" {
+		t.Fatalf("status=%s", seed.Status)
 	}
 	_ = lease.Free(ctx, deviceID)
 }

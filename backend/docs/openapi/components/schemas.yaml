@@ -1,4 +1,3 @@
-# Komponen schema berdasarkan model Go dan envelope response aktual.
 SuccessResponse:
   type: object
   required: [success, data, meta]
@@ -227,6 +226,12 @@ Device:
     status:
       type: string
       enum: [pending, connecting, qr_pending, connected, disconnected, logged_out, error, suspended]
+    allowed_actions:
+      type: array
+      items:
+        type: string
+        enum: [connect, disconnect, reconnect, logout, deactivate, activate, delete]
+      description: Aksi lifecycle yang valid untuk status saat ini (diturunkan server).
     last_connected_at:
       type: [string, 'null']
       format: date-time
@@ -311,6 +316,12 @@ Message:
     status:
       type: string
       enum: [queued, processing, sent, delivered, read, failed, cancelled, received]
+    allowed_actions:
+      type: array
+      items:
+        type: string
+        enum: [resend, hide]
+      description: Aksi yang valid untuk pesan ini (resend hanya outbound berstatus failed).
     provider_message_id:
       type: string
     client_reference:
@@ -531,6 +542,12 @@ Broadcast:
     status:
       type: string
       enum: [draft, scheduled, queued, running, completed, cancelled, failed]
+    allowed_actions:
+      type: array
+      items:
+        type: string
+        enum: [edit_schedule, cancel]
+      description: Aksi yang valid untuk status siaran saat ini.
     scheduled_at:
       type: [string, 'null']
       format: date-time
@@ -1123,7 +1140,7 @@ AdminTenantDetail:
   allOf:
     - $ref: '#/AdminTenant'
     - type: object
-      required: [outbound_today, inbound_today, outbound_successful_this_month]
+      required: [outbound_today, inbound_today, outbound_successful_this_month, outbound_cost_this_month_idr]
       properties:
         outbound_today:
           type: integer
@@ -1135,6 +1152,10 @@ AdminTenantDetail:
           type: integer
           format: int64
           description: Pesan outbound berhasil (sent/delivered/read) bulan berjalan zona waktu tenant.
+        outbound_cost_this_month_idr:
+          type: integer
+          format: int64
+          description: Estimasi biaya outbound berhasil bulan berjalan (jumlah pesan × harga efektif per pesan tenant).
 
 AdminTenantStatusUpdateInput:
   type: object
@@ -1423,7 +1444,6 @@ StatusData:
       type: string
       example: ok
 
-# Response success yang mengikat data dan meta ke schema domain.
 SessionSuccess:
   allOf:
     - $ref: '#/SuccessResponse'
@@ -1689,6 +1709,40 @@ TenantSuccess:
       properties:
         data:
           $ref: '#/Tenant'
+        meta:
+          type: 'null'
+Meta:
+  type: object
+  required: [webhook_events, device_statuses, broadcast_statuses, message_statuses, api_key_statuses]
+  properties:
+    webhook_events:
+      type: array
+      items:
+        type: string
+      description: Event webhook yang dapat dilanggankan tenant.
+    device_statuses:
+      type: array
+      items:
+        type: string
+    broadcast_statuses:
+      type: array
+      items:
+        type: string
+    message_statuses:
+      type: array
+      items:
+        type: string
+    api_key_statuses:
+      type: array
+      items:
+        type: string
+MetaSuccess:
+  allOf:
+    - $ref: '#/SuccessResponse'
+    - type: object
+      properties:
+        data:
+          $ref: '#/Meta'
         meta:
           type: 'null'
 RegisterSuccess:

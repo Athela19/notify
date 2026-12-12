@@ -114,7 +114,7 @@ func TestMessagingMediaHTTPIntegration(t *testing.T) {
 	mediaBytes := []byte("media-bytes-for-integration")
 	body, contentType := multipartBody(t, map[string]string{
 		"device_id": deviceID,
-		"to":        "081234567890",
+		"to":        "081200000001",
 		"text":      "Lampiran uji",
 	}, "foto.png", mediaBytes)
 
@@ -288,7 +288,7 @@ func TestMessagingMediaHTTPIntegration(t *testing.T) {
 		t.Fatalf("hasil page tidak sesuai: %+v", paged.Data.Messages)
 	}
 
-	rec = do(handler, http.MethodGet, "/api/v1/messages/page?device_id="+deviceID+"&page=1&per_page=10&q=081234567890", nil, "", cookieA, "", "")
+	rec = do(handler, http.MethodGet, "/api/v1/messages/page?device_id="+deviceID+"&page=1&per_page=10&q=081200000001", nil, "", cookieA, "", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("history page phone status=%d body=%s", rec.Code, rec.Body.String())
 	}
@@ -302,6 +302,25 @@ func TestMessagingMediaHTTPIntegration(t *testing.T) {
 	}
 	if len(pagedPhone.Data.Messages) == 0 {
 		t.Fatal("pencarian nomor format lokal tidak menemukan pesan")
+	}
+	if got := pagedPhone.Data.Messages[0].AllowedActions; len(got) != 1 || got[0] != "hide" {
+		t.Fatalf("allowed_actions queued=%v want [hide]", got)
+	}
+
+	rec = do(handler, http.MethodGet, "/api/v1/conversations?device_id="+deviceID+"&q=081200000001", nil, "", cookieA, "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("conversations cursor status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var convCursor struct {
+		Data struct {
+			Conversations []messaging.Conversation `json:"conversations"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &convCursor); err != nil {
+		t.Fatal(err)
+	}
+	if len(convCursor.Data.Conversations) == 0 {
+		t.Fatal("pencarian conversations (cursor) format lokal tidak menemukan percakapan")
 	}
 
 	rec = do(handler, http.MethodGet, pagedPath, nil, "", cookieB, "", "")
@@ -320,7 +339,7 @@ func TestMessagingMediaHTTPIntegration(t *testing.T) {
 		t.Fatalf("tenant B melihat %d pesan tenant A via page", len(pagedB.Data.Messages))
 	}
 
-	rec = do(handler, http.MethodGet, "/api/v1/conversations/page?device_id="+deviceID+"&q=081234567890&page=1&per_page=10", nil, "", cookieA, "", "")
+	rec = do(handler, http.MethodGet, "/api/v1/conversations/page?device_id="+deviceID+"&q=081200000001&page=1&per_page=10", nil, "", cookieA, "", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("conversations page status=%d body=%s", rec.Code, rec.Body.String())
 	}
@@ -367,6 +386,21 @@ func TestMessagingMediaHTTPIntegration(t *testing.T) {
 		WHERE id = $1::uuid`, msg.ID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	rec = do(handler, http.MethodGet, "/api/v1/messages/"+msg.ID, nil, "", cookieA, "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("detail failed status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var failedDetail struct {
+		Data struct {
+			Message messaging.Message `json:"message"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &failedDetail); err != nil {
+		t.Fatal(err)
+	}
+	if got := failedDetail.Data.Message.AllowedActions; len(got) != 2 || got[0] != "resend" || got[1] != "hide" {
+		t.Fatalf("allowed_actions failed outbound=%v want [resend hide]", got)
 	}
 	rec = do(handler, http.MethodPost, "/api/v1/messages/"+msg.ID+"/resend", nil, "", cookieA, csrfA, origins[0])
 	if rec.Code != http.StatusAccepted {

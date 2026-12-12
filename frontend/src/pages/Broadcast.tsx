@@ -24,6 +24,7 @@ import {
 } from '../hooks/useBroadcasts.ts'
 import { useDevices } from '../hooks/useDevices.ts'
 import { useListState, useMobileRows } from '../hooks/useListState.ts'
+import { useMetaList } from '../hooks/useMeta.ts'
 import { useFormatDateTime } from '../hooks/useMe.ts'
 import {
   broadcastStatusLabels,
@@ -56,6 +57,7 @@ export default function BroadcastPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editTarget, setEditTarget] = useState<Broadcast | null>(null)
   const [cancelTarget, setCancelTarget] = useState<Broadcast | null>(null)
+  const metaBroadcastStatuses = useMetaList('broadcast_statuses', broadcastStatusOptions)
   const statusFilter = list.filters.status as '' | BroadcastStatus
   const hasActiveFilter =
     list.query.length > 0 || list.filters.device_id !== '' || statusFilter !== ''
@@ -179,9 +181,9 @@ export default function BroadcastPage() {
               onValueChange={(next) => list.setFilter('status', next)}
               options={[
                 { value: '', label: 'Semua status' },
-                ...broadcastStatusOptions.map((option) => ({
+                ...metaBroadcastStatuses.map((option) => ({
                   value: option,
-                  label: broadcastStatusLabels[option],
+                  label: broadcastStatusLabels[option as BroadcastStatus] ?? option,
                 })),
               ]}
             />

@@ -83,6 +83,16 @@ func (w *Worker) SetCircuitBreaker(fails int, duration time.Duration) {
 	}
 }
 
+// paceUntil melaporkan sampai kapan device masih dalam masa pacing kirim.
+// Nilai kedua false bila device tidak punya jadwal pace atau jadwalnya sudah lewat.
+func (w *Worker) paceUntil(deviceID string) (time.Time, bool) {
+	until, ok := w.nextSendByDevice[deviceID]
+	if !ok || !time.Now().Before(until) {
+		return time.Time{}, false
+	}
+	return until, true
+}
+
 func jitterDuration(max time.Duration) time.Duration {
 	if max <= 0 {
 		return 0
@@ -246,7 +256,7 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 		return w.repo.Delay(ctx, job.ID, until, "device not connected")
 	}
 
-	if until, ok := w.nextSendByDevice[p.DeviceID]; ok && time.Now().Before(until) {
+	if until, paced := w.paceUntil(p.DeviceID); paced {
 		metrics.Inc("notify_send_paced_total", nil)
 		return w.repo.Delay(ctx, job.ID, until, "device pace")
 	}

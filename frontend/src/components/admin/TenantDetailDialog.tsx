@@ -21,7 +21,6 @@ export default function TenantDetailDialog({ tenantId, onClose }: Props) {
   const query = useAdminTenant(tenantId ?? '')
 
   const tenant = query.data?.tenant
-  const limits = query.data?.limits
   const tone: StatusTone = tenant?.status === 'active' ? 'success' : 'error'
 
   return (
@@ -59,8 +58,8 @@ export default function TenantDetailDialog({ tenantId, onClose }: Props) {
             <DetailRow label="Masuk hari ini">{formatCount(tenant.inbound_today)}</DetailRow>
             <hr className="border-neutral-200" />
             <DetailRow label="Terkirim bulan ini">
-              {limits
-                ? `Rp${numberFmt.format(tenant.outbound_successful_this_month * limits.price_per_message_idr)} (${formatCount(tenant.outbound_successful_this_month)} pesan)`
+              {tenant.outbound_cost_this_month_idr != null
+                ? `Rp${numberFmt.format(tenant.outbound_cost_this_month_idr)} (${formatCount(tenant.outbound_successful_this_month)} pesan)`
                 : formatCount(tenant.outbound_successful_this_month)}
             </DetailRow>
             <hr className="border-neutral-200" />

@@ -165,6 +165,8 @@ func (s *Service) expandDue(ctx context.Context, tx pgx.Tx, b Broadcast) error {
 			MediaMIME: content["media_mime"],
 			MediaName: content["media_name"],
 			MsgType:   b.Type,
+			Spread:    true,
+			RunAtBase: time.Now().UTC(),
 		}, phones)
 		if err != nil {
 			return err

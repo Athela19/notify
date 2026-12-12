@@ -5,32 +5,59 @@ import (
 	"time"
 )
 
-func TestEnvDuration(t *testing.T) {
-	t.Setenv("WORKER_SEND_PACE_TEST", "250ms")
-	if got := envDuration("WORKER_SEND_PACE_TEST", time.Second); got != 250*time.Millisecond {
-		t.Fatalf("got %v", got)
+func TestPaceDueByDevice(t *testing.T) {
+	w := NewWorker(nil, nil)
+	now := time.Now()
+	w.nextSendByDevice["device-a"] = now.Add(time.Second)
+	if _, ok := w.nextSendByDevice["device-b"]; ok {
+		t.Fatal("device-b tidak boleh ikut pace device-a")
 	}
-	t.Setenv("WORKER_SEND_PACE_TEST", "bukan-durasi")
-	if got := envDuration("WORKER_SEND_PACE_TEST", time.Second); got != time.Second {
-		t.Fatalf("fallback: got %v", got)
-	}
-	t.Setenv("WORKER_SEND_PACE_TEST", "-5s")
-	if got := envDuration("WORKER_SEND_PACE_TEST", time.Second); got != time.Second {
-		t.Fatalf("negatif harus fallback: got %v", got)
+	if !w.nextSendByDevice["device-a"].After(now) {
+		t.Fatal("device-a masih dalam masa pace")
 	}
 }
 
-func TestPaceDueByDevice(t *testing.T) {
-	w := NewWorker(nil, nil)
-	w.pace = time.Second
-	now := time.Now()
-	w.lastSentByDevice["device-a"] = now
-	// Device lain tidak punya catatan: tidak terkena pace device-a.
-	if _, ok := w.lastSentByDevice["device-b"]; ok {
-		t.Fatal("device-b tidak boleh ikut pace device-a")
+func TestJitterDurationBounds(t *testing.T) {
+	for range 200 {
+		got := jitterDuration(4 * time.Second)
+		if got < 0 || got > 4*time.Second {
+			t.Fatalf("jitter di luar batas: %v", got)
+		}
 	}
-	until := w.lastSentByDevice["device-a"].Add(w.pace)
-	if !until.After(now) {
-		t.Fatal("device-a masih dalam masa pace")
+	if got := jitterDuration(0); got != 0 {
+		t.Fatalf("jitter nol harus 0, got %v", got)
+	}
+}
+
+func TestBreakerTripsAfterConsecutiveDeviceFailures(t *testing.T) {
+	w := NewWorker(nil, nil)
+	w.pauseFails = 3
+	for i := 0; i < 2; i++ {
+		if w.noteDeviceResult("device-a", "PROVIDER_ERROR") {
+			t.Fatal("breaker tidak boleh trip sebelum ambang")
+		}
+	}
+	if !w.noteDeviceResult("device-a", "DEVICE_UNAVAILABLE") {
+		t.Fatal("breaker harus trip pada kegagalan ke-3")
+	}
+	if got := w.consecFails["device-a"]; got != 0 {
+		t.Fatalf("counter harus reset setelah trip, got %d", got)
+	}
+}
+
+func TestBreakerResetsOnSuccessAndNonDeviceFailure(t *testing.T) {
+	w := NewWorker(nil, nil)
+	w.pauseFails = 3
+	w.noteDeviceResult("device-a", "PROVIDER_ERROR")
+	w.noteDeviceResult("device-a", "")
+	w.noteDeviceResult("device-a", "PROVIDER_ERROR")
+	w.noteDeviceResult("device-a", "RECIPIENT_NOT_ON_WHATSAPP")
+	for i := 0; i < 2; i++ {
+		if w.noteDeviceResult("device-a", "PROVIDER_ERROR") {
+			t.Fatal("breaker tidak boleh trip: streak sudah reset")
+		}
+	}
+	if !w.noteDeviceResult("device-a", "PROVIDER_ERROR") {
+		t.Fatal("breaker harus trip setelah 3 kegagalan beruntun baru")
 	}
 }

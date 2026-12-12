@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"os"
 	"sync"
 	"time"
@@ -13,36 +14,34 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"notifwa/internal/audit"
 	"notifwa/internal/messaging"
+	"notifwa/internal/platform/metrics"
 	"notifwa/internal/platform/realtime"
 )
 
 type Worker struct {
-	repo  *Repo
-	store *messaging.Store
-	pool  *pgxpool.Pool
-	log   *slog.Logger
-	id    string
-	lease time.Duration
-	wait  time.Duration
-	pace  time.Duration
-	poll  time.Duration
+	repo          *Repo
+	store         *messaging.Store
+	pool          *pgxpool.Pool
+	log           *slog.Logger
+	id            string
+	lease         time.Duration
+	wait          time.Duration
+	paceMin       time.Duration
+	paceJitter    time.Duration
+	pauseFails    int
+	pauseDuration time.Duration
+	poll          time.Duration
 
 	failMu           sync.Mutex
 	failures         []time.Time
 	lastFailWarn     time.Time
 	lastJob          time.Time
 	lastQueueCheck   time.Time
-	lastSentByDevice map[string]time.Time
-}
-
-func envDuration(key string, fallback time.Duration) time.Duration {
-	if v := os.Getenv(key); v != "" {
-		if d, err := time.ParseDuration(v); err == nil && d >= 0 {
-			return d
-		}
-	}
-	return fallback
+	nextSendByDevice map[string]time.Time
+	consecMu         sync.Mutex
+	consecFails      map[string]int
 }
 
 func NewWorker(pool *pgxpool.Pool, log *slog.Logger) *Worker {
@@ -55,11 +54,83 @@ func NewWorker(pool *pgxpool.Pool, log *slog.Logger) *Worker {
 		id:               fmt.Sprintf("%s-%d", host, os.Getpid()),
 		lease:            2 * time.Minute,
 		wait:             90 * time.Second,
-		pace:             envDuration("WORKER_SEND_PACE", 500*time.Millisecond),
+		paceMin:          4 * time.Second,
+		paceJitter:       4 * time.Second,
+		pauseFails:       5,
+		pauseDuration:    15 * time.Minute,
 		poll:             100 * time.Millisecond,
 		lastJob:          time.Now(),
-		lastSentByDevice: map[string]time.Time{},
+		nextSendByDevice: map[string]time.Time{},
+		consecFails:      map[string]int{},
 	}
+}
+
+func (w *Worker) SetPacing(min, jitter time.Duration) {
+	if min >= 0 {
+		w.paceMin = min
+	}
+	if jitter >= 0 {
+		w.paceJitter = jitter
+	}
+}
+
+func (w *Worker) SetCircuitBreaker(fails int, duration time.Duration) {
+	if fails > 0 {
+		w.pauseFails = fails
+	}
+	if duration > 0 {
+		w.pauseDuration = duration
+	}
+}
+
+func jitterDuration(max time.Duration) time.Duration {
+	if max <= 0 {
+		return 0
+	}
+	return time.Duration(rand.Float64() * float64(max))
+}
+
+func (w *Worker) noteDeviceResult(deviceID, failureCode string) bool {
+	if deviceID == "" {
+		return false
+	}
+	w.consecMu.Lock()
+	defer w.consecMu.Unlock()
+	if failureCode != "PROVIDER_ERROR" && failureCode != "DEVICE_UNAVAILABLE" {
+		delete(w.consecFails, deviceID)
+		return false
+	}
+	if w.consecFails == nil {
+		w.consecFails = map[string]int{}
+	}
+	w.consecFails[deviceID]++
+	if w.pauseFails > 0 && w.consecFails[deviceID] >= w.pauseFails {
+		delete(w.consecFails, deviceID)
+		return true
+	}
+	return false
+}
+
+func (w *Worker) pauseDevice(ctx context.Context, tenantID, deviceID, code string) {
+	until := time.Now().UTC().Add(w.pauseDuration)
+	if err := w.repo.PauseDevice(ctx, deviceID, until); err != nil {
+		w.log.Warn("pause device failed", "device_id", deviceID, "error", err)
+		return
+	}
+	metrics.Inc("notify_device_paused_total", nil)
+	metrics.Inc("notify_circuit_breaker_total", map[string]string{"reason": code})
+	audit.BestEffort(ctx, w.log, w.pool, audit.Entry{
+		TenantID: tenantID, ActorType: "system", Action: "device.send_paused",
+		ResourceType: "device", ResourceID: deviceID, Reason: code,
+	})
+	payload, _ := json.Marshal(map[string]string{
+		"device_id":         deviceID,
+		"send_paused_until": until.Format(time.RFC3339),
+	})
+	_ = realtime.Publish(ctx, w.pool, realtime.Event{
+		TenantID: tenantID, DeviceID: deviceID, Type: "device.send_paused", Payload: string(payload),
+	})
+	w.log.Warn("device send paused", "device_id", deviceID, "reason", code, "paused_until", until)
 }
 
 func (w *Worker) SetEventSink(events messaging.EventSink) {
@@ -167,17 +238,17 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 		until := time.Now().UTC().Add(30 * time.Second)
 		if job.Attempts >= 30 {
 			w.failSend(ctx, p.MessageID, job.ID, "DEVICE_UNAVAILABLE", "Device tidak tersedia terlalu lama.")
+			if w.noteDeviceResult(p.DeviceID, "DEVICE_UNAVAILABLE") {
+				w.pauseDevice(ctx, job.TenantID, p.DeviceID, "DEVICE_UNAVAILABLE")
+			}
 			return nil
 		}
 		return w.repo.Delay(ctx, job.ID, until, "device not connected")
 	}
 
-	if w.pace > 0 {
-		if last, ok := w.lastSentByDevice[p.DeviceID]; ok {
-			if until := last.Add(w.pace); time.Now().Before(until) {
-				return w.repo.Delay(ctx, job.ID, until, "device pace")
-			}
-		}
+	if until, ok := w.nextSendByDevice[p.DeviceID]; ok && time.Now().Before(until) {
+		metrics.Inc("notify_send_paced_total", nil)
+		return w.repo.Delay(ctx, job.ID, until, "device pace")
 	}
 
 	if err := w.store.MarkProcessing(ctx, p.MessageID); err != nil {
@@ -223,13 +294,20 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 			continue
 		}
 		if st == "done" || st == "failed" || st == "cancelled" {
+			code := ""
 			if st == "failed" {
 				w.noteJobFailure("JOB_FAILED")
+				if fc, ferr := w.repo.MessageFailureCode(ctx, p.MessageID); ferr == nil {
+					code = fc
+				}
 			}
-			if w.lastSentByDevice == nil {
-				w.lastSentByDevice = map[string]time.Time{}
+			if w.noteDeviceResult(p.DeviceID, code) {
+				w.pauseDevice(ctx, job.TenantID, p.DeviceID, code)
 			}
-			w.lastSentByDevice[p.DeviceID] = time.Now()
+			if w.nextSendByDevice == nil {
+				w.nextSendByDevice = map[string]time.Time{}
+			}
+			w.nextSendByDevice[p.DeviceID] = time.Now().Add(w.paceMin).Add(jitterDuration(w.paceJitter))
 			return nil
 		}
 	}

@@ -59,6 +59,11 @@ func (r *Repo) Claim(ctx context.Context, workerID string, lease time.Duration) 
 			WHERE x.status = 'processing'
 			  AND x.payload->>'device_id' = jobs.payload->>'device_id'
 		  )
+		  AND NOT EXISTS (
+			SELECT 1 FROM devices d
+			WHERE d.id::text = jobs.payload->>'device_id'
+			  AND d.send_paused_until > now()
+		  )
 		ORDER BY run_at ASC, created_at ASC
 		FOR UPDATE SKIP LOCKED
 		LIMIT 1`).Scan(&j.ID, &j.TenantID, &j.Type, &j.Payload, &j.Status, &j.Stage, &j.Attempts, &j.CreatedAt)
@@ -188,6 +193,21 @@ func (r *Repo) Reap(ctx context.Context) (int64, error) {
 			  AND m.status IN ('queued', 'processing')`)
 	}
 	return n + tag2.RowsAffected(), nil
+}
+
+func (r *Repo) MessageFailureCode(ctx context.Context, messageID string) (string, error) {
+	var code string
+	err := r.pool.QueryRow(ctx, `
+		SELECT COALESCE(failure_code, '') FROM messages WHERE id = $1::uuid`, messageID).Scan(&code)
+	return code, err
+}
+
+func (r *Repo) PauseDevice(ctx context.Context, deviceID string, until time.Time) error {
+	_, err := r.pool.Exec(ctx, `
+		UPDATE devices
+		SET send_paused_until = $2, updated_at = now()
+		WHERE id = $1::uuid AND deleted_at IS NULL`, deviceID, until)
+	return err
 }
 
 func (r *Repo) TenantStatus(ctx context.Context, tenantID string) (string, error) {

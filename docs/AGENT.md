@@ -119,6 +119,12 @@ docker compose down
 | `ENGINE_POLL_INTERVAL` | `1s` | Interval engine mempoll command kirim dari `device_bus_events` (100ms–30s); loop maintenance/lease/pairing tetap 5s |
 | `ENGINE_SMOKE_DEVICE_IDS` | kosong | UUID device untuk smoke claim (tanpa `connect` API); ditolak jika `APP_ENV=production` |
 | `PAIRING_TIMEOUT` | `5m` | Batas total sesi pairing QR sebelum kembali `pending` |
+| `SEND_PACE_MIN_MS` | `4000` | Jeda minimum antar-kirim per device di worker (anti-ban, plan 09) |
+| `SEND_PACE_JITTER_MS` | `4000` | Jitter acak tambahan pacing per device (plan 09) |
+| `SEND_PAUSE_FAILS` | `5` | Kegagalan device-side beruntun sebelum device dijeda circuit breaker |
+| `SEND_PAUSE_MINUTES` | `15` | Durasi jeda circuit breaker device (`send_paused_until`) |
+| `BROADCAST_MAX_RECIPIENTS` | `500` | Maksimum penerima per siaran |
+| `QUEUE_LIMIT` | `1000` | Maksimum job `queued` per tenant |
 | `WEBHOOK_SECRET_KEY` | — | Wajib untuk API/dispatcher/worker/engine; AES-256-GCM 32 byte hex (64 karakter) |
 | `METRICS_TOKEN` | kosong | Bearer token `GET /internal/metrics`; kosong = hanya loopback saat production |
 | `SUPER_ADMIN_EMAILS` | kosong | Daftar email (pisah koma, case-insensitive) yang otomatis menjadi `super_admin` saat register/verifikasi/login/refresh/Google; tercatat audit `admin.role_granted` |

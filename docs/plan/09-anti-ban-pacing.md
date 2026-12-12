@@ -1,6 +1,6 @@
 # Rencana — Pacing Pengiriman & Proteksi Anti-Ban
 
-**Status:** Belum dikerjakan
+**Status:** Selesai dikerjakan (2026-12-12) — migrasi memakai nomor `0014_send_pacing.sql` karena `0011`–`0013` sudah terpakai; uji manual kirim nyata ke nomor uji belum dijalankan (dicek mandiri pemilik), integration test pacing lolos di DB Neon.
 **Revisi:** 2026-11-18
 **Prasyarat:** Tidak ada.
 
@@ -98,14 +98,14 @@ ALTER TABLE devices
 - `go vet ./...`, `go test ./...`, `npm run build`.
 
 ## 9. Acceptance Criteria
-- [ ] Pesan keluar tidak lebih cepat dari pacing per device; ada jitter.
-- [ ] Siaran tidak langsung eligible semua; `run_at` tersebar.
-- [ ] Device dengan gagal beruntun terjeda otomatis dan pulih sendiri.
-- [ ] `IsOnWhatsApp` tidak dipanggil dua kali untuk kontak yang sama dalam 30 hari.
-- [ ] Media identik tidak di-upload ulang dalam 1 jam di device yang sama.
-- [ ] Multi-worker (2 replika) tidak mengirim dobel untuk device yang sama.
-- [ ] Tidak ada regresi pada siaran/queue/cancel yang ada.
-- [ ] `docs/feat/04-MESSAGING.md`, `docs/feat/07-QUEUE.md`, `docs/feat/03-DEVICE.md` diperbarui.
+- [x] Pesan keluar tidak lebih cepat dari pacing per device; ada jitter.
+- [x] Siaran tidak langsung eligible semua; `run_at` tersebar.
+- [x] Device dengan gagal beruntun terjeda otomatis dan pulih sendiri.
+- [x] `IsOnWhatsApp` tidak dipanggil dua kali untuk kontak yang sama dalam 30 hari.
+- [x] Media identik tidak di-upload ulang dalam 1 jam di device yang sama.
+- [x] Multi-worker (2 replika) tidak mengirim dobel untuk device yang sama.
+- [x] Tidak ada regresi pada siaran/queue/cancel yang ada.
+- [x] `docs/feat/04-MESSAGING.md`, `docs/feat/07-QUEUE.md`, `docs/feat/03-DEVICE.md` diperbarui.
 
 ## 10. Risiko
 - Pacing terlalu longgar → siaran besar butuh berjam-jam; komunikasikan di UI (estimasi), jangan dipaksa cepat.

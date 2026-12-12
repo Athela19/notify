@@ -61,7 +61,7 @@ Tanggung jawab: Authentication UI, Dashboard, Device Management, QR Display, Inb
 
 Modul: `auth`, `tenant`, `device`, `messaging`, `conversation`, `queue`, `webhook`, `apikey`, `admin`, `audit`, `whatsapp` (adapter), `platform` (config, logging, http).
 
-Semua modul tersebut sudah ada di kode: `apikey`, `audit`, `auditapi`, `auth`, `broadcast`, `dashboard`, `device`, `media`, `messaging`, `queue`, `retention`, `tenant`, `webhook`, `whatsapp`, dan `platform/{app,auditmeta,config,db,httpapi,httpdocs,logger,metrics,realtime}`. Migrasi yang ada: `0001_auth` (`tenants`, `users`, `auth_sessions`, `auth_tokens`, `audit_logs`), `0002_devices`, `0003_messaging` (`contacts`, `conversations`, `messages`, `message_status_events`, `idempotency_keys`, `jobs`), `0004_broadcasts`, `0005_usage_counters`, `0006_api_keys`, `0007_webhooks`, `0008_audit_logs_read` (indeks audit), `0009_contact_avatars`, `0010_message_hidden` (`messages.hidden_at`), plus `embed.go`.
+Semua modul tersebut sudah ada di kode: `apikey`, `audit`, `auditapi`, `auth`, `broadcast`, `dashboard`, `device`, `media`, `messaging`, `queue`, `retention`, `tenant`, `webhook`, `whatsapp`, dan `platform/{app,auditmeta,config,db,httpapi,httpdocs,logger,metrics,realtime}`. Migrasi yang ada: `0001_auth` (`tenants`, `users`, `auth_sessions`, `auth_tokens`, `audit_logs`), `0002_devices`, `0003_messaging` (`contacts`, `conversations`, `messages`, `message_status_events`, `idempotency_keys`, `jobs`), `0004_broadcasts`, `0005_usage_counters`, `0006_api_keys`, `0007_webhooks`, `0008_audit_logs_read` (indeks audit), `0009_contact_avatars`, `0010_message_hidden` (`messages.hidden_at`), `0011_limits`, `0012_broadcast_schedule`, `0013_merge_duplicate_contacts`, `0014_send_pacing` (`contacts.is_on_wa`/`wa_checked_at`, `devices.send_paused_until`), plus `embed.go`.
 
 Aturan dependensi:
 
@@ -84,7 +84,7 @@ type WhatsAppGateway interface {
 
 Engine mengelola: QR pairing, session persistence, connection lifecycle, pengiriman, event masuk, receipt, dan reconnect. Versi `whatsmeow` di-*pin*; pembaruan hanya melalui proses pengujian integrasi.
 
-Loop engine terpisah dua: loop command mempoll `device_bus_events` untuk command kirim dengan interval `ENGINE_POLL_INTERVAL` (default `1s`, rentang 100ms–30s), sedangkan loop maintenance (lease, pairing, reconnect, purge) tetap 5 detik. Command ditangani serial oleh loop command; pengiriman untuk satu client WhatsApp memang diserialkan oleh `messageSendLock` di whatsmeow. Setiap pengiriman mencatat durasi per fase (`pickup_ms`, `tenant_ms`, `ensure_ms`, `isonwa_ms`, `build_ms`, `send_ms`, `finish_ms`, dan `DebugTimings` whatsmeow) ke log terstruktur tanpa nomor telepon/isi pesan. Hasil `IsOnWhatsApp` positif di-cache in-memory per `(device_id, nomor)` selama 1 jam (maksimum 4096 entri, dibuang saat client device di-drop); hasil negatif tidak di-cache.
+Loop engine terpisah dua: loop command mempoll `device_bus_events` untuk command kirim dengan interval `ENGINE_POLL_INTERVAL` (default `1s`, rentang 100ms–30s), sedangkan loop maintenance (lease, pairing, reconnect, purge) tetap 5 detik. Command ditangani serial oleh loop command; pengiriman untuk satu client WhatsApp memang diserialkan oleh `messageSendLock` di whatsmeow. Setiap pengiriman mencatat durasi per fase (`pickup_ms`, `tenant_ms`, `ensure_ms`, `isonwa_ms`, `build_ms`, `send_ms`, `finish_ms`, dan `DebugTimings` whatsmeow) ke log terstruktur tanpa nomor telepon/isi pesan. Hasil `IsOnWhatsApp` positif di-cache in-memory per `(device_id, nomor)` selama 1 jam (maksimum 4096 entri, dibuang saat client device di-drop); hasil negatif tidak di-cache di memori. Selain itu engine menyimpan hasil positif & negatif ke `contacts.is_on_wa`/`wa_checked_at` (migrasi `0014_send_pacing`, plan 09) dan melewati panggilan `IsOnWhatsApp` bila cek terakhir < 30 hari. Upload media per `(device, path, size, mtime)` di-cache in-memory di engine selama 1 jam (maksimum 128 entri, dibuang saat client device di-drop).
 
 Batasan produk: integrasi tidak resmi, tidak boleh mengklaim sebagai layanan resmi Meta, dan tidak menjamin akun bebas pembatasan.
 
@@ -575,8 +575,10 @@ Prinsip: lebih baik gagal eksplisit daripada mengirim pesan ganda ke pelanggan (
 
 - Satu pengirim aktif per device pada satu waktu.
 - Urutan FIFO per device kecuali job ditunda.
-- Pacing per device: jeda minimum antar-pesan + variasi acak kecil, dapat dikonfigurasi.
+- Pacing per device: jeda minimum antar-pesan + variasi acak kecil, dapat dikonfigurasi. Default plan 09: `SEND_PACE_MIN_MS=4000` + `SEND_PACE_JITTER_MS=4000` (4–8 detik/pesan/device), dicatat per instance worker sebagai waktu kirim berikutnya per device; job yang belum waktunya di-`Delay` ke waktu tersebut.
 - Device berbeda diproses paralel.
+- Siaran menyebar lewat `jobs.run_at` saat expand: penerima ke-i mendapat `base + i × paceMin + rand(jitter)` (pesan tunggal tetap langsung; pacing worker tetap menegakkan jeda antar-kirim aktual).
+- Circuit breaker (plan 09): ≥ `SEND_PAUSE_FAILS` (default 5) kegagalan device-side beruntun (`PROVIDER_ERROR`/`DEVICE_UNAVAILABLE`) menjeda device lewat `devices.send_paused_until = now + SEND_PAUSE_MINUTES` (default 15 menit), mencatat audit `device.send_paused` (actor `system`) dan event realtime `device.send_paused`. `Claim` melewati job device yang sedang terjeda. Counter di memori per instance worker (reset saat sukses/trip); database hanya menyimpan batas jeda.
 
 ### 3.9 Backpressure
 

@@ -111,14 +111,17 @@ func (r *Repo) Get(ctx context.Context, tenantID, id string) (Broadcast, error) 
 	err := r.pool.QueryRow(ctx, `
 		SELECT b.id::text, b.tenant_id::text, b.device_id::text, b.name, b.type, b.content, b.status,
 			b.total, b.queued, b.sent, b.failed, b.skipped, b.created_at, b.started_at, b.finished_at, b.scheduled_at,
-			d.name
+			d.name,
+			(SELECT MAX(j.run_at) FROM jobs j
+				JOIN broadcast_recipients br ON br.message_id = (j.payload->>'message_id')::uuid
+				WHERE br.broadcast_id = b.id AND br.tenant_id = b.tenant_id AND j.status = 'queued')
 		FROM broadcasts b
 		JOIN devices d ON d.id = b.device_id AND d.tenant_id = b.tenant_id
 		WHERE b.tenant_id = $1::uuid AND b.id = $2::uuid`, tenantID, id,
 	).Scan(
 		&b.ID, &b.TenantID, &b.DeviceID, &b.Name, &b.Type, &b.Content, &b.Status,
 		&b.Total, &b.Queued, &b.Sent, &b.Failed, &b.Skipped, &b.CreatedAt, &b.StartedAt, &b.FinishedAt, &b.ScheduledAt,
-		&b.DeviceName,
+		&b.DeviceName, &b.EstimatedFinishAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Broadcast{}, ErrNotFound

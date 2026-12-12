@@ -25,7 +25,12 @@ import {
 } from '../hooks/useDevices.ts'
 import { useListState, useMobileRows } from '../hooks/useListState.ts'
 import { useFormatDateTime, useMe } from '../hooks/useMe.ts'
-import { deviceStatusLabels, deviceStatusOptions, deviceStatusTone } from '../lib/deviceStatus.ts'
+import {
+  deviceStatusLabels,
+  deviceStatusOptions,
+  deviceStatusTone,
+  sendPausedLabel,
+} from '../lib/deviceStatus.ts'
 import { errorMessage } from '../lib/errors.ts'
 import type { Device, DeviceStatus } from '../types/device.ts'
 
@@ -43,6 +48,30 @@ const skeletonColumns = [
 ]
 
 type ConfirmKind = 'disconnect' | 'logout' | 'deactivate'
+
+function PausedBadge({ until }: { until: string }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [])
+  const label = sendPausedLabel(until, now)
+  if (!label) {
+    return null
+  }
+  return <StatusBadge tone="warning">Terjeda (banyak gagal) · {label}</StatusBadge>
+}
+
+function DeviceStatusBadges({ device }: { device: Device }) {
+  return (
+    <>
+      <StatusBadge tone={deviceStatusTone(device.status)}>
+        {deviceStatusLabels[device.status]}
+      </StatusBadge>
+      {device.send_paused_until && <PausedBadge until={device.send_paused_until} />}
+    </>
+  )
+}
 
 export default function Devices() {
   const { data: session } = useMe()
@@ -269,10 +298,8 @@ export default function Devices() {
             <span className="truncate text-neutral-600" role="cell">
               {device.phone_number ?? '—'}
             </span>
-            <span role="cell">
-              <StatusBadge tone={deviceStatusTone(device.status)}>
-                {deviceStatusLabels[device.status]}
-              </StatusBadge>
+            <span role="cell" className="flex flex-col items-start gap-1">
+              <DeviceStatusBadges device={device} />
             </span>
             <span className="truncate text-neutral-600" role="cell">
               {formatDateTime(device.last_connected_at)}
@@ -291,10 +318,10 @@ export default function Devices() {
                   {device.phone_number ?? '—'}
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <StatusBadge tone={deviceStatusTone(device.status)}>
-                  {deviceStatusLabels[device.status]}
-                </StatusBadge>
+              <div className="flex shrink-0 items-start gap-2">
+                <div className="flex flex-col items-end gap-1">
+                  <DeviceStatusBadges device={device} />
+                </div>
                 <DeviceActionsMenu device={device} {...menuProps} />
               </div>
             </div>

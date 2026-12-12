@@ -18,9 +18,9 @@ import (
 )
 
 const (
-	maxTextLen = 4096
-	queueLimit = 1000
-	idempoTTL  = 24 * time.Hour
+	maxTextLen        = 4096
+	defaultQueueLimit = 1000
+	idempoTTL         = 24 * time.Hour
 )
 
 type Service struct {
@@ -28,10 +28,39 @@ type Service struct {
 	store *Store
 	pool  *pgxpool.Pool
 	log   *slog.Logger
+
+	queueLimit int
+	paceMin    time.Duration
+	paceJitter time.Duration
 }
 
 func New(pool *pgxpool.Pool, log *slog.Logger) *Service {
-	return &Service{repo: NewRepo(pool), store: NewStore(pool), pool: pool, log: log}
+	return &Service{
+		repo: NewRepo(pool), store: NewStore(pool), pool: pool, log: log,
+		queueLimit: defaultQueueLimit, paceMin: 4 * time.Second, paceJitter: 4 * time.Second,
+	}
+}
+
+func (s *Service) SetQueueLimit(n int) {
+	if n > 0 {
+		s.queueLimit = n
+	}
+}
+
+func (s *Service) SetSendPace(min, jitter time.Duration) {
+	if min >= 0 {
+		s.paceMin = min
+	}
+	if jitter >= 0 {
+		s.paceJitter = jitter
+	}
+}
+
+func (s *Service) effectiveQueueLimit() int {
+	if s.queueLimit > 0 {
+		return s.queueLimit
+	}
+	return defaultQueueLimit
 }
 
 func (s *Service) Store() *Store { return s.store }
@@ -123,7 +152,7 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 	if err != nil {
 		return Message{}, err
 	}
-	if depth >= queueLimit {
+	if depth >= s.effectiveQueueLimit() {
 		return Message{}, ErrQueueLimit
 	}
 

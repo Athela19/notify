@@ -59,6 +59,9 @@ func init() {
 	Default.Gauge("notify_queue_depth", "Number of jobs by status.")
 	Default.Gauge("notify_devices_by_status", "Number of devices by status.")
 	Default.Counter("notify_webhook_deliveries_total", "Webhook delivery attempts by status.")
+	Default.Counter("notify_send_paced_total", "Jobs delayed by per-device send pacing.")
+	Default.Counter("notify_device_paused_total", "Devices paused by the circuit breaker.")
+	Default.Counter("notify_circuit_breaker_total", "Circuit breaker activations by reason.")
 	Default.Histogram("notify_delivery_latency_ms", "Delivery latency in milliseconds by event type.", defaultBuckets)
 }
 

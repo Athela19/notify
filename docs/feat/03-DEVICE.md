@@ -182,3 +182,9 @@ Analisis DB batch 40+ pesan (2026-12-10) menunjukkan jeda antar `sent_at` 23–4
 - Tidak ada perubahan skema DB, kontrak API, payload job, atau dependency Go (vendor tidak berubah).
 - Guard in-flight: `handleSend` menandai device sebagai sedang mengirim; loop maintenance menunda disconnect/lease-free/`DropExcept` untuk device tersebut, dan `purgeSession` menunggu send selesai (maks. 30 detik) sebelum logout/hapus sesi. Shutdown engine menunggu command loop maks. 15 detik sebelum melepas lease.
 - Verifikasi (Docker di WSL, `golang:1.26-alpine`, `-mod=vendor`): `gofmt -l` bersih; `go vet` whatsapp/config/cmd/engine lolos; `go test ./internal/... ./cmd/...` lolos (termasuk test unit cache, tracking send, dan batas `ENGINE_POLL_INTERVAL`); `go test -race -vet=off -p=1 ./internal/whatsapp/` lolos (vet bawaan mode race kehabisan memori di container saat mengompilasi proto whatsmeow). Integration test `backend/tests/` dan soak kirim 40 pesan ke nomor nyata **belum dijalankan** — dicek mandiri oleh pemilik. Detail planning: `.opencode/plan/perbaikan-lambat-pengiriman-wa.md`.
+
+### Jeda Kirim Circuit Breaker (plan 09, 2026-12-12)
+
+- Kolom baru `devices.send_paused_until` (migrasi `0014_send_pacing`), terekspos di API device sebagai `send_paused_until` (null bila tidak terjeda). Detail mekanisme breaker ada di 07-QUEUE.
+- UI daftar Perangkat menampilkan badge warning **Terjeda (banyak gagal) � <sisa waktu>** (hitung mundur diperbarui tiap 30 detik, hilang otomatis saat jeda lewat) di samping badge status, pada baris desktop maupun kartu mobile. Event realtime `device.send_paused` men-patch cache daftar (`send_paused_until`) tanpa reload.
+- Tidak ada aksi manual untuk membuka jeda: device pulih otomatis saat `send_paused_until` lewat dan satu kirim sukses mereset counter breaker.

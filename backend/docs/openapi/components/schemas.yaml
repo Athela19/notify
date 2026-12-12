@@ -215,7 +215,7 @@ SessionData:
 
 Device:
   type: object
-  required: [id, name, phone_number, status, last_connected_at, created_at, updated_at]
+  required: [id, name, phone_number, status, send_paused_until, last_connected_at, created_at, updated_at]
   properties:
     id:
       type: string
@@ -230,6 +230,10 @@ Device:
     last_connected_at:
       type: [string, 'null']
       format: date-time
+    send_paused_until:
+      type: [string, 'null']
+      format: date-time
+      description: Batas akhir jeda circuit breaker (plan 09); null bila device tidak sedang terjeda.
     created_at:
       type: string
       format: date-time
@@ -551,6 +555,10 @@ Broadcast:
       format: date-time
     device_name:
       type: string
+    estimated_finish_at:
+      type: [string, 'null']
+      format: date-time
+      description: Perkiraan selesai dari run_at job antrean terakhir; hanya diisi pada detail siaran.
 
 Recipient:
   type: object

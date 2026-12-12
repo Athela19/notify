@@ -3,7 +3,9 @@ package messaging
 import (
 	"context"
 	"encoding/json"
+	"math/rand/v2"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -56,7 +58,7 @@ func (s *Service) EnqueueManyInTx(ctx context.Context, tx pgx.Tx, tenantID, coun
 	if err != nil {
 		return nil, err
 	}
-	if depth+len(normalized) > queueLimit {
+	if depth+len(normalized) > s.effectiveQueueLimit() {
 		return nil, ErrQueueLimit
 	}
 
@@ -68,9 +70,17 @@ func (s *Service) EnqueueManyInTx(ctx context.Context, tx pgx.Tx, tenantID, coun
 	}
 	contentStr := string(content)
 
+	base := in.RunAtBase
+	if base.IsZero() {
+		base = time.Now().UTC()
+	}
 	out := make([]Message, 0, len(normalized))
-	for _, phone := range normalized {
-		msg, err := s.enqueueOneCTE(ctx, tx, tenantID, phone, text, msgType, contentStr, in)
+	for i, phone := range normalized {
+		runAt := time.Time{}
+		if in.Spread {
+			runAt = staggeredRunAt(base, i, s.paceMin, s.paceJitter, rand.Float64())
+		}
+		msg, err := s.enqueueOneCTE(ctx, tx, tenantID, phone, text, msgType, contentStr, in, runAt)
 		if err != nil {
 			return nil, err
 		}
@@ -86,7 +96,20 @@ func (s *Service) EnqueueManyInTx(ctx context.Context, tx pgx.Tx, tenantID, coun
 	return out, nil
 }
 
-func (s *Service) enqueueOneCTE(ctx context.Context, tx pgx.Tx, tenantID, phone, text, msgType, content string, in SendInput) (Message, error) {
+func staggeredRunAt(base time.Time, i int, paceMin, paceJitter time.Duration, rnd float64) time.Time {
+	if rnd < 0 {
+		rnd = 0
+	}
+	if rnd > 1 {
+		rnd = 1
+	}
+	return base.Add(time.Duration(i)*paceMin + time.Duration(rnd*float64(paceJitter)))
+}
+
+func (s *Service) enqueueOneCTE(ctx context.Context, tx pgx.Tx, tenantID, phone, text, msgType, content string, in SendInput, runAt time.Time) (Message, error) {
+	if runAt.IsZero() {
+		runAt = time.Now().UTC()
+	}
 	jid := phoneJID(phone)
 	mediaPath := ""
 	mediaMIME := ""
@@ -135,7 +158,7 @@ func (s *Service) enqueueOneCTE(ctx context.Context, tx pgx.Tx, tenantID, phone,
 			WHERE c.id = m.conversation_id
 		),
 		job AS (
-			INSERT INTO jobs (tenant_id, type, payload)
+			INSERT INTO jobs (tenant_id, type, payload, run_at)
 			SELECT $1::uuid, 'send_message', jsonb_strip_nulls(jsonb_build_object(
 				'message_id', m.id::text,
 				'device_id', $2::text,
@@ -146,11 +169,11 @@ func (s *Service) enqueueOneCTE(ctx context.Context, tx pgx.Tx, tenantID, phone,
 				'media_path', NULLIF($9::text, ''),
 				'media_mime', NULLIF($10::text, ''),
 				'media_name', NULLIF($11::text, '')
-			))
+			)), $12::timestamptz
 			FROM msg m
 		)
 		SELECT id::text, conversation_id::text, created_at FROM msg`,
-		tenantID, in.DeviceID, jid, phone, msgType, content, text, in.RequestID, mediaPath, mediaMIME, mediaName,
+		tenantID, in.DeviceID, jid, phone, msgType, content, text, in.RequestID, mediaPath, mediaMIME, mediaName, runAt,
 	).Scan(&msg.ID, &msg.ConversationID, &msg.CreatedAt)
 	if err != nil {
 		return Message{}, err

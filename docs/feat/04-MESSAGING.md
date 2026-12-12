@@ -178,3 +178,12 @@ Perbaikan yang diterapkan (Fase 0–2 planning optimasi latency):
 - Worker, pace 1,5 detik, format payload job, skema DB, dan kontrak API **tidak berubah**. Pengiriman per client WhatsApp tetap serial oleh `messageSendLock` whatsmeow — target realistis ±5–10 detik/pesan untuk penerima baru.
 - Guard in-flight: maintenance engine menunda disconnect/lease-free/drop client untuk device yang sedang mengirim, dan `purgeSession` menunggu send selesai (maks. 30 detik) sebelum membersihkan sesi.
 - Verifikasi (Docker di WSL, `-mod=vendor`): gofmt bersih, `go vet` package terkait lolos, `go test ./internal/... ./cmd/...` lolos termasuk race test whatsapp (`-vet=off -p=1`). Integration test `backend/tests/` dan soak kirim ulang 40 pesan belum dijalankan (dicek mandiri pemilik).
+
+## Pacing Anti-Ban (plan 09, 2026-12-12)
+
+- Expand siaran (langsung maupun terjadwal saat jatuh tempo) kini menyebar `run_at` job per penerima: `base + i x paceMin + rand(jitter)` (`SEND_PACE_MIN_MS`/`SEND_PACE_JITTER_MS`, default 4000/4000). Pesan tunggal/chat tidak di-stagger; pacing worker per device tetap menegakkan jeda 4-8 detik antar-kirim aktual (lihat 07-QUEUE).
+- Batas penerima per siaran dibaca dari `BROADCAST_MAX_RECIPIENTS` (default tetap 500; pesan error `Maksimal <n> penerima per siaran.` mengikuti nilai env). `QUEUE_LIMIT` (default 1000/tenant) kini juga bisa dioverride lewat env.
+- Detail siaran API mengembalikan `estimated_finish_at` = `run_at` job antrean terakhir siaran; UI menampilkannya sebagai baris **Perkiraan selesai** di modal detail (hanya saat masih ada job antre).
+- Cache cek WhatsApp di DB (migrasi `0014_send_pacing`): engine menyimpan `contacts.is_on_wa` + `wa_checked_at` untuk hasil positif & negatif; cek < 30 hari melewati panggilan `IsOnWhatsApp` (cache in-memory 1 jam tetap dipakai sebagai lapisan pertama). Nomor yang baru tidak aktif tetap gagal aman di `SendMessage`/cek langsung bila cache basi.
+- Cache upload media di engine: hasil `Upload` per `(device, path, size, mtime)` selama 1 jam (maks 128 entri) � file siaran yang sama tidak di-upload ulang per penerima pada device yang sama.
+- Verifikasi: unit `TestStaggeredRunAtBounds`, breaker di 07-QUEUE; integration `TestSendPacingIntegration` (10 penerima, `run_at` tersebar >=700ms dengan pace uji 100ms, `estimated_finish_at` terisi); `go vet ./...`, `go test ./...`, `npm run build`.

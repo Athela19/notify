@@ -70,22 +70,34 @@ func (e *Engine) handleSend(ctx context.Context, deviceID string, cmd sendCmd, p
 	waCacheHit := e.waCheck.get(deviceID, phone)
 	var isOnWAMs int64
 	if !waCacheHit {
-		mark = time.Now()
-		onWA, err := cli.IsOnWhatsApp(ctx, []string{"+" + phone})
-		isOnWAMs = time.Since(mark).Milliseconds()
-		if err == nil && len(onWA) > 0 {
-			if !onWA[0].IsIn {
-				log.Warn("send failed: recipient not on whatsapp", "pickup_ms", pickupMs, "tenant_ms", tenantMs, "ensure_ms", ensureMs, "isonwa_ms", isOnWAMs)
+		if cached := e.dbWACheck(ctx, deviceID, phone); cached != nil {
+			waCacheHit = true
+			if !*cached {
+				log.Warn("send failed: recipient not on whatsapp (cached)", "pickup_ms", pickupMs, "tenant_ms", tenantMs, "ensure_ms", ensureMs)
 				_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "RECIPIENT_NOT_ON_WHATSAPP", "Nomor tujuan tidak terdaftar di WhatsApp.")
 				return
 			}
 			e.waCheck.put(deviceID, phone)
+		} else {
+			mark = time.Now()
+			onWA, err := cli.IsOnWhatsApp(ctx, []string{"+" + phone})
+			isOnWAMs = time.Since(mark).Milliseconds()
+			if err == nil && len(onWA) > 0 {
+				isIn := onWA[0].IsIn
+				e.saveWACheck(ctx, deviceID, phone, isIn)
+				if !isIn {
+					log.Warn("send failed: recipient not on whatsapp", "pickup_ms", pickupMs, "tenant_ms", tenantMs, "ensure_ms", ensureMs, "isonwa_ms", isOnWAMs)
+					_ = e.msg.FailSend(ctx, cmd.MessageID, cmd.JobID, "RECIPIENT_NOT_ON_WHATSAPP", "Nomor tujuan tidak terdaftar di WhatsApp.")
+					return
+				}
+				e.waCheck.put(deviceID, phone)
+			}
 		}
 	}
 
 	jid := types.NewJID(phone, types.DefaultUserServer)
 	mark = time.Now()
-	msg, err := buildOutbound(ctx, cli, cmd)
+	msg, err := e.buildOutbound(ctx, cli, deviceID, cmd)
 	buildMs := time.Since(mark).Milliseconds()
 	if err != nil {
 		log.Warn("build outbound failed", "error", err, "pickup_ms", pickupMs, "tenant_ms", tenantMs, "ensure_ms", ensureMs, "isonwa_ms", isOnWAMs, "build_ms", buildMs)
@@ -125,26 +137,64 @@ func (e *Engine) handleSend(ctx context.Context, deviceID string, cmd sendCmd, p
 	)
 }
 
-func buildOutbound(ctx context.Context, cli *whatsmeow.Client, cmd sendCmd) (*waE2E.Message, error) {
+const waCheckDBTTL = 30 * 24 * time.Hour
+
+func waCheckFresh(checkedAt, now time.Time) bool {
+	return !checkedAt.IsZero() && now.Sub(checkedAt) < waCheckDBTTL
+}
+
+func (e *Engine) dbWACheck(ctx context.Context, deviceID, phone string) *bool {
+	var onWA *bool
+	var checkedAt *time.Time
+	err := e.pool.QueryRow(ctx, `
+		SELECT is_on_wa, wa_checked_at FROM contacts
+		WHERE device_id = $1::uuid AND phone_number = $2
+		  AND is_on_wa IS NOT NULL AND wa_checked_at IS NOT NULL
+		ORDER BY wa_checked_at DESC LIMIT 1`, deviceID, phone).Scan(&onWA, &checkedAt)
+	if err != nil || onWA == nil || checkedAt == nil || !waCheckFresh(*checkedAt, time.Now()) {
+		return nil
+	}
+	return onWA
+}
+
+func (e *Engine) saveWACheck(ctx context.Context, deviceID, phone string, onWA bool) {
+	if _, err := e.pool.Exec(ctx, `
+		UPDATE contacts
+		SET is_on_wa = $3, wa_checked_at = now(), updated_at = now()
+		WHERE device_id = $1::uuid AND phone_number = $2`, deviceID, phone, onWA); err != nil {
+		e.log.Warn("save wa check cache failed", "device_id", deviceID, "error", err)
+	}
+}
+
+func (e *Engine) buildOutbound(ctx context.Context, cli *whatsmeow.Client, deviceID string, cmd sendCmd) (*waE2E.Message, error) {
 	if strings.TrimSpace(cmd.MediaPath) == "" {
 		return &waE2E.Message{Conversation: proto.String(cmd.Text)}, nil
 	}
-	data, err := os.ReadFile(cmd.MediaPath)
+	info, err := os.Stat(cmd.MediaPath)
 	if err != nil {
 		return nil, err
 	}
-	mediaType := whatsmeow.MediaDocument
-	switch cmd.MsgType {
-	case "image":
-		mediaType = whatsmeow.MediaImage
-	case "video":
-		mediaType = whatsmeow.MediaVideo
-	case "audio":
-		mediaType = whatsmeow.MediaAudio
-	}
-	up, err := cli.Upload(ctx, data, mediaType)
-	if err != nil {
-		return nil, err
+	key := uploadKey{deviceID: deviceID, path: cmd.MediaPath, size: info.Size(), mtimeNano: info.ModTime().UnixNano()}
+	up, hit := e.mediaCache.get(key)
+	if !hit {
+		data, err := os.ReadFile(cmd.MediaPath)
+		if err != nil {
+			return nil, err
+		}
+		mediaType := whatsmeow.MediaDocument
+		switch cmd.MsgType {
+		case "image":
+			mediaType = whatsmeow.MediaImage
+		case "video":
+			mediaType = whatsmeow.MediaVideo
+		case "audio":
+			mediaType = whatsmeow.MediaAudio
+		}
+		up, err = cli.Upload(ctx, data, mediaType)
+		if err != nil {
+			return nil, err
+		}
+		e.mediaCache.put(key, up)
 	}
 	caption := strings.TrimSpace(cmd.Text)
 	name := cmd.MediaName

@@ -30,6 +30,19 @@ export function deviceStatusTone(status: DeviceStatus): StatusTone {
   }
 }
 
+export function sendPausedLabel(untilIso: string, nowMs: number): string | null {
+  const remainingMinutes = Math.ceil((new Date(untilIso).getTime() - nowMs) / 60000)
+  if (!Number.isFinite(remainingMinutes) || remainingMinutes <= 0) {
+    return null
+  }
+  if (remainingMinutes < 60) {
+    return `${remainingMinutes} mnt lagi`
+  }
+  const hours = Math.floor(remainingMinutes / 60)
+  const minutes = remainingMinutes % 60
+  return minutes > 0 ? `${hours} jam ${minutes} mnt lagi` : `${hours} jam lagi`
+}
+
 export const deviceStatusOptions: DeviceStatus[] = [
   'connected',
   'disconnected',

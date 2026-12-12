@@ -95,6 +95,13 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
         patchDeviceInConversations(queryClient, event.device_id, event.status)
         return
       }
+      if (event.type === 'device.send_paused') {
+        patchDeviceInLists(queryClient, {
+          id: event.device_id,
+          send_paused_until: event.send_paused_until,
+        })
+        return
+      }
       if (event.type === 'broadcast.updated') {
         patchBroadcastCaches(queryClient, {
           id: event.broadcast_id,

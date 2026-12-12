@@ -5,6 +5,7 @@ import type { DeviceStatus } from '../types/device.ts'
 
 export type TenantRealtimeEvent =
   | { type: 'device.status'; device_id: string; status: DeviceStatus; occurred_at?: string }
+  | { type: 'device.send_paused'; device_id: string; send_paused_until: string }
   | { type: 'device.error'; device_id: string; code: string; message: string }
   | {
       type: 'broadcast.updated'

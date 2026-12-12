@@ -3,6 +3,7 @@ package broadcast
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -273,6 +274,7 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var details []any
 	var validation ValidationError
 	var msgValidation messaging.ValidationError
+	var tooMany TooManyRecipientsError
 	switch {
 	case errors.As(err, &validation):
 		status, code, message = http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Periksa kembali data Anda."
@@ -290,6 +292,8 @@ func (h *Handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		status, code, message = http.StatusForbidden, "EMAIL_NOT_VERIFIED", "Email Anda belum diverifikasi. Verifikasi dulu ya."
 	case errors.Is(err, ErrDeviceNotConnected):
 		status, code, message = http.StatusConflict, "DEVICE_NOT_CONNECTED", "Perangkat yang dipilih belum terhubung."
+	case errors.As(err, &tooMany):
+		status, code, message = http.StatusUnprocessableEntity, "TOO_MANY_RECIPIENTS", fmt.Sprintf("Maksimal %d penerima per siaran.", tooMany.Limit)
 	case errors.Is(err, ErrTooManyRecipients):
 		status, code, message = http.StatusUnprocessableEntity, "TOO_MANY_RECIPIENTS", "Maksimal 500 penerima per siaran."
 	case errors.Is(err, ErrNoRecipients):

@@ -15,13 +15,27 @@ import (
 )
 
 type Service struct {
-	repo *Repo
-	pool *pgxpool.Pool
-	msg  *messaging.Service
+	repo          *Repo
+	pool          *pgxpool.Pool
+	msg           *messaging.Service
+	maxRecipients int
 }
 
 func New(pool *pgxpool.Pool, msg *messaging.Service) *Service {
-	return &Service{repo: NewRepo(pool), pool: pool, msg: msg}
+	return &Service{repo: NewRepo(pool), pool: pool, msg: msg, maxRecipients: maxRecipients}
+}
+
+func (s *Service) SetMaxRecipients(n int) {
+	if n > 0 {
+		s.maxRecipients = n
+	}
+}
+
+func (s *Service) effectiveMaxRecipients() int {
+	if s.maxRecipients > 0 {
+		return s.maxRecipients
+	}
+	return maxRecipients
 }
 
 func requireVerified(user auth.User) error {
@@ -62,8 +76,8 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 	if len(raw) == 0 {
 		return Broadcast{}, ErrNoRecipients
 	}
-	if len(raw) > maxRecipients {
-		return Broadcast{}, ErrTooManyRecipients
+	if len(raw) > s.effectiveMaxRecipients() {
+		return Broadcast{}, TooManyRecipientsError{Limit: s.effectiveMaxRecipients()}
 	}
 
 	text := strings.TrimSpace(in.Text)
@@ -190,6 +204,7 @@ func (s *Service) Create(ctx context.Context, user auth.User, tenant auth.Tenant
 			MediaName: in.MediaName,
 			MsgType:   msgType,
 			RequestID: in.RequestID,
+			Spread:    true,
 		}, validPhones)
 		if eerr != nil {
 			if errors.Is(eerr, messaging.ErrQueueLimit) {

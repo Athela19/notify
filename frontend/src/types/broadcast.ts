@@ -29,6 +29,7 @@ export type Broadcast = {
   finished_at?: string | null
   scheduled_at?: string | null
   device_name?: string | null
+  estimated_finish_at?: string | null
 }
 
 export type BroadcastRecipient = {

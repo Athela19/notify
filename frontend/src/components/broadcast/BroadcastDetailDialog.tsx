@@ -88,6 +88,13 @@ export default function BroadcastDetailDialog({
     <DetailRow key="jumlah" label="Jumlah nomor">
       {broadcast.total} nomor
     </DetailRow>,
+    ...(broadcast.estimated_finish_at
+      ? [
+          <DetailRow key="estimasi" label="Perkiraan selesai">
+            {formatDateTime(broadcast.estimated_finish_at)}
+          </DetailRow>,
+        ]
+      : []),
   ]
   if (broadcast.sent > 0) {
     rows.push(

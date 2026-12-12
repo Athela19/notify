@@ -15,6 +15,7 @@ export type Device = {
   name: string
   phone_number: string | null
   status: DeviceStatus
+  send_paused_until: string | null
   last_connected_at: string | null
   created_at: string
   updated_at: string

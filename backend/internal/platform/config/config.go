@@ -44,6 +44,13 @@ type Config struct {
 	SwaggerEnabled   bool
 	SuperAdminEmails []string
 
+	SendPaceMinMs          int
+	SendPaceJitterMs       int
+	SendPauseFails         int
+	SendPauseMinutes       int
+	BroadcastMaxRecipients int
+	QueueLimit             int
+
 	Retention RetentionConfig
 }
 
@@ -114,16 +121,22 @@ func Load() (Config, error) {
 			ClientSecret: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
 			RedirectURL:  env("GOOGLE_REDIRECT_URL", ""),
 		},
-		WAStoreDSN:         env("WA_STORE_DSN", ""),
-		EngineInstanceID:   env("ENGINE_INSTANCE_ID", ""),
-		EngineLeaseTTL:     duration("ENGINE_LEASE_TTL", "60s"),
-		EnginePollInterval: duration("ENGINE_POLL_INTERVAL", "200ms"),
-		EngineSmokeDevices: split(env("ENGINE_SMOKE_DEVICE_IDS", "")),
-		PairingTimeout:     duration("PAIRING_TIMEOUT", "5m"),
-		WebhookSecretKey:   env("WEBHOOK_SECRET_KEY", ""),
-		MetricsToken:       env("METRICS_TOKEN", ""),
-		SwaggerEnabled:     boolean("SWAGGER_ENABLED", false),
-		SuperAdminEmails:   split(env("SUPER_ADMIN_EMAILS", "")),
+		WAStoreDSN:             env("WA_STORE_DSN", ""),
+		EngineInstanceID:       env("ENGINE_INSTANCE_ID", ""),
+		EngineLeaseTTL:         duration("ENGINE_LEASE_TTL", "60s"),
+		EnginePollInterval:     duration("ENGINE_POLL_INTERVAL", "200ms"),
+		EngineSmokeDevices:     split(env("ENGINE_SMOKE_DEVICE_IDS", "")),
+		PairingTimeout:         duration("PAIRING_TIMEOUT", "5m"),
+		WebhookSecretKey:       env("WEBHOOK_SECRET_KEY", ""),
+		MetricsToken:           env("METRICS_TOKEN", ""),
+		SwaggerEnabled:         boolean("SWAGGER_ENABLED", false),
+		SuperAdminEmails:       split(env("SUPER_ADMIN_EMAILS", "")),
+		SendPaceMinMs:          integer("SEND_PACE_MIN_MS", 4000),
+		SendPaceJitterMs:       integer("SEND_PACE_JITTER_MS", 4000),
+		SendPauseFails:         integer("SEND_PAUSE_FAILS", 5),
+		SendPauseMinutes:       integer("SEND_PAUSE_MINUTES", 15),
+		BroadcastMaxRecipients: integer("BROADCAST_MAX_RECIPIENTS", 500),
+		QueueLimit:             integer("QUEUE_LIMIT", 1000),
 		Retention: RetentionConfig{
 			Enabled:        boolean("RETENTION_ENABLED", true),
 			DryRun:         boolean("RETENTION_DRY_RUN", false),
@@ -150,6 +163,18 @@ func Load() (Config, error) {
 		cfg.Google.RedirectURL = strings.TrimRight(cfg.AppBaseURL, "/") + "/api/v1/auth/google/callback"
 	}
 	return cfg, nil
+}
+
+func (c Config) SendPaceMin() time.Duration {
+	return time.Duration(c.SendPaceMinMs) * time.Millisecond
+}
+
+func (c Config) SendPaceJitter() time.Duration {
+	return time.Duration(c.SendPaceJitterMs) * time.Millisecond
+}
+
+func (c Config) SendPauseDuration() time.Duration {
+	return time.Duration(c.SendPauseMinutes) * time.Minute
 }
 
 func env(key, fallback string) string {

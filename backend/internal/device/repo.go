@@ -42,7 +42,7 @@ func (r *Repo) Count(ctx context.Context, tenantID string, f ListFilter) (int, e
 func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Device, error) {
 	offset := (f.Page - 1) * f.PerPage
 	rows, err := r.pool.Query(ctx, `
-		SELECT id::text, name, phone_number, status, last_connected_at, created_at, updated_at
+		SELECT id::text, name, phone_number, status, last_connected_at, created_at, updated_at, send_paused_until
 		FROM devices
 		WHERE tenant_id = $1::uuid
 		  AND deleted_at IS NULL
@@ -69,7 +69,7 @@ func (r *Repo) List(ctx context.Context, tenantID string, f ListFilter) ([]Devic
 
 func (r *Repo) Find(ctx context.Context, tenantID, id string) (Device, error) {
 	row := r.pool.QueryRow(ctx, `
-		SELECT id::text, name, phone_number, status, last_connected_at, created_at, updated_at
+		SELECT id::text, name, phone_number, status, last_connected_at, created_at, updated_at, send_paused_until
 		FROM devices
 		WHERE tenant_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL`, tenantID, id)
 	return scanDevice(row)
@@ -86,7 +86,7 @@ func (r *Repo) Create(ctx context.Context, db DBTX, tenantID, name string) (Devi
 	row := db.QueryRow(ctx, `
 		INSERT INTO devices (tenant_id, name, status)
 		VALUES ($1::uuid, $2, 'pending')
-		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
+		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at, send_paused_until`,
 		tenantID, name)
 	return scanDevice(row)
 }
@@ -192,7 +192,7 @@ func (r *Repo) MarkConnecting(ctx context.Context, tenantID, id string) (Device,
 				AND (lease_expires_at IS NULL OR lease_expires_at < now())
 			)
 		  )
-		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
+		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at, send_paused_until`,
 		tenantID, id)
 	return scanDevice(row)
 }
@@ -208,7 +208,7 @@ func (r *Repo) MarkDisconnected(ctx context.Context, tenantID, id string) (Devic
 		    updated_at = now()
 		WHERE tenant_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
 		  AND status IN ('connected', 'disconnected')
-		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
+		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at, send_paused_until`,
 		tenantID, id, userPausedInstance)
 	return scanDevice(row)
 }
@@ -223,7 +223,7 @@ func (r *Repo) MarkLoggedOut(ctx context.Context, tenantID, id string) (Device, 
 		    updated_at = now()
 		WHERE tenant_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
 		  AND status IN ('connected', 'disconnected')
-		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
+		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at, send_paused_until`,
 		tenantID, id)
 	return scanDevice(row)
 }
@@ -237,7 +237,7 @@ func (r *Repo) MarkSuspended(ctx context.Context, tenantID, id string) (Device, 
 		    updated_at = now()
 		WHERE tenant_id = $1::uuid AND id = $2::uuid AND deleted_at IS NULL
 		  AND status IN ('connected', 'disconnected', 'suspended')
-		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at`,
+		RETURNING id::text, name, phone_number, status, last_connected_at, created_at, updated_at, send_paused_until`,
 		tenantID, id)
 	return scanDevice(row)
 }
@@ -263,12 +263,14 @@ func scanDevice(row scannable) (Device, error) {
 	var d Device
 	var phone *string
 	var last *time.Time
-	err := row.Scan(&d.ID, &d.Name, &phone, &d.Status, &last, &d.CreatedAt, &d.UpdatedAt)
+	var paused *time.Time
+	err := row.Scan(&d.ID, &d.Name, &phone, &d.Status, &last, &d.CreatedAt, &d.UpdatedAt, &paused)
 	if err != nil {
 		return Device{}, err
 	}
 	d.PhoneNumber = phone
 	d.LastConnectedAt = last
+	d.SendPausedUntil = paused
 	return d, nil
 }
 

@@ -99,7 +99,7 @@ func WriteTenantEvent(ctx context.Context, conn *websocket.Conn, ev Event) error
 		payload["device_id"] = ev.DeviceID
 		payload["code"] = ev.Code
 		payload["message"] = ev.Message
-	case "broadcast.updated", "message.created", "message.status", "conversation.updated":
+	case "broadcast.updated", "message.created", "message.status", "conversation.updated", "device.send_paused":
 		payload["type"] = ev.Type
 		if ev.Payload != "" {
 			var body map[string]any

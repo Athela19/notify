@@ -86,6 +86,8 @@ type SendInput struct {
 	MediaMIME       string
 	MediaName       string
 	RequestID       string
+	Spread          bool
+	RunAtBase       time.Time
 }
 
 type ReplyInput struct {

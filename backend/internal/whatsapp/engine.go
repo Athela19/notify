@@ -32,15 +32,16 @@ type EventSink interface {
 }
 
 type Engine struct {
-	log     *slog.Logger
-	opts    Options
-	pool    *pgxpool.Pool
-	store   *Store
-	msg     *messaging.Store
-	lease   *Lease
-	clients *Clients
-	events  EventSink
-	waCheck *waCheckCache
+	log        *slog.Logger
+	opts       Options
+	pool       *pgxpool.Pool
+	store      *Store
+	msg        *messaging.Store
+	lease      *Lease
+	clients    *Clients
+	events     EventSink
+	waCheck    *waCheckCache
+	mediaCache *uploadCache
 
 	sendMu  sync.Mutex
 	sending map[string]int
@@ -89,25 +90,27 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 		return nil, err
 	}
 	eng := &Engine{
-		log:      log,
-		opts:     opts,
-		pool:     pool,
-		store:    store,
-		msg:      messaging.NewStore(pool),
-		lease:    NewLease(pool, opts.InstanceID, opts.LeaseTTL),
-		pairing:  map[string]*pairJob{},
-		fails:    map[string]int{},
-		reconn:   map[string]*reconnState{},
-		events:   opts.Events,
-		waCheck:  newWACheckCache(),
-		sending:  map[string]int{},
-		mediaSem: make(chan struct{}, 4),
+		log:        log,
+		opts:       opts,
+		pool:       pool,
+		store:      store,
+		msg:        messaging.NewStore(pool),
+		lease:      NewLease(pool, opts.InstanceID, opts.LeaseTTL),
+		pairing:    map[string]*pairJob{},
+		fails:      map[string]int{},
+		reconn:     map[string]*reconnState{},
+		events:     opts.Events,
+		waCheck:    newWACheckCache(),
+		mediaCache: newUploadCache(),
+		sending:    map[string]int{},
+		mediaSem:   make(chan struct{}, 4),
 	}
 	if opts.Events != nil {
 		eng.msg.SetEventSink(opts.Events)
 	}
 	eng.clients = newClients(store, log, eng.onClientEvent, func(deviceID string) {
 		eng.waCheck.dropDevice(deviceID)
+		eng.mediaCache.dropDevice(deviceID)
 	})
 	eng.initCommandCursor(ctx)
 	return eng, nil

@@ -163,6 +163,7 @@ Indeks: `(user_id, purpose)`, `(token_hash)`, `(expires_at)`.
 | `status` | text | NOT NULL, CHECK (`pending`,`connecting`,`qr_pending`,`connected`,`disconnected`,`logged_out`,`error`,`suspended`) DEFAULT `pending` |
 | `engine_instance_id` | text | NULL |
 | `lease_expires_at` | timestamptz | NULL |
+| `send_paused_until` | timestamptz | NULL — ditambah migrasi `0014_send_pacing`; device terjeda circuit breaker sampai waktu ini (plan 09) |
 | `last_connected_at` | timestamptz | NULL |
 | `deleted_at` | timestamptz | NULL |
 | `created_at` | timestamptz | NOT NULL DEFAULT now() |
@@ -185,6 +186,8 @@ Constraint:
 | `lid` | text | NULL — identitas alternatif |
 | `phone_number` | text | NULL — E.164 tanpa `+` |
 | `display_name` | text | NULL |
+| `is_on_wa` | boolean | NULL — ditambah migrasi `0014_send_pacing`; cache hasil cek WhatsApp (plan 09) |
+| `wa_checked_at` | timestamptz | NULL — waktu cek WA terakhir; segar 30 hari |
 | `created_at` | timestamptz | NOT NULL DEFAULT now() |
 | `updated_at` | timestamptz | NOT NULL DEFAULT now() |
 

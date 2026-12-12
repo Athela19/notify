@@ -24,7 +24,8 @@ Worker klaim job → `stage=dispatching` → publish command ke `device_bus_even
 | Enqueue message+job satu transaksi | Selesai (modul messaging) |
 | Claim SKIP LOCKED + lease | Selesai |
 | Serial per device | Selesai |
-| Pacing per device | Selesai (jeda ~1.5s) |
+| Pacing per device | Selesai (plan 09: jeda minimum + jitter per device) |
+| Circuit breaker device | Selesai (plan 09: pause otomatis `send_paused_until`) |
 | Reaper claimed→queued / dispatching→OUTCOME_UNKNOWN | Selesai |
 | Backpressure 1000 queued/tenant | Selesai |
 | Klasifikasi error FR-QUEUE-003 | Selesai dasar |
@@ -63,3 +64,11 @@ Worker klaim job → `stage=dispatching` → publish command ke `device_bus_even
 cd backend && go test ./internal/queue -count=1
 go run ./cmd/worker
 ```
+
+### Pacing Per Device & Circuit Breaker (plan 09, 2026-12-12)
+
+- Pace global `WORKER_SEND_PACE` dihapus. Worker kini menyimpan waktu kirim berikutnya per device (`nextSendByDevice`) = akhir kirim terakhir + `SEND_PACE_MIN_MS` + jitter acak `SEND_PACE_JITTER_MS` (default 4000/4000). Job yang diklaim sebelum waktunya di-`Delay` ke waktu itu (tanpa menambah kegagalan) dan metrik `notify_send_paced_total` naik.
+- Circuit breaker: kegagalan device-side beruntun (`PROVIDER_ERROR`, `DEVICE_UNAVAILABLE` � dibaca dari `messages.failure_code` saat job terminal, plus jalur `DEVICE_UNAVAILABLE` setelah 30x delay di worker) dihitung per device di memori worker. = `SEND_PAUSE_FAILS` (default 5) ? `devices.send_paused_until = now + SEND_PAUSE_MINUTES` (default 15), counter direset, audit `device.send_paused` (actor `system`), metrik `notify_device_paused_total` + `notify_circuit_breaker_total{reason}`, event realtime tenant `device.send_paused`. Sukses atau kegagalan non-device-side mereset counter.
+- `Repo.Claim` melewati job milik device yang `send_paused_until > now()` (multi-worker aman; job tetap `queued` dan lanjut otomatis setelah jeda berakhir). Breaker hanya menjeda device, bukan siaran.
+- Compose menjalankan `worker` dengan `deploy.replicas: 2`. Catatan: counter breaker & pacing adalah memori per instance � restart instance meresetnya (defense-in-depth); batas jeda di DB adalah sumber kebenaran lintas instance.
+- Verifikasi: `go test ./internal/queue -count=1` (batas jitter, trip/reset breaker); integration `TestSendPacingIntegration` di `backend/tests/` (claim ter-skip saat terjeda, lanjut setelah `send_paused_until` dibuka).

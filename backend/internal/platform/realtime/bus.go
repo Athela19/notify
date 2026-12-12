@@ -218,7 +218,7 @@ func (h *Hub) poll(ctx context.Context, after int64) (int64, error) {
 
 func tenantVisible(ev Event) bool {
 	switch ev.Type {
-	case "status", "error", "broadcast.updated", "message.created", "message.updated", "message.status", "conversation.updated":
+	case "status", "error", "broadcast.updated", "message.created", "message.updated", "message.status", "conversation.updated", "device.send_paused":
 		return ev.TenantID != ""
 	default:
 		return false

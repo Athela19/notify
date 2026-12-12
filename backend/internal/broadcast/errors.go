@@ -12,6 +12,12 @@ var (
 	ErrQueueLimit         = errors.New("queue limit exceeded")
 )
 
+type TooManyRecipientsError struct{ Limit int }
+
+func (e TooManyRecipientsError) Error() string { return "too many recipients" }
+
+func (e TooManyRecipientsError) Is(target error) bool { return target == ErrTooManyRecipients }
+
 type FieldError struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`

@@ -38,6 +38,8 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		return err
 	}
 	worker := queue.NewWorker(pool, log)
+	worker.SetPacing(cfg.SendPaceMin(), cfg.SendPaceJitter())
+	worker.SetCircuitBreaker(cfg.SendPauseFails, cfg.SendPauseDuration())
 	worker.SetEventSink(webhookSvc)
 
 	retentionRunner := retention.New(pool, log, retention.Options{
@@ -62,7 +64,11 @@ func run(ctx context.Context, log *slog.Logger, cfg config.Config) error {
 		}
 	}()
 
-	broadcastSvc := broadcast.New(pool, messaging.New(pool, log))
+	msgSvc := messaging.New(pool, log)
+	msgSvc.SetQueueLimit(cfg.QueueLimit)
+	msgSvc.SetSendPace(cfg.SendPaceMin(), cfg.SendPaceJitter())
+	broadcastSvc := broadcast.New(pool, msgSvc)
+	broadcastSvc.SetMaxRecipients(cfg.BroadcastMaxRecipients)
 	wg.Add(1)
 	go func() {
 		defer wg.Done()

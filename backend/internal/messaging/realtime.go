@@ -5,14 +5,20 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"notifwa/internal/platform/realtime"
 )
 
-func publishMessageCreated(ctx context.Context, pool *pgxpool.Pool, msg Message) {
-	if pool == nil || msg.ID == "" || msg.TenantID == "" {
-		return
+func publishMessageCreated(ctx context.Context, q txish, msg Message) error {
+	return publishMessageEvent(ctx, q, "message.created", msg)
+}
+
+func publishMessageUpdated(ctx context.Context, q txish, msg Message) error {
+	return publishMessageEvent(ctx, q, "message.updated", msg)
+}
+
+func publishMessageEvent(ctx context.Context, q txish, eventType string, msg Message) error {
+	if q == nil || msg.ID == "" || msg.TenantID == "" {
+		return nil
 	}
 	body, _ := json.Marshal(map[string]any{
 		"message_id":      msg.ID,
@@ -25,15 +31,15 @@ func publishMessageCreated(ctx context.Context, pool *pgxpool.Pool, msg Message)
 		"created_at":      msg.CreatedAt.UTC().Format(time.RFC3339Nano),
 		"to":              msg.To,
 	})
-	_ = realtime.Publish(ctx, pool, realtime.Event{
+	return realtime.Publish(ctx, q, realtime.Event{
 		TenantID: msg.TenantID,
 		DeviceID: msg.DeviceID,
-		Type:     "message.created",
+		Type:     eventType,
 		Payload:  string(body),
 	})
 }
 
-func publishMessageStatus(ctx context.Context, pool *pgxpool.Pool, tenantID, deviceID, messageID, conversationID, status string, failureCode, failureReason *string) {
+func publishMessageStatus(ctx context.Context, pool txish, tenantID, deviceID, messageID, conversationID, status string, failureCode, failureReason *string) {
 	if pool == nil || messageID == "" || tenantID == "" {
 		return
 	}
@@ -58,9 +64,9 @@ func publishMessageStatus(ctx context.Context, pool *pgxpool.Pool, tenantID, dev
 	})
 }
 
-func publishConversationUpdated(ctx context.Context, pool *pgxpool.Pool, tenantID, deviceID, conversationID string, unread int, preview string, at time.Time) {
+func publishConversationUpdated(ctx context.Context, pool txish, tenantID, deviceID, conversationID string, unread int, preview string, at time.Time) error {
 	if pool == nil || conversationID == "" || tenantID == "" {
-		return
+		return nil
 	}
 	body, _ := json.Marshal(map[string]any{
 		"conversation_id": conversationID,
@@ -69,7 +75,7 @@ func publishConversationUpdated(ctx context.Context, pool *pgxpool.Pool, tenantI
 		"preview":         preview,
 		"last_message_at": at.UTC().Format(time.RFC3339Nano),
 	})
-	_ = realtime.Publish(ctx, pool, realtime.Event{
+	return realtime.Publish(ctx, pool, realtime.Event{
 		TenantID: tenantID,
 		DeviceID: deviceID,
 		Type:     "conversation.updated",

@@ -24,6 +24,7 @@ type mediaHint struct {
 	Kind string
 	Mime string
 	Name string
+	Size int64
 }
 
 type mediaRef struct {
@@ -81,14 +82,17 @@ func mediaHintOf(msg *waE2E.Message) *mediaHint {
 	}
 	switch {
 	case msg.GetImageMessage() != nil:
-		return &mediaHint{Kind: "image", Mime: msg.GetImageMessage().GetMimetype()}
+		m := msg.GetImageMessage()
+		return &mediaHint{Kind: "image", Mime: m.GetMimetype(), Size: int64(m.GetFileLength())}
 	case msg.GetDocumentMessage() != nil:
 		d := msg.GetDocumentMessage()
-		return &mediaHint{Kind: "document", Mime: d.GetMimetype(), Name: d.GetFileName()}
+		return &mediaHint{Kind: "document", Mime: d.GetMimetype(), Name: d.GetFileName(), Size: int64(d.GetFileLength())}
 	case msg.GetVideoMessage() != nil:
-		return &mediaHint{Kind: "video", Mime: msg.GetVideoMessage().GetMimetype()}
+		m := msg.GetVideoMessage()
+		return &mediaHint{Kind: "video", Mime: m.GetMimetype(), Size: int64(m.GetFileLength())}
 	case msg.GetAudioMessage() != nil:
-		return &mediaHint{Kind: "audio", Mime: msg.GetAudioMessage().GetMimetype()}
+		m := msg.GetAudioMessage()
+		return &mediaHint{Kind: "audio", Mime: m.GetMimetype(), Size: int64(m.GetFileLength())}
 	}
 	return nil
 }

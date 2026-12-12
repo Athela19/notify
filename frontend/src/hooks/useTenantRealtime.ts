@@ -30,6 +30,18 @@ export type TenantRealtimeEvent =
       to?: string | null
     }
   | {
+      type: 'message.updated'
+      message_id: string
+      conversation_id: string
+      device_id: string
+      direction: 'inbound' | 'outbound'
+      msg_type: string
+      status: string
+      content?: { text?: string; note?: string; media_name?: string; media_path?: string; media_mime?: string }
+      created_at: string
+      to?: string | null
+    }
+  | {
       type: 'message.status'
       message_id: string
       conversation_id: string

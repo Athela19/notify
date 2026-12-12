@@ -37,9 +37,41 @@ type txish interface {
 	Query(context.Context, string, ...any) (pgx.Rows, error)
 }
 
-func (s *Store) UpsertContact(ctx context.Context, tx txish, tenantID, deviceID, jid string, phone, lid, name *string) (Contact, error) {
+const contactCols = `id::text, tenant_id::text, device_id::text, jid, lid, phone_number, display_name, created_at, updated_at`
+
+func scanContact(row pgx.Row) (Contact, error) {
 	var c Contact
-	err := tx.QueryRow(ctx, `
+	err := row.Scan(&c.ID, &c.TenantID, &c.DeviceID, &c.JID, &c.LID, &c.PhoneNumber, &c.DisplayName, &c.CreatedAt, &c.UpdatedAt)
+	return c, err
+}
+
+// Resolve prioritas jid > lid > phone_number dalam satu UPDATE, agar
+// identitas PN dan LID orang yang sama tidak menjadi dua kontak.
+func (s *Store) UpsertContact(ctx context.Context, tx txish, tenantID, deviceID, jid string, phone, lid, name *string) (Contact, error) {
+	if c, err := scanContact(tx.QueryRow(ctx, `
+		UPDATE contacts SET
+			lid = COALESCE(NULLIF($4, ''), lid),
+			phone_number = COALESCE(NULLIF($5, ''), phone_number),
+			display_name = COALESCE($6, display_name),
+			updated_at = now()
+		WHERE id = (
+			SELECT c.id FROM contacts c
+			WHERE c.tenant_id = $1::uuid AND c.device_id = $2::uuid AND (
+				c.jid = $3
+				OR (NULLIF($4, '') IS NOT NULL AND (c.lid = $4 OR c.lid = split_part($4, '@', 1) OR c.jid = $4))
+				OR (NULLIF($5, '') IS NOT NULL AND c.phone_number = $5)
+			)
+			ORDER BY CASE
+				WHEN c.jid = $3 THEN 0
+				WHEN NULLIF($4, '') IS NOT NULL AND (c.lid = $4 OR c.lid = split_part($4, '@', 1) OR c.jid = $4) THEN 1
+				ELSE 2 END, c.created_at ASC, c.id ASC
+			LIMIT 1)
+		RETURNING `+contactCols, tenantID, deviceID, jid, lid, phone, name)); err == nil {
+		return c, nil
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return Contact{}, err
+	}
+	c, err := scanContact(tx.QueryRow(ctx, `
 		INSERT INTO contacts (tenant_id, device_id, jid, lid, phone_number, display_name)
 		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6)
 		ON CONFLICT (device_id, jid) DO UPDATE SET
@@ -47,9 +79,8 @@ func (s *Store) UpsertContact(ctx context.Context, tx txish, tenantID, deviceID,
 			phone_number = COALESCE(EXCLUDED.phone_number, contacts.phone_number),
 			display_name = COALESCE(EXCLUDED.display_name, contacts.display_name),
 			updated_at = now()
-		RETURNING id::text, tenant_id::text, device_id::text, jid, lid, phone_number, display_name, created_at, updated_at`,
-		tenantID, deviceID, jid, lid, phone, name,
-	).Scan(&c.ID, &c.TenantID, &c.DeviceID, &c.JID, &c.LID, &c.PhoneNumber, &c.DisplayName, &c.CreatedAt, &c.UpdatedAt)
+		RETURNING `+contactCols,
+		tenantID, deviceID, jid, lid, phone, name))
 	return c, err
 }
 
@@ -529,14 +560,51 @@ func (s *Store) SaveInbound(ctx context.Context, tenantID, deviceID, jid string,
 			return err
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
+	if err := publishMessageCreated(ctx, tx, m); err != nil {
 		return err
 	}
-	publishMessageCreated(ctx, s.pool, m)
+	if err := publishConversationUpdated(ctx, tx, tenantID, deviceID, conv.ID, conv.UnreadCount+unread, previewFromContent(content, msgType), at); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *Store) AttachInboundMedia(ctx context.Context, deviceID, providerID string, content json.RawMessage) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var m Message
+	err = tx.QueryRow(ctx, `
+		SELECT id::text, tenant_id::text, device_id::text, conversation_id::text,
+			direction, type, status, source, created_at
+		FROM messages WHERE device_id = $1::uuid AND provider_message_id = $2`,
+		deviceID, providerID).Scan(&m.ID, &m.TenantID, &m.DeviceID, &m.ConversationID,
+		&m.Direction, &m.Type, &m.Status, &m.Source, &m.CreatedAt)
+	if err != nil {
+		return err
+	}
+	m.Content = content
+	tag, err := tx.Exec(ctx, `UPDATE messages SET content = $2::jsonb WHERE id = $1::uuid`, m.ID, string(content))
+	if err != nil || tag.RowsAffected() == 0 {
+		return err
+	}
+	if err := publishMessageUpdated(ctx, tx, m); err != nil {
+		return err
+	}
 	var unreadTotal int
-	_ = s.pool.QueryRow(ctx, `SELECT unread_count FROM conversations WHERE id = $1::uuid`, conv.ID).Scan(&unreadTotal)
-	publishConversationUpdated(ctx, s.pool, tenantID, deviceID, conv.ID, unreadTotal, previewFromContent(content, msgType), at)
-	return nil
+	var lastID *string
+	var lastAt *time.Time
+	if err := tx.QueryRow(ctx, `
+		SELECT unread_count, last_message_id::text, last_message_at
+		FROM conversations WHERE id = $1::uuid`, m.ConversationID).
+		Scan(&unreadTotal, &lastID, &lastAt); err == nil && lastID != nil && *lastID == m.ID && lastAt != nil {
+		if err := publishConversationUpdated(ctx, tx, m.TenantID, deviceID, m.ConversationID, unreadTotal, previewFromContent(content, m.Type), *lastAt); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Store) TenantDevice(ctx context.Context, deviceID string) (tenantID string, err error) {

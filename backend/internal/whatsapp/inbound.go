@@ -7,6 +7,8 @@ import (
 
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
+
+	appmedia "notifwa/internal/media"
 )
 
 func (e *Engine) handleMessage(deviceID string, evt *events.Message) {
@@ -16,7 +18,7 @@ func (e *Engine) handleMessage(deviceID string, evt *events.Message) {
 	evt = evt.UnwrapRaw()
 	info := evt.Info
 	chat := info.Chat
-	if chat.Server != types.DefaultUserServer && chat.Server != types.LegacyUserServer && chat.Server != types.HiddenUserServer {
+	if chat.Server != types.DefaultUserServer && chat.Server != types.LegacyUserServer && chat.Server != types.HiddenUserServer && chat.Server != types.HostedServer && chat.Server != types.HostedLIDServer {
 		return
 	}
 	if chat.User == "status" || chat.Server == types.NewsletterServer || chat.Server == types.BroadcastServer {
@@ -32,20 +34,16 @@ func (e *Engine) handleMessage(deviceID string, evt *events.Message) {
 		return
 	}
 
-	jid := chat.String()
-	var phone, lid, name *string
-	if chat.Server == types.HiddenUserServer {
-		v := chat.String()
-		lid = &v
-		if !info.SenderAlt.IsEmpty() && info.SenderAlt.User != "" {
-			p := info.SenderAlt.User
-			phone = &p
-			jid = types.NewJID(p, types.DefaultUserServer).String()
-		}
-	} else if chat.User != "" {
-		p := chat.User
-		phone = &p
+	alt := info.SenderAlt
+	if info.IsFromMe {
+		alt = info.RecipientAlt
 	}
+	var pnForLID *types.JID
+	if (chat.Server == types.HiddenUserServer || chat.Server == types.HostedLIDServer) && !isPNJID(alt.ToNonAD()) {
+		pnForLID = e.lookupPNForLID(ctx, deviceID, chat)
+	}
+	jid, phone, lid := canonicalIdentity(chat, info.MessageSource, pnForLID)
+	var name *string
 	if info.PushName != "" {
 		n := info.PushName
 		name = &n
@@ -55,11 +53,99 @@ func (e *Engine) handleMessage(deviceID string, evt *events.Message) {
 	if in.Type == "" {
 		return
 	}
-	if in.Media != nil {
-		e.attachInboundMedia(ctx, deviceID, tenantID, evt, &in)
+	hasMedia := in.Media != nil
+	if hasMedia && in.Media.Size > appmedia.MaxBytes {
+		in.Content["media_error"] = "too_large"
+		hasMedia = false
+		in.Media = nil
+	}
+	if hasMedia {
+		in.Content["media_pending"] = true
 	}
 	content, _ := json.Marshal(in.Content)
-	_ = e.msg.SaveInbound(ctx, tenantID, deviceID, jid, phone, lid, name, string(info.ID), in.Type, content, info.IsFromMe, info.Timestamp.UTC())
+	providerID := string(info.ID)
+	if err := e.msg.SaveInbound(ctx, tenantID, deviceID, jid, phone, lid, name, providerID, in.Type, content, info.IsFromMe, info.Timestamp.UTC()); err != nil {
+		e.log.Warn("save inbound failed", "device_id", deviceID, "provider_id", providerID, "error", err)
+		return
+	}
+	if hasMedia {
+		e.attachInboundMediaAsync(deviceID, tenantID, evt, in, providerID)
+	}
+}
+
+func isPNJID(j types.JID) bool {
+	return j.User != "" && (j.Server == types.DefaultUserServer || j.Server == types.LegacyUserServer || j.Server == types.HostedServer)
+}
+
+// IsFromMe memakai RecipientAlt (peer_recipient_pn), bukan SenderAlt.
+func canonicalIdentity(chat types.JID, info types.MessageSource, pnForLID *types.JID) (string, *string, *string) {
+	chat = chat.ToNonAD()
+	alt := info.SenderAlt
+	if info.IsFromMe {
+		alt = info.RecipientAlt
+	}
+	alt = alt.ToNonAD()
+	if chat.Server == types.HiddenUserServer || chat.Server == types.HostedLIDServer {
+		lidStr := chat.String()
+		lid := &lidStr
+		pn := alt
+		if !isPNJID(pn) && pnForLID != nil {
+			pn = pnForLID.ToNonAD()
+		}
+		if isPNJID(pn) {
+			phone := pn.User
+			return types.NewJID(phone, types.DefaultUserServer).String(), &phone, lid
+		}
+		return lidStr, nil, lid
+	}
+	if chat.User == "" {
+		return chat.String(), nil, nil
+	}
+	phone := chat.User
+	var lid *string
+	if alt.Server == types.HiddenUserServer || alt.Server == types.HostedLIDServer {
+		if alt.User != "" {
+			v := alt.String()
+			lid = &v
+		}
+	}
+	return types.NewJID(phone, types.DefaultUserServer).String(), &phone, lid
+}
+
+func (e *Engine) lookupPNForLID(ctx context.Context, deviceID string, lid types.JID) *types.JID {
+	if e.clients == nil {
+		return nil
+	}
+	cli, ok := e.clients.Get(deviceID)
+	if !ok || cli == nil || cli.Store == nil || cli.Store.LIDs == nil {
+		return nil
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	pn, err := cli.Store.LIDs.GetPNForLID(lookupCtx, lid.ToNonAD())
+	if err != nil || pn.IsEmpty() {
+		return nil
+	}
+	return &pn
+}
+
+func (e *Engine) attachInboundMediaAsync(deviceID, tenantID string, evt *events.Message, in inboundContent, providerID string) {
+	go func() {
+		if e.mediaSem != nil {
+			e.mediaSem <- struct{}{}
+			defer func() { <-e.mediaSem }()
+		}
+		work := in
+		e.attachInboundMedia(context.Background(), deviceID, tenantID, evt, &work)
+		delete(work.Content, "media_pending")
+		content, err := json.Marshal(work.Content)
+		if err != nil {
+			return
+		}
+		if err := e.msg.AttachInboundMedia(context.Background(), deviceID, providerID, content); err != nil {
+			e.log.Warn("attach inbound media failed", "device_id", deviceID, "provider_id", providerID, "error", err)
+		}
+	}()
 }
 
 type inboundContent struct {

@@ -13,6 +13,37 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
     return () => setRealtimeConnected(false)
   }, [])
 
+  // Server does not replay missed events, so resync by refetching.
+  const resync = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['conversations'] })
+    void queryClient.invalidateQueries({ queryKey: ['conversation-messages'] })
+    void queryClient.invalidateQueries({ queryKey: ['messages'] })
+  }, [queryClient])
+
+  const onConnectedChange = useCallback(
+    (connected: boolean) => {
+      setRealtimeConnected(connected)
+      if (connected) {
+        resync()
+      }
+    },
+    [resync],
+  )
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        resync()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', resync)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', resync)
+    }
+  }, [resync])
+
   const onEvent = useCallback(
     (event: TenantRealtimeEvent) => {
       if (event.type === 'device.status') {
@@ -51,6 +82,16 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
         })
         return
       }
+      if (event.type === 'message.updated') {
+        patchMessageCaches(queryClient, {
+          kind: 'updated',
+          message_id: event.message_id,
+          conversation_id: event.conversation_id,
+          content: event.content,
+          status: event.status,
+        })
+        return
+      }
       if (event.type === 'message.status') {
         patchMessageCaches(queryClient, {
           kind: 'status',
@@ -79,7 +120,7 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
   useTenantRealtime({
     enabled: true,
     onEvent,
-    onConnectedChange: setRealtimeConnected,
+    onConnectedChange,
   })
 
   return children

@@ -289,6 +289,31 @@ func (r *Repo) HideMessage(ctx context.Context, tenantID, id string) error {
 	return nil
 }
 
+func scanConversations(rows pgx.Rows) ([]Conversation, error) {
+	out := make([]Conversation, 0)
+	for rows.Next() {
+		var c Conversation
+		var msgType string
+		var content json.RawMessage
+		if err := rows.Scan(
+			&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt,
+			&c.UnreadCount, &c.CreatedAt, &c.UpdatedAt, &c.ContactPhone, &c.ContactName, &c.ContactJID,
+			&msgType, &content, &c.DeviceName, &c.DeviceStatus, &c.AvatarURL,
+		); err != nil {
+			return nil, err
+		}
+		if msgType != "" {
+			p := previewFromContent(content, msgType)
+			c.Preview = &p
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q string, limit int, cursor string) ([]Conversation, *string, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
@@ -323,7 +348,7 @@ func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q stri
 		SELECT c.id::text, c.tenant_id::text, c.device_id::text, c.contact_id::text,
 			c.last_message_id::text, c.last_message_at, c.unread_count, c.created_at, c.updated_at,
 			ct.phone_number, ct.display_name, ct.jid,
-			(m.content->>'text'), d.name, d.status, ca.url
+			COALESCE(m.type, ''), COALESCE(m.content, '{}'::jsonb), d.name, d.status, ca.url
 		FROM conversations c
 		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
 		JOIN devices d ON d.id = c.device_id AND d.tenant_id = c.tenant_id
@@ -338,19 +363,8 @@ func (r *Repo) ListConversations(ctx context.Context, tenantID, deviceID, q stri
 		return nil, nil, err
 	}
 	defer rows.Close()
-	out := make([]Conversation, 0)
-	for rows.Next() {
-		var c Conversation
-		if err := rows.Scan(
-			&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt,
-			&c.UnreadCount, &c.CreatedAt, &c.UpdatedAt, &c.ContactPhone, &c.ContactName, &c.ContactJID,
-			&c.Preview, &c.DeviceName, &c.DeviceStatus, &c.AvatarURL,
-		); err != nil {
-			return nil, nil, err
-		}
-		out = append(out, c)
-	}
-	if err := rows.Err(); err != nil {
+	out, err := scanConversations(rows)
+	if err != nil {
 		return nil, nil, err
 	}
 	var next *string
@@ -418,7 +432,7 @@ func (r *Repo) ListConversationsPage(ctx context.Context, tenantID, deviceID, q 
 		SELECT c.id::text, c.tenant_id::text, c.device_id::text, c.contact_id::text,
 			c.last_message_id::text, c.last_message_at, c.unread_count, c.created_at, c.updated_at,
 			ct.phone_number, ct.display_name, ct.jid,
-			(m.content->>'text'), d.name, d.status, ca.url
+			COALESCE(m.type, ''), COALESCE(m.content, '{}'::jsonb), d.name, d.status, ca.url
 		FROM conversations c
 		JOIN contacts ct ON ct.id = c.contact_id AND ct.tenant_id = c.tenant_id
 		JOIN devices d ON d.id = c.device_id AND d.tenant_id = c.tenant_id
@@ -433,19 +447,8 @@ func (r *Repo) ListConversationsPage(ctx context.Context, tenantID, deviceID, q 
 		return nil, PageMeta{}, err
 	}
 	defer rows.Close()
-	out := make([]Conversation, 0)
-	for rows.Next() {
-		var c Conversation
-		if err := rows.Scan(
-			&c.ID, &c.TenantID, &c.DeviceID, &c.ContactID, &c.LastMessageID, &c.LastMessageAt,
-			&c.UnreadCount, &c.CreatedAt, &c.UpdatedAt, &c.ContactPhone, &c.ContactName, &c.ContactJID,
-			&c.Preview, &c.DeviceName, &c.DeviceStatus, &c.AvatarURL,
-		); err != nil {
-			return nil, PageMeta{}, err
-		}
-		out = append(out, c)
-	}
-	if err := rows.Err(); err != nil {
+	out, err := scanConversations(rows)
+	if err != nil {
 		return nil, PageMeta{}, err
 	}
 	return out, PageMeta{Page: page, PerPage: perPage, Total: total, TotalPages: totalPages}, nil

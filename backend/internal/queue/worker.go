@@ -28,26 +28,37 @@ type Worker struct {
 	pace  time.Duration
 	poll  time.Duration
 
-	failMu         sync.Mutex
-	failures       []time.Time
-	lastFailWarn   time.Time
-	lastJob        time.Time
-	lastQueueCheck time.Time
+	failMu           sync.Mutex
+	failures         []time.Time
+	lastFailWarn     time.Time
+	lastJob          time.Time
+	lastQueueCheck   time.Time
+	lastSentByDevice map[string]time.Time
+}
+
+func envDuration(key string, fallback time.Duration) time.Duration {
+	if v := os.Getenv(key); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d >= 0 {
+			return d
+		}
+	}
+	return fallback
 }
 
 func NewWorker(pool *pgxpool.Pool, log *slog.Logger) *Worker {
 	host, _ := os.Hostname()
 	return &Worker{
-		repo:    NewRepo(pool),
-		store:   messaging.NewStore(pool),
-		pool:    pool,
-		log:     log,
-		id:      fmt.Sprintf("%s-%d", host, os.Getpid()),
-		lease:   2 * time.Minute,
-		wait:    60 * time.Second,
-		pace:    1500 * time.Millisecond,
-		poll:    500 * time.Millisecond,
-		lastJob: time.Now(),
+		repo:             NewRepo(pool),
+		store:            messaging.NewStore(pool),
+		pool:             pool,
+		log:              log,
+		id:               fmt.Sprintf("%s-%d", host, os.Getpid()),
+		lease:            2 * time.Minute,
+		wait:             90 * time.Second,
+		pace:             envDuration("WORKER_SEND_PACE", 500*time.Millisecond),
+		poll:             100 * time.Millisecond,
+		lastJob:          time.Now(),
+		lastSentByDevice: map[string]time.Time{},
 	}
 }
 
@@ -56,7 +67,7 @@ func (w *Worker) SetEventSink(events messaging.EventSink) {
 }
 
 func (w *Worker) Run(ctx context.Context) error {
-	tick := time.NewTicker(500 * time.Millisecond)
+	tick := time.NewTicker(w.poll)
 	defer tick.Stop()
 	reap := time.NewTicker(15 * time.Second)
 	defer reap.Stop()
@@ -161,6 +172,14 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 		return w.repo.Delay(ctx, job.ID, until, "device not connected")
 	}
 
+	if w.pace > 0 {
+		if last, ok := w.lastSentByDevice[p.DeviceID]; ok {
+			if until := last.Add(w.pace); time.Now().Before(until) {
+				return w.repo.Delay(ctx, job.ID, until, "device pace")
+			}
+		}
+	}
+
 	if err := w.store.MarkProcessing(ctx, p.MessageID); err != nil {
 		log.Warn("mark processing failed", "error", err)
 	}
@@ -207,7 +226,10 @@ func (w *Worker) handle(ctx context.Context, job Job) error {
 			if st == "failed" {
 				w.noteJobFailure("JOB_FAILED")
 			}
-			time.Sleep(w.pace)
+			if w.lastSentByDevice == nil {
+				w.lastSentByDevice = map[string]time.Time{}
+			}
+			w.lastSentByDevice[p.DeviceID] = time.Now()
 			return nil
 		}
 	}

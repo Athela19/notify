@@ -52,6 +52,7 @@ type Engine struct {
 	reconnMu  sync.Mutex
 	reconn    map[string]*reconnState
 	cmdCursor int64
+	mediaSem  chan struct{}
 }
 
 type reconnState struct {
@@ -75,7 +76,7 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 		opts.PollEvery = 5 * time.Second
 	}
 	if opts.CommandPollEvery <= 0 {
-		opts.CommandPollEvery = time.Second
+		opts.CommandPollEvery = 200 * time.Millisecond
 	}
 	if opts.PairingTimeout <= 0 {
 		opts.PairingTimeout = 5 * time.Minute
@@ -88,18 +89,19 @@ func New(ctx context.Context, pool *pgxpool.Pool, opts Options, log *slog.Logger
 		return nil, err
 	}
 	eng := &Engine{
-		log:     log,
-		opts:    opts,
-		pool:    pool,
-		store:   store,
-		msg:     messaging.NewStore(pool),
-		lease:   NewLease(pool, opts.InstanceID, opts.LeaseTTL),
-		pairing: map[string]*pairJob{},
-		fails:   map[string]int{},
-		reconn:  map[string]*reconnState{},
-		events:  opts.Events,
-		waCheck: newWACheckCache(),
-		sending: map[string]int{},
+		log:      log,
+		opts:     opts,
+		pool:     pool,
+		store:    store,
+		msg:      messaging.NewStore(pool),
+		lease:    NewLease(pool, opts.InstanceID, opts.LeaseTTL),
+		pairing:  map[string]*pairJob{},
+		fails:    map[string]int{},
+		reconn:   map[string]*reconnState{},
+		events:   opts.Events,
+		waCheck:  newWACheckCache(),
+		sending:  map[string]int{},
+		mediaSem: make(chan struct{}, 4),
 	}
 	if opts.Events != nil {
 		eng.msg.SetEventSink(opts.Events)

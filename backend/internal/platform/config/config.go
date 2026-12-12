@@ -117,7 +117,7 @@ func Load() (Config, error) {
 		WAStoreDSN:         env("WA_STORE_DSN", ""),
 		EngineInstanceID:   env("ENGINE_INSTANCE_ID", ""),
 		EngineLeaseTTL:     duration("ENGINE_LEASE_TTL", "60s"),
-		EnginePollInterval: duration("ENGINE_POLL_INTERVAL", "1s"),
+		EnginePollInterval: duration("ENGINE_POLL_INTERVAL", "200ms"),
 		EngineSmokeDevices: split(env("ENGINE_SMOKE_DEVICE_IDS", "")),
 		PairingTimeout:     duration("PAIRING_TIMEOUT", "5m"),
 		WebhookSecretKey:   env("WEBHOOK_SECRET_KEY", ""),

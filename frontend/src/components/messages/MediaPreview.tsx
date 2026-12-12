@@ -20,7 +20,11 @@ export default function MediaPreview({ message, className }: Props) {
   if (failed || !content.media_path) {
     return (
       <p className={cn('mb-1 text-[0.75rem] opacity-80', className)}>
-        {content.media_error ? 'Media gagal diproses.' : 'Media tidak tersedia.'}
+        {content.media_error
+          ? 'Media gagal diproses.'
+          : content.media_pending
+            ? 'Media sedang diproses…'
+            : 'Media tidak tersedia.'}
       </p>
     )
   }

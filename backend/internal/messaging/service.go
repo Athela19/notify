@@ -191,13 +191,17 @@ func (s *Service) Send(ctx context.Context, user auth.User, tenant auth.Tenant, 
 			return Message{}, err
 		}
 	}
+	msg.To = &phone
+	if err := publishMessageCreated(ctx, tx, msg); err != nil {
+		return Message{}, err
+	}
+	if err := publishConversationUpdated(ctx, tx, tenant.ID, in.DeviceID, conv.ID, conv.UnreadCount, previewFromContent(msg.Content, msg.Type), msg.CreatedAt); err != nil {
+		return Message{}, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return Message{}, err
 	}
-	msg.To = &phone
 	metrics.Inc("notify_messages_enqueued_total", map[string]string{"type": msgType})
-	publishMessageCreated(ctx, s.pool, msg)
-	publishConversationUpdated(ctx, s.pool, tenant.ID, in.DeviceID, conv.ID, 0, previewFromContent(msg.Content, msg.Type), msg.CreatedAt)
 	return msg, nil
 }
 

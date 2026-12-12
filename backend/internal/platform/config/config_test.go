@@ -68,8 +68,8 @@ func TestEnginePollIntervalDefaultAndBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.EnginePollInterval.String() != "1s" {
-		t.Fatalf("ENGINE_POLL_INTERVAL default = %v, ingin 1s", cfg.EnginePollInterval)
+	if cfg.EnginePollInterval.String() != "200ms" {
+		t.Fatalf("ENGINE_POLL_INTERVAL default = %v, ingin 200ms", cfg.EnginePollInterval)
 	}
 
 	t.Setenv("ENGINE_POLL_INTERVAL", "250ms")

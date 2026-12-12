@@ -23,6 +23,7 @@ export type Message = {
     media_path?: string
     media_size?: number
     media_error?: string
+    media_pending?: boolean
   }
   status: MessageStatus
   provider_message_id?: string | null

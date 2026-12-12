@@ -100,6 +100,13 @@ export function patchMessageCaches(
         to?: string | null
       }
     | {
+        kind: 'updated'
+        message_id: string
+        conversation_id: string
+        content?: Message['content']
+        status?: string
+      }
+    | {
         kind: 'status'
         message_id: string
         conversation_id: string
@@ -170,6 +177,37 @@ export function patchMessageCaches(
           data: { ...prev.data, conversations: [patchRow(row), ...rest] },
         }
       },
+    )
+    return
+  }
+
+  if (event.kind === 'updated') {
+    queryClient.setQueriesData<InfiniteConvMessages>(
+      { queryKey: ['conversation-messages', event.conversation_id] },
+      (prev) => {
+        if (!prev?.pages) {
+          return prev
+        }
+        const pages = prev.pages.map((page) => ({
+          ...page,
+          data: {
+            ...page.data,
+            messages: (page.data.messages ?? []).map((m) =>
+              m.id === event.message_id
+                ? { ...m, content: event.content ?? m.content }
+                : m,
+            ),
+          },
+        }))
+        return { ...prev, pages }
+      },
+    )
+    queryClient.setQueryData<{ message: Message; status_events: unknown[] }>(
+      ['message', event.message_id],
+      (prev) =>
+        prev
+          ? { ...prev, message: { ...prev.message, content: event.content ?? prev.message.content } }
+          : prev,
     )
     return
   }

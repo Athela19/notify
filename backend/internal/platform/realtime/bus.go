@@ -7,8 +7,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// Publisher is implemented by *pgxpool.Pool and pgx.Tx.
+type Publisher interface {
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+}
 
 type Event struct {
 	TenantID   string     `json:"tenant_id,omitempty"`
@@ -53,7 +59,7 @@ func Ensure(ctx context.Context, pool *pgxpool.Pool) error {
 	return err
 }
 
-func Publish(ctx context.Context, pool *pgxpool.Pool, ev Event) error {
+func Publish(ctx context.Context, pool Publisher, ev Event) error {
 	if pool == nil {
 		return fmt.Errorf("realtime pool nil")
 	}
@@ -155,7 +161,7 @@ func (h *Hub) Run(ctx context.Context) error {
 		return err
 	}
 
-	tick := time.NewTicker(300 * time.Millisecond)
+	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
 	cleanup := time.NewTicker(2 * time.Minute)
 	defer cleanup.Stop()
@@ -212,7 +218,7 @@ func (h *Hub) poll(ctx context.Context, after int64) (int64, error) {
 
 func tenantVisible(ev Event) bool {
 	switch ev.Type {
-	case "status", "error", "broadcast.updated", "message.created", "message.status", "conversation.updated":
+	case "status", "error", "broadcast.updated", "message.created", "message.updated", "message.status", "conversation.updated":
 		return ev.TenantID != ""
 	default:
 		return false
